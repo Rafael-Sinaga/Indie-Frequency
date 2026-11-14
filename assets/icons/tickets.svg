@@ -1,0 +1,7 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="My Tickets &#226;&#128;&#148; header button">
+<rect x="0.5" y="0.5" width="39" height="39" rx="19.5" fill="#252B25"/>
+<rect x="0.5" y="0.5" width="39" height="39" rx="19.5" stroke="#3A4139"/>
+<path id="Ticket icon" d="M23 15V16M23 18V19M23 21V22M23 24V25M13 13H27C28.3333 13 29 13.6667 29 15V17C26.333 17 26.333 23 29 23V25C29 26.3333 28.3333 27 27 27H13C11.6667 27 11 26.3333 11 25V23C13.667 23 13.667 17 11 17V15C11 13.6667 11.6667 13 13 13Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#B8F36B"/>
+</g>
+</svg>
