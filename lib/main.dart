@@ -17,7 +17,7 @@ class IndieFrequencyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Indie Frequency',
-      theme: AppTheme.light,
+      theme: AppTheme.dark,
       routerConfig: appRouter,
       debugShowCheckedModeBanner: false,
       builder: (context, child) {

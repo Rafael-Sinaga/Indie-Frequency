@@ -4,10 +4,12 @@ Indie Frequency is a Flutter app prototype for discovering independent music and
 
 ## Current state
 
-The app has onboarding entry screens, four main tabs (home, discover, concerts, profile), nested concert ticket selection, profile subpages, and locally persisted demo state. Data is primarily hardcoded demo content; no backend or payment integration is present in declared dependencies/source areas inspected.
+The app has onboarding entry screens, four main tabs (home, discover, concerts, profile), a local unverified booking flow, profile subpages, and locally persisted state. Data is primarily local content. The booking flow does not process payment or issue valid tickets; no backend or payment integration is present in inspected dependencies/source areas.
 
 - Feature status: [Implementation status](development/IMPLEMENTATION_STATUS.md)
+- Journal and reviews: [Journal feature](features/JOURNAL_REVIEWS.md)
 - Design tokens/assets: [Design system](design/DESIGN_SYSTEM.md)
+- Figma audit records: [design system baseline](FIGMA_DESIGN_SYSTEM.md), [page inventory](FIGMA_PAGE_SPECIFICATIONS.md), [component baseline](FIGMA_COMPONENT_SPECIFICATIONS.md), [flow map](FIGMA_FLOW_SPECIFICATIONS.md)
 - Product unknowns: [Product decisions](product/PRODUCT_DECISIONS.md)
 - Known limitations: [Known issues](development/KNOWN_ISSUES.md)
 

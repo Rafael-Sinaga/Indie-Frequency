@@ -10,6 +10,10 @@ class ConcertEvent {
     required this.location,
     required this.price,
     required this.artwork,
+    this.doorsOpen,
+    this.ageLimit,
+    this.description,
+    this.artistDescription,
   });
 
   final String id;
@@ -22,6 +26,10 @@ class ConcertEvent {
   final String location;
   final int price;
   final String artwork;
+  final String? doorsOpen;
+  final String? ageLimit;
+  final String? description;
+  final String? artistDescription;
 }
 
 final demoConcerts = <ConcertEvent>[
@@ -30,7 +38,7 @@ final demoConcerts = <ConcertEvent>[
     title: 'The Midnight Echoes',
     artist: 'The Midnight Echoes',
     genre: 'Psych Rock',
-    dateLabel: '24 MAR 2027 · 20.00',
+    dateLabel: '24 MAR 2027 \u00B7 20.00',
     dateTime: DateTime(2027, 3, 24, 20),
     venue: 'The Basement',
     location: 'Jakarta Selatan',
@@ -42,7 +50,7 @@ final demoConcerts = <ConcertEvent>[
     title: 'Ellis Wren: Intimate Set',
     artist: 'Ellis Wren',
     genre: 'Alternative Folk',
-    dateLabel: '02 APR 2027 · 19.30',
+    dateLabel: '02 APR 2027 \u00B7 19.30',
     dateTime: DateTime(2027, 4, 2, 19, 30),
     venue: 'Neon Club',
     location: 'Jakarta Pusat',
@@ -54,7 +62,7 @@ final demoConcerts = <ConcertEvent>[
     title: 'Soren After Dark',
     artist: 'Soren',
     genre: 'Indie Pop',
-    dateLabel: '17 APR 2027 · 20.00',
+    dateLabel: '17 APR 2027 \u00B7 20.00',
     dateTime: DateTime(2027, 4, 17, 20),
     venue: 'Ruang Rilis',
     location: 'Bandung',

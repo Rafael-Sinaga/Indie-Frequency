@@ -13,6 +13,7 @@ class AppBottomNav extends StatelessWidget {
 
   static const _items = <_NavigationItem>[
     _NavigationItem(label: 'Beranda', icon: 'assets/icons/nav-home.svg'),
+    _NavigationItem(label: 'Komunitas', materialIcon: Icons.groups_2_outlined),
     _NavigationItem(label: 'Jelajah', icon: 'assets/icons/nav-discover.svg'),
     _NavigationItem(label: 'Konser', icon: 'assets/icons/nav-concerts.svg'),
     _NavigationItem(label: 'Profil', icon: 'assets/icons/nav-profile.svg'),
@@ -94,13 +95,22 @@ class AppBottomNav extends StatelessWidget {
                                   duration: AppMotion.stateDuration,
                                   curve: AppMotion.easeOut,
                                   builder: (context, color, child) =>
-                                      SvgPicture.asset(
-                                        item.icon,
-                                        colorFilter: ColorFilter.mode(
-                                          color ?? AppColors.homeSecondaryText,
-                                          BlendMode.srcIn,
+                                      item.icon != null
+                                      ? SvgPicture.asset(
+                                          item.icon!,
+                                          colorFilter: ColorFilter.mode(
+                                            color ??
+                                                AppColors.homeSecondaryText,
+                                            BlendMode.srcIn,
+                                          ),
+                                        )
+                                      : Icon(
+                                          item.materialIcon,
+                                          size: 23,
+                                          color:
+                                              color ??
+                                              AppColors.homeSecondaryText,
                                         ),
-                                      ),
                                 ),
                               ),
                               Positioned(
@@ -141,8 +151,9 @@ class AppBottomNav extends StatelessWidget {
 }
 
 class _NavigationItem {
-  const _NavigationItem({required this.label, required this.icon});
+  const _NavigationItem({required this.label, this.icon, this.materialIcon});
 
   final String label;
-  final String icon;
+  final String? icon;
+  final IconData? materialIcon;
 }

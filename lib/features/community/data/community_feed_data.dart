@@ -1,0 +1,111 @@
+enum CommunityPostKind { album, concert, thought, collection }
+
+class CommunityPost {
+  const CommunityPost({
+    required this.id,
+    required this.kind,
+    required this.author,
+    required this.avatarAsset,
+    required this.timestamp,
+    required this.caption,
+    required this.mediaAsset,
+    required this.mediaTitle,
+    required this.isFollowed,
+    required this.likes,
+    required this.comments,
+  });
+
+  final String id;
+  final CommunityPostKind kind;
+  final String author;
+  final String avatarAsset;
+  final String timestamp;
+  final String caption;
+  final String? mediaAsset;
+  final String? mediaTitle;
+  final bool isFollowed;
+  final int likes;
+  final int comments;
+
+  String get category => switch (kind) {
+    CommunityPostKind.album => 'TEMUAN ALBUM',
+    CommunityPostKind.concert => 'PENGALAMAN KONSER',
+    CommunityPostKind.thought => 'PIKIRAN MUSIK',
+    CommunityPostKind.collection => 'BAGIKAN KOLEKSI',
+  };
+}
+
+class CommunityMember {
+  const CommunityMember({required this.name, required this.avatarAsset});
+  final String name;
+  final String avatarAsset;
+}
+
+const communityMembers = <CommunityMember>[
+  CommunityMember(name: 'Mia', avatarAsset: 'assets/images/avatar-mia.png'),
+  CommunityMember(name: 'Alex', avatarAsset: 'assets/images/avatar-alex.png'),
+  CommunityMember(
+    name: 'Ellis',
+    avatarAsset: 'assets/images/artist-ellis-wren.png',
+  ),
+  CommunityMember(name: 'Soren', avatarAsset: 'assets/images/artist-soren.png'),
+];
+
+const communityPosts = <CommunityPost>[
+  CommunityPost(
+    id: 'album-mia',
+    kind: CommunityPostKind.album,
+    author: 'Mia',
+    avatarAsset: 'assets/images/avatar-mia.png',
+    timestamp: '2 jam lalu',
+    caption:
+        'Fuzz hangat, bass tebal. Album ini bikin jalan pulang terasa terlalu singkat.',
+    mediaAsset: 'assets/images/wild-archive.png',
+    mediaTitle: 'Wild Archive',
+    isFollowed: true,
+    likes: 24,
+    comments: 6,
+  ),
+  CommunityPost(
+    id: 'concert-alex',
+    kind: CommunityPostKind.concert,
+    author: 'Alex',
+    avatarAsset: 'assets/images/avatar-alex.png',
+    timestamp: '5 jam lalu',
+    caption:
+        'Telinga masih berdenging. Low Hums semalam: panggung kecil, energi luar biasa.',
+    mediaAsset: 'assets/images/concert-ellis-wren.png',
+    mediaTitle: 'Low Hums — panggung semalam',
+    isFollowed: false,
+    likes: 38,
+    comments: 9,
+  ),
+  CommunityPost(
+    id: 'thought-ellis',
+    kind: CommunityPostKind.thought,
+    author: 'Ellis',
+    avatarAsset: 'assets/images/artist-ellis-wren.png',
+    timestamp: 'Kemarin',
+    caption:
+        'Ada lagu yang baru terasa pas setelah didengar sendirian. Buatku, itu Blue Hour. Kalau kalian?',
+    mediaAsset: null,
+    mediaTitle: null,
+    isFollowed: true,
+    likes: 17,
+    comments: 4,
+  ),
+  CommunityPost(
+    id: 'collection-soren',
+    kind: CommunityPostKind.collection,
+    author: 'Soren',
+    avatarAsset: 'assets/images/artist-soren.png',
+    timestamp: 'Kemarin',
+    caption:
+        'Kumpulan gitar fuzz buat nemenin malam. Mulai dari Low Hums, lalu biarkan sisanya mengalir.',
+    mediaAsset: 'assets/images/velvet-static.png',
+    mediaTitle: 'Gitar Fuzz Larut Malam',
+    isFollowed: false,
+    likes: 31,
+    comments: 8,
+  ),
+];

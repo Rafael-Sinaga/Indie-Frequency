@@ -10,6 +10,7 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../app/motion/app_motion.dart';
 import '../../shared/widgets/app_loading_image.dart';
+import 'data/curated_story_data.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({this.initialQuery = '', super.key});
@@ -26,6 +27,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   bool _searchFocused = false;
   int _selectedCategory = 0;
   String _musicGenre = 'Untukmu';
+  CuratedStoryFilter _curatedStoryFilter = CuratedStoryFilter.editorial;
   bool _isRefreshing = false;
   int _peopleRefreshVersion = 0;
 
@@ -112,6 +114,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       genre: _musicGenre,
                       onGenreChanged: (value) =>
                           setState(() => _musicGenre = value),
+                      curatedStoryFilter: _curatedStoryFilter,
+                      onCuratedStoryFilterChanged: (value) =>
+                          setState(() => _curatedStoryFilter = value),
                     ),
                   ),
                   _categoryLayer(
@@ -467,6 +472,8 @@ class _MusicDiscoverFeed extends StatelessWidget {
     required this.onClear,
     required this.genre,
     required this.onGenreChanged,
+    required this.curatedStoryFilter,
+    required this.onCuratedStoryFilterChanged,
   });
 
   final TextEditingController controller;
@@ -479,6 +486,8 @@ class _MusicDiscoverFeed extends StatelessWidget {
   final VoidCallback onClear;
   final String genre;
   final ValueChanged<String> onGenreChanged;
+  final CuratedStoryFilter curatedStoryFilter;
+  final ValueChanged<CuratedStoryFilter> onCuratedStoryFilterChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -557,7 +566,7 @@ class _MusicDiscoverFeed extends StatelessWidget {
           const SizedBox(height: 20),
           const _DiscoverArtistShelf(
             title: 'LAINNYA DARI SKENA',
-            actionLabel: 'Lihat semua \u2197',
+            actionLabel: 'Lihat semua >',
             artists: [
               _DiscoverArtist(
                 imagePath: 'assets/images/velvet-static.png',
@@ -589,7 +598,10 @@ class _MusicDiscoverFeed extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          const _CuratedDiscoveriesSection(),
+          _CuratedDiscoveriesSection(
+            selectedFilter: curatedStoryFilter,
+            onFilterChanged: onCuratedStoryFilterChanged,
+          ),
         ],
       ),
     );
@@ -854,64 +866,60 @@ class _PeopleSearchField extends StatelessWidget {
     required this.onChanged,
     required this.onClear,
   });
-
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
-
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: AppColors.homeSurface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.homeBorder),
-      ),
-      child: Row(
-        children: [
-          SvgPicture.asset('assets/icons/search.svg', width: 18, height: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              key: const ValueKey('discover-people-search'),
-              controller: controller,
-              focusNode: focusNode,
-              textInputAction: TextInputAction.search,
-              onChanged: onChanged,
-              style: _bodyStyle(fontSize: 13, color: AppColors.homePrimaryText),
-              cursorColor: AppColors.homeAccent,
-              decoration: InputDecoration(
-                hintText: 'Cari nama tampilan atau nama pengguna',
-                hintStyle: _bodyStyle(
-                  fontSize: 12,
-                  color: AppColors.homeSecondaryText,
-                ),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-          if (controller.text.isNotEmpty)
-            IconButton(
-              tooltip: 'Hapus pencarian orang',
-              onPressed: onClear,
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-              padding: EdgeInsets.zero,
-              icon: const Icon(
-                Icons.close_rounded,
-                size: 17,
+  Widget build(BuildContext context) => Container(
+    height: 48,
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    decoration: BoxDecoration(
+      color: AppColors.homeSurface,
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: AppColors.homeBorder),
+    ),
+    child: Row(
+      children: [
+        SvgPicture.asset('assets/icons/search.svg', width: 18, height: 18),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            key: const ValueKey('discover-people-search'),
+            controller: controller,
+            focusNode: focusNode,
+            textInputAction: TextInputAction.search,
+            onChanged: onChanged,
+            style: _bodyStyle(fontSize: 13, color: AppColors.homePrimaryText),
+            cursorColor: AppColors.homeAccent,
+            decoration: InputDecoration(
+              hintText: 'Cari nama tampilan atau nama pengguna',
+              hintStyle: _bodyStyle(
+                fontSize: 12,
                 color: AppColors.homeSecondaryText,
               ),
+              border: InputBorder.none,
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
             ),
-        ],
-      ),
-    );
-  }
+          ),
+        ),
+        if (controller.text.isNotEmpty)
+          IconButton(
+            tooltip: 'Hapus pencarian orang',
+            onPressed: onClear,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+            padding: EdgeInsets.zero,
+            icon: const Icon(
+              Icons.close_rounded,
+              size: 17,
+              color: AppColors.homeSecondaryText,
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _PeopleGenreChip extends StatelessWidget {
@@ -1348,7 +1356,7 @@ class _DiscoverCollectionsFeedState extends State<_DiscoverCollectionsFeed> {
                     builder: (context) => AlertDialog(
                       title: Text(item.name),
                       content: Text(
-                        'Koleksi publik oleh ${item.owner}\n${item.genre} · ${item.type} · ${item.count} pilihan',
+                        'Koleksi publik oleh ${item.owner}\n${item.genre} \u00B7 ${item.type} \u00B7 ${item.count} pilihan',
                       ),
                       actions: [
                         TextButton(
@@ -1463,7 +1471,7 @@ class _CollectionCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${item.owner} · ${item.genre} · ${item.count} pilihan',
+                    '${item.owner} \u00B7 ${item.genre} \u00B7 ${item.count} pilihan',
                     style: _bodyStyle(
                       fontSize: 11,
                       color: AppColors.homeSecondaryText,
@@ -1745,7 +1753,7 @@ class _MusicSearchResults extends StatelessWidget {
               ),
             ),
             subtitle: Text(
-              '${item.type} · ${item.genre}',
+              '${item.type} \u00B7 ${item.genre}',
               style: _bodyStyle(
                 fontSize: 11,
                 color: AppColors.homeSecondaryText,
@@ -1753,13 +1761,13 @@ class _MusicSearchResults extends StatelessWidget {
             ),
             onTap: () {
               if (item.type == 'Artis') {
-                context.go(RouteNames.profile);
+                _openArtistDetail(context, item.name, item.genre);
               } else {
                 showDialog<void>(
                   context: context,
                   builder: (context) => AlertDialog(
                     title: Text(item.name),
-                    content: Text('${item.type} lokal · ${item.genre}'),
+                    content: Text('${item.type} lokal \u00B7 ${item.genre}'),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(context),
@@ -1856,165 +1864,154 @@ class _ArtistRecommendationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 270,
-      decoration: BoxDecoration(
-        color: AppColors.homeSurface,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.homeBorder),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          SizedBox(
-            height: 174,
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                AppLoadingImage(
-                  path: 'assets/images/radar-hero.png',
-                  fit: BoxFit.cover,
-                ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: [0, 0.4, 1],
-                      colors: [
-                        Color(0x00080A08),
-                        Color(0x00080A08),
-                        Color(0xED121412),
-                      ],
+        onTap: () => _openArtistDetail(context, 'LOW HUMS', 'Psych Rock'),
+        child: Container(
+          height: 270,
+          decoration: BoxDecoration(
+            color: AppColors.homeSurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.homeBorder),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              SizedBox(
+                height: 174,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    AppLoadingImage(
+                      path: 'assets/images/radar-hero.png',
+                      fit: BoxFit.cover,
                     ),
-                  ),
-                ),
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.homeAccent,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'SESUAI SELERAMU',
-                      style: _bodyStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.homeBackground,
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: [0, 0.4, 1],
+                          colors: [
+                            Color(0x00080A08),
+                            Color(0x00080A08),
+                            Color(0xED121412),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.homeAccent,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'SESUAI SELERAMU',
+                          style: _bodyStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.homeBackground,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 14,
+                      bottom: 8,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'LOW HUMS',
+                            style: GoogleFonts.oswald(
+                              fontSize: 33,
+                              height: 38 / 33,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.homePrimaryText,
+                            ),
+                          ),
+                          Text(
+                            'SEATTLE, WA  /  PSYCH ROCK',
+                            style: _bodyStyle(
+                              fontSize: 11,
+                              color: AppColors.homePrimaryText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                Positioned(
-                  left: 14,
-                  bottom: 8,
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        'LOW HUMS',
-                        style: GoogleFonts.oswald(
-                          fontSize: 33,
-                          height: 38 / 33,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.homePrimaryText,
+                        'Karena kamu suka gitar fuzz dan psychedelia larut malam.',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: _bodyStyle(
+                          fontSize: 12,
+                          color: AppColors.homeSecondaryText,
                         ),
                       ),
-                      Text(
-                        'SEATTLE, WA  /  PSYCH ROCK',
-                        style: _bodyStyle(
-                          fontSize: 11,
-                          color: AppColors.homePrimaryText,
-                        ),
+                      const SizedBox(height: 7),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Kenali calon favoritmu',
+                            style: _bodyStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.homeAccent,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          SvgPicture.asset(
+                            'assets/icons/arrow-right.svg',
+                            width: 14,
+                            height: 14,
+                            colorFilter: const ColorFilter.mode(
+                              AppColors.homeAccent,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Karena kamu suka gitar fuzz dan psychedelia larut malam.',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: _bodyStyle(
-                            fontSize: 12,
-                            color: AppColors.homeSecondaryText,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Flexible(
-                              fit: FlexFit.loose,
-                              child: Text(
-                                'Kenali calon favoritmu',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: _bodyStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.homeAccent,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            SvgPicture.asset(
-                              'assets/icons/arrow-right.svg',
-                              width: 14,
-                              height: 14,
-                              colorFilter: const ColorFilter.mode(
-                                AppColors.homeAccent,
-                                BlendMode.srcIn,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: const BoxDecoration(
-                      color: AppColors.homeAccent,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.play_arrow_rounded,
-                      size: 28,
-                      color: AppColors.homeBackground,
-                    ),
-                  ),
-                ],
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+void _openArtistDetail(BuildContext context, String name, String genre) {
+  final query = Uri(queryParameters: {'name': name, 'genre': genre}).query;
+  context.push('${RouteNames.artistDetails}?$query');
 }
 
 class _IndependentArtistsSection extends StatelessWidget {
@@ -2044,7 +2041,7 @@ class _IndependentArtistsSection extends StatelessWidget {
             InkWell(
               onTap: () => context.go(RouteNames.discover),
               child: Text(
-                'Lihat semua ↗',
+                'Lihat semua >',
                 style: _bodyStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -2066,7 +2063,7 @@ class _IndependentArtistsSection extends StatelessWidget {
               child: _DiscoverArtistCard(
                 imagePath: 'assets/images/artist-soren.png',
                 name: 'SOREN',
-                genre: 'Indie pop · Soul larut malam',
+                genre: 'Indie pop \u00B7 Soul larut malam',
               ),
             ),
             SizedBox(width: AppSpacing.sm),
@@ -2074,7 +2071,7 @@ class _IndependentArtistsSection extends StatelessWidget {
               child: _DiscoverArtistCard(
                 imagePath: 'assets/images/artist-ellis-wren.png',
                 name: 'ELLIS WREN',
-                genre: 'Alt-folk · Kisah enam senar',
+                genre: 'Alt-folk \u00B7 Kisah enam senar',
               ),
             ),
           ],
@@ -2101,40 +2098,62 @@ class _DiscoverArtistCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => context.go(RouteNames.profile),
+          onTap: () => _openArtistDetail(
+            context,
+            name,
+            genre.split('\u00B7').first.trim(),
+          ),
           borderRadius: BorderRadius.circular(8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 78,
-                  child: AppLoadingImage(path: imagePath, fit: BoxFit.cover),
-                ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: double.infinity,
+              height: 96,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppLoadingImage(path: imagePath, fit: BoxFit.cover),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x00080A08), Color(0xD9080A08)],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 8,
+                    right: 6,
+                    bottom: 7,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _bodyStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.homePrimaryText,
+                          ),
+                        ),
+                        Text(
+                          genre,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _bodyStyle(
+                            fontSize: 10,
+                            color: AppColors.homePrimaryText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _bodyStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.homePrimaryText,
-                ),
-              ),
-              Text(
-                genre,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _bodyStyle(
-                  fontSize: 11,
-                  color: AppColors.homeSecondaryText,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -2305,28 +2324,13 @@ class _DiscoverArtist {
 }
 
 class _CuratedDiscoveriesSection extends StatelessWidget {
-  const _CuratedDiscoveriesSection();
+  const _CuratedDiscoveriesSection({
+    required this.selectedFilter,
+    required this.onFilterChanged,
+  });
 
-  static const _stories = [
-    _CuratedStory(
-      eyebrow: 'SESI LANGSUNG / PORTLAND',
-      title: 'THE PSYCHEDELIC UNDERGROUND',
-      description: 'Sesi langsung dari ruang tersembunyi di kota \u00b7 3 mnt',
-      imagePath: 'assets/images/editorial-psychedelic-underground.png',
-    ),
-    _CuratedStory(
-      eyebrow: 'PROFIL ARTIS / OAKLAND',
-      title: 'SONGS WRITTEN IN THE MARGIN',
-      description: 'Catatan penulis lagu yang merekam saat sepi \u00b7 2 mnt',
-      imagePath: 'assets/images/editorial-songs-written-in-margin.png',
-    ),
-    _CuratedStory(
-      eyebrow: 'MIXTAPE / BERLIN',
-      title: 'NIGHT DRIVES AND SYNTHETIC DREAMS',
-      description: 'Racikan musik malam seusai kereta terakhir \u00b7 2 mnt',
-      imagePath: 'assets/images/editorial-night-drives.png',
-    ),
-  ];
+  final CuratedStoryFilter selectedFilter;
+  final ValueChanged<CuratedStoryFilter> onFilterChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -2344,100 +2348,160 @@ class _CuratedDiscoveriesSection extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
-            Text(
-              'PILIHAN REDAKSI',
-              style: _bodyStyle(fontSize: 10, color: AppColors.homeAccent),
+            PopupMenuButton<CuratedStoryFilter>(
+              tooltip: 'Urutkan temuan',
+              initialValue: selectedFilter,
+              onSelected: onFilterChanged,
+              color: AppColors.homeSurface,
+              itemBuilder: (context) => [
+                for (final filter in CuratedStoryFilter.values)
+                  PopupMenuItem<CuratedStoryFilter>(
+                    value: filter,
+                    enabled: filter.isAvailable,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                filter.label,
+                                style: _bodyStyle(
+                                  fontSize: 12,
+                                  color: filter.isAvailable
+                                      ? AppColors.homePrimaryText
+                                      : AppColors.homeSecondaryText,
+                                ),
+                              ),
+                              if (!filter.isAvailable)
+                                Text(
+                                  'belum tersedia',
+                                  style: _bodyStyle(
+                                    fontSize: 9,
+                                    color: AppColors.homeSecondaryText,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (filter == selectedFilter)
+                          const Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: AppColors.homeAccent,
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      selectedFilter.label.toUpperCase(),
+                      style: _bodyStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.homeAccent,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.arrow_drop_down_rounded,
+                      size: 18,
+                      color: AppColors.homeAccent,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 10),
-        for (var index = 0; index < _stories.length; index++) ...[
+        for (var index = 0; index < curatedStories.length; index++) ...[
           if (index > 0) const SizedBox(height: 12),
-          _CuratedStoryCard(story: _stories[index]),
+          _CuratedStoryCard(story: curatedStories[index]),
         ],
       ],
     );
   }
 }
 
-class _CuratedStory {
-  const _CuratedStory({
-    required this.eyebrow,
-    required this.title,
-    required this.description,
-    required this.imagePath,
-  });
-
-  final String eyebrow;
-  final String title;
-  final String description;
-  final String imagePath;
-}
-
 class _CuratedStoryCard extends StatelessWidget {
   const _CuratedStoryCard({required this.story});
 
-  final _CuratedStory story;
+  final CuratedStory story;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 124,
+    return Material(
+      color: AppColors.homeSurface,
+      borderRadius: BorderRadius.circular(8),
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.homeSurface,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppLoadingImage(
-            path: story.imagePath,
-            width: 96,
-            height: 94,
-            fit: BoxFit.cover,
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    story.eyebrow,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _bodyStyle(fontSize: 9, color: AppColors.homeAccent),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    story.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.oswald(
-                      fontSize: 20,
-                      height: 25 / 20,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.homePrimaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Expanded(
-                    child: Text(
-                      story.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: _bodyStyle(
-                        fontSize: 11,
-                        color: AppColors.homeSecondaryText,
-                      ),
-                    ),
-                  ),
-                ],
+      child: InkWell(
+        key: ValueKey('curated-story-${story.id}'),
+        onTap: () => context.push(RouteNames.curatedStoryDetailsPath(story.id)),
+        child: SizedBox(
+          height: 124,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AspectRatio(
+                aspectRatio: 1,
+                child: AppLoadingImage(
+                  path: story.imagePath,
+                  fit: BoxFit.cover,
+                ),
               ),
-            ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        story.eyebrow,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _bodyStyle(
+                          fontSize: 9,
+                          color: AppColors.homeAccent,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        story.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.oswald(
+                          fontSize: 20,
+                          height: 25 / 20,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.homePrimaryText,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Expanded(
+                        child: Text(
+                          story.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: _bodyStyle(
+                            fontSize: 11,
+                            color: AppColors.homeSecondaryText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -8,7 +8,9 @@ import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
 import '../concerts/data/concert_demo_data.dart';
 import '../concerts/data/demo_booking_store.dart';
+import 'ticket_navigation.dart';
 import 'data/local_profile_store.dart';
+import 'data/local_collection_data.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -44,7 +46,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final profile = snapshot.data ?? LocalProfileStore.defaults;
           final name = profile['name'] as String? ?? 'Indie Listener';
           final username = profile['username'] as String? ?? '@listener';
-          final genres = (profile['genres'] as List?)?.join(' · ') ?? '';
+          final genres =
+              (profile['genres'] as List?)
+                  ?.whereType<String>()
+                  .where((genre) => genre.trim().isNotEmpty)
+                  .toList() ??
+              const <String>[];
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
             children: [
@@ -91,7 +98,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                               const SizedBox(height: 7),
                               Text(
-                                'AKUN LOKAL · DATA DI PERANGKAT INI',
+                                'AKUN LOKAL \u00B7 DATA DI PERANGKAT INI',
                                 style: _eyebrow(),
                               ),
                             ],
@@ -105,30 +112,184 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       style: _body(13, AppColors.homeSecondaryText),
                     ),
                     const SizedBox(height: 9),
-                    Text(
-                      genres,
-                      style: _body(
-                        12,
-                        AppColors.homeAccent,
-                        weight: FontWeight.w600,
+                    if (genres.isEmpty)
+                      Text(
+                        'Belum ada preferensi genre.',
+                        style: _body(12, AppColors.homeSecondaryText),
+                      )
+                    else
+                      SizedBox(
+                        height: 34,
+                        width: double.infinity,
+                        child: SingleChildScrollView(
+                          key: const ValueKey('profile-genre-scroll'),
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (
+                                var index = 0;
+                                index < genres.length;
+                                index++
+                              ) ...[
+                                if (index > 0) const SizedBox(width: 8),
+                                _GenreBadge(label: genres[index]),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
+              ),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _store.loadJournalEntries(),
+                builder: (context, state) {
+                  final entries = state.data ?? const <Map<String, dynamic>>[];
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(child: _sectionTitle('JURNAL TERBARU')),
+                          TextButton(
+                            onPressed: () => _open(RouteNames.musicJournal),
+                            child: const Text('LIHAT SEMUA'),
+                          ),
+                        ],
+                      ),
+                      if (entries.isEmpty)
+                        Text(
+                          'Belum ada catatan jurnal.',
+                          style: _body(12, AppColors.homeSecondaryText),
+                        )
+                      else
+                        for (final entry in entries.take(2))
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(14),
+                            decoration: _panel(),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  entry['title'] as String? ?? '',
+                                  style: _body(
+                                    14,
+                                    AppColors.homePrimaryText,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  entry['note'] as String? ?? '',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: _body(12, AppColors.homeSecondaryText),
+                                ),
+                              ],
+                            ),
+                          ),
+                    ],
+                  );
+                },
+              ),
+              FutureBuilder<List<String>>(
+                future: _store.loadFollowedArtistNames(),
+                builder: (context, state) {
+                  final artists = state.data ?? const <String>[];
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 18),
+                      _sectionTitle('ARTIS DIIKUTI'),
+                      const SizedBox(height: 8),
+                      if (artists.isEmpty)
+                        Text(
+                          'Artis yang diikuti akan muncul di sini.',
+                          style: _body(12, AppColors.homeSecondaryText),
+                        )
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: artists
+                              .map(
+                                (name) => Chip(
+                                  avatar: const Icon(
+                                    Icons.person_outline,
+                                    size: 16,
+                                    color: AppColors.homeAccent,
+                                  ),
+                                  label: Text(name),
+                                  backgroundColor: AppColors.homeSurface,
+                                  side: const BorderSide(
+                                    color: AppColors.homeBorder,
+                                  ),
+                                  labelStyle: _body(
+                                    12,
+                                    AppColors.homePrimaryText,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              FutureBuilder<List<String>>(
+                future: _store.loadSavedCollectionNames(),
+                builder: (context, state) {
+                  final saved = state.data ?? const <String>[];
+                  final collections = localMusicCollections
+                      .where((item) => saved.contains(item.name))
+                      .take(2);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 18),
+                      _sectionTitle('KOLEKSI TERSIMPAN'),
+                      const SizedBox(height: 8),
+                      if (saved.isEmpty)
+                        Text(
+                          'Belum ada koleksi tersimpan.',
+                          style: _body(12, AppColors.homeSecondaryText),
+                        )
+                      else
+                        for (final collection in collections)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              collection.name,
+                              style: _body(
+                                13,
+                                AppColors.homePrimaryText,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${collection.genre} · ${collection.itemCount} pilihan',
+                              style: _body(11, AppColors.homeSecondaryText),
+                            ),
+                            onTap: () => context.push(
+                              RouteNames.collectionDetailPath(collection.id),
+                            ),
+                          ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 22),
               _sectionTitle('JURNAL MUSIK'),
               const SizedBox(height: 9),
-              _JournalCard(
-                title: 'The Midnight Echoes',
-                subtitle: 'Psych rock · Temuan terbaru',
-                icon: Icons.graphic_eq_rounded,
-              ),
-              const SizedBox(height: 8),
-              _JournalCard(
-                title: 'Catatan dengar',
-                subtitle: 'Simpan musik yang ingin kamu ingat.',
+              _MenuTile(
                 icon: Icons.menu_book_outlined,
+                title: 'Catatan dengar & ulasan',
+                subtitle: 'Buat jurnal musik pribadi di perangkat ini',
+                onTap: () => _open(RouteNames.musicJournal),
               ),
               const SizedBox(height: 22),
               _sectionTitle('KOLEKSI'),
@@ -145,8 +306,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _MenuTile(
                 icon: Icons.confirmation_number_outlined,
                 title: 'Tiket saya',
-                subtitle: 'Booking simulasi yang berhasil tersimpan',
-                onTap: () => _open(RouteNames.myTickets),
+                subtitle: 'Lihat rincian pesanan dan tiket',
+                onTap: () => openMyTickets(context),
               ),
               const SizedBox(height: 8),
               _MenuTile(
@@ -182,6 +343,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _name = TextEditingController();
   final _username = TextEditingController();
   final _bio = TextEditingController();
+  final _location = TextEditingController();
   Map<String, dynamic> _profile = {};
   bool _loading = true;
   bool _saving = false;
@@ -198,6 +360,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _name.text = value['name'] as String;
     _username.text = value['username'] as String;
     _bio.text = value['bio'] as String;
+    _location.text = value['location'] as String? ?? '';
     setState(() => _loading = false);
   }
 
@@ -206,6 +369,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _name.dispose();
     _username.dispose();
     _bio.dispose();
+    _location.dispose();
     super.dispose();
   }
 
@@ -217,12 +381,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ? _username.text.trim()
         : '@${_username.text.trim()}';
     _profile['bio'] = _bio.text.trim();
-    await _store.save(_profile);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profil demo tersimpan di perangkat ini.')),
-    );
-    context.pop();
+    _profile['location'] = _location.text.trim();
+    try {
+      await _store.save(_profile);
+      if (!mounted) return;
+      _showProfileToast(context, 'Profil tersimpan di perangkat ini.');
+      context.pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _showProfileToast(
+        context,
+        'Profil belum berhasil disimpan. Coba lagi.',
+        isError: true,
+      );
+    }
   }
 
   @override
@@ -259,8 +432,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 12),
             _FormField(controller: _bio, label: 'Bio', maxLines: 3),
             const SizedBox(height: 12),
+            _FormField(controller: _location, label: 'Lokasi'),
+            const SizedBox(height: 12),
             Text(
-              'Perubahan disimpan lokal untuk profil demo ini.',
+              'Perubahan profil tersimpan di perangkat ini.',
               style: _body(12, AppColors.homeSecondaryText),
             ),
           ],
@@ -283,6 +458,10 @@ class _EditMusicPreferencesScreenState
     'Psych Rock',
     'Dream Pop',
     'Alternative Folk',
+    'Indie Rock',
+    'Metal',
+    'Electronic',
+    'Jazz',
     'Indie Pop',
     'Post-punk',
     'Lo-fi',
@@ -306,19 +485,21 @@ class _EditMusicPreferencesScreenState
   }
 
   Future<void> _save() async {
-    if (_selected.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih minimal satu genre.')),
-      );
-      return;
-    }
     _profile['genres'] = _selected.toList();
-    await _store.save(_profile);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Preferensi lokal tersimpan.')),
-    );
-    context.pop();
+    try {
+      await _store.save(_profile);
+      if (!mounted) return;
+      _showProfileToast(context, 'Preferensi lokal tersimpan.');
+      context.pop();
+    } catch (_) {
+      if (mounted) {
+        _showProfileToast(
+          context,
+          'Preferensi belum berhasil disimpan. Coba lagi.',
+          isError: true,
+        );
+      }
+    }
   }
 
   @override
@@ -381,11 +562,12 @@ class MyTicketsScreen extends StatefulWidget {
 }
 
 class _MyTicketsScreenState extends State<MyTicketsScreen> {
-  late Future<List<String>> _ids;
+  late Future<List<ConcertBooking>> _bookings;
+
   @override
   void initState() {
     super.initState();
-    _ids = DemoBookingStore().getBookingIds();
+    _bookings = DemoBookingStore().getBookings();
   }
 
   @override
@@ -393,14 +575,16 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
     backgroundColor: AppColors.homeBackground,
     appBar: _profileAppBar(context, 'TIKET SAYA'),
     body: SafeArea(
-      child: FutureBuilder<List<String>>(
-        future: _ids,
+      child: FutureBuilder<List<ConcertBooking>>(
+        future: _bookings,
         builder: (context, snapshot) {
-          final events = (snapshot.data ?? const <String>[])
-              .map(concertById)
-              .whereType<ConcertEvent>()
-              .toList();
-          if (events.isEmpty) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.homeAccent),
+            );
+          }
+          final bookings = snapshot.data ?? const <ConcertBooking>[];
+          if (bookings.isEmpty) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(28),
@@ -414,7 +598,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Belum ada booking simulasi.',
+                      'Belum ada pesanan.',
                       style: _body(
                         16,
                         AppColors.homePrimaryText,
@@ -423,7 +607,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Tiket demo hanya muncul setelah simulasi booking berhasil. Ini bukan tiket atau pembelian nyata.',
+                      'Pesanan yang tersimpan akan muncul di sini.',
                       textAlign: TextAlign.center,
                       style: _body(12, AppColors.homeSecondaryText),
                     ),
@@ -440,14 +624,42 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text('BOOKING DEMO LOKAL', style: _eyebrow()),
-              const SizedBox(height: 10),
-              for (final event in events)
-                _JournalCard(
-                  title: event.title,
-                  subtitle:
-                      '${event.dateLabel} · ${event.venue}\nSIMULASI BERHASIL · BUKAN TIKET ASLI',
-                  icon: Icons.confirmation_number_outlined,
+              for (final booking in bookings)
+                Builder(
+                  builder: (context) {
+                    final event = concertById(booking.concertId);
+                    if (event == null) return const SizedBox.shrink();
+                    return Card(
+                      color: AppColors.homeSurface,
+                      child: ListTile(
+                        key: ValueKey('booking-${booking.id}'),
+                        onTap: () => context.push(
+                          RouteNames.ticketDetailPath(booking.id),
+                        ),
+                        leading: const Icon(
+                          Icons.confirmation_number_outlined,
+                          color: AppColors.homeAccent,
+                        ),
+                        title: Text(
+                          event.title,
+                          style: _body(
+                            14,
+                            AppColors.homePrimaryText,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                        subtitle: Text(
+                          ' x ${formatRupiah(booking.unitPrice)} · ${formatRupiah(booking.total)}\nBelum terverifikasi',
+                          style: _body(11, AppColors.homeSecondaryText),
+                        ),
+                        isThreeLine: true,
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                          color: AppColors.homeSecondaryText,
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
           );
@@ -464,13 +676,6 @@ class SavedCollectionsScreen extends StatefulWidget {
 }
 
 class _SavedCollectionsScreenState extends State<SavedCollectionsScreen> {
-  static const _collections = <(String, String)>[
-    ('The Midnight Echoes', 'Mia Laurent · Psych Rock · 18 pilihan'),
-    ('Gitar Fuzz Larut Malam', 'Alex Rivera · Psych Rock · 12 pilihan'),
-    ('Dream Pop Tepi Laut', 'Noa Reed · Dream Pop · 15 pilihan'),
-    ('Folk untuk Perjalanan', 'Jules Park · Alternative Folk · 9 pilihan'),
-  ];
-  static const _key = 'saved_demo_collections';
   Set<String> _saved = {};
   bool _loading = true;
   @override
@@ -483,7 +688,9 @@ class _SavedCollectionsScreenState extends State<SavedCollectionsScreen> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _saved = (prefs.getStringList(_key) ?? []).toSet();
+      _saved =
+          (prefs.getStringList(LocalProfileStore.savedCollectionsKey) ?? [])
+              .toSet();
       _loading = false;
     });
   }
@@ -492,7 +699,10 @@ class _SavedCollectionsScreenState extends State<SavedCollectionsScreen> {
     final next = {..._saved};
     if (!next.add(name)) next.remove(name);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_key, next.toList());
+    await prefs.setStringList(
+      LocalProfileStore.savedCollectionsKey,
+      next.toList(),
+    );
     if (mounted) setState(() => _saved = next);
   }
 
@@ -507,25 +717,38 @@ class _SavedCollectionsScreenState extends State<SavedCollectionsScreen> {
         : ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text('KOLEKSI PUBLIK DEMO', style: _eyebrow()),
+              Text('KOLEKSI PUBLIK', style: _eyebrow()),
               const SizedBox(height: 6),
               Text(
-                'Simpan koleksi contoh untuk profil lokal ini.',
+                'Simpan koleksi yang ingin kamu kunjungi kembali.',
                 style: _body(12, AppColors.homeSecondaryText),
               ),
               const SizedBox(height: 14),
-              for (final entry in _collections)
+              if (_saved.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    'Belum ada koleksi tersimpan. Jelajahi koleksi untuk menyimpannya di sini.',
+                    style: _body(12, AppColors.homeSecondaryText),
+                  ),
+                ),
+              for (final collection in localMusicCollections.where(
+                (item) => _saved.contains(item.name),
+              ))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 9),
                   child: Container(
                     decoration: _panel(),
                     child: ListTile(
+                      onTap: () => context.push(
+                        RouteNames.collectionDetailPath(collection.id),
+                      ),
                       leading: const Icon(
                         Icons.library_music_outlined,
                         color: AppColors.homeAccent,
                       ),
                       title: Text(
-                        entry.$1,
+                        collection.name,
                         style: _body(
                           14,
                           AppColors.homePrimaryText,
@@ -533,16 +756,16 @@ class _SavedCollectionsScreenState extends State<SavedCollectionsScreen> {
                         ),
                       ),
                       subtitle: Text(
-                        entry.$2,
+                        '${collection.owner} · ${collection.genre} · ${collection.itemCount} pilihan',
                         style: _body(11, AppColors.homeSecondaryText),
                       ),
                       trailing: IconButton(
-                        tooltip: _saved.contains(entry.$1)
+                        tooltip: _saved.contains(collection.name)
                             ? 'Hapus dari tersimpan'
                             : 'Simpan koleksi',
-                        onPressed: () => _toggle(entry.$1),
+                        onPressed: () => _toggle(collection.name),
                         icon: Icon(
-                          _saved.contains(entry.$1)
+                          _saved.contains(collection.name)
                               ? Icons.bookmark
                               : Icons.bookmark_add_outlined,
                           color: AppColors.homeAccent,
@@ -554,6 +777,64 @@ class _SavedCollectionsScreenState extends State<SavedCollectionsScreen> {
             ],
           ),
   );
+}
+
+class _GenreBadge extends StatelessWidget {
+  const _GenreBadge({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: ValueKey('profile-genre-$label'),
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+    decoration: BoxDecoration(
+      color: AppColors.homeSurface,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: AppColors.homeAccent.withValues(alpha: .72)),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      style: _body(11, AppColors.homePrimaryText, weight: FontWeight.w600),
+    ),
+  );
+}
+
+void _showProfileToast(
+  BuildContext context,
+  String message, {
+  bool isError = false,
+}) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: (isError ? AppColors.error : AppColors.homeAccent)
+                .withValues(alpha: .65),
+          ),
+        ),
+        backgroundColor: AppColors.homeSurface,
+        content: Row(
+          children: [
+            Icon(
+              isError ? Icons.error_outline : Icons.check_circle_outline,
+              color: isError ? AppColors.error : AppColors.homeAccent,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(message, style: _body(13, AppColors.homePrimaryText)),
+            ),
+          ],
+        ),
+      ),
+    );
 }
 
 class _ProfileFormScaffold extends StatelessWidget {
@@ -666,29 +947,6 @@ class _MenuTile extends StatelessWidget {
           ),
         ),
       ),
-    ),
-  );
-}
-
-class _JournalCard extends StatelessWidget {
-  const _JournalCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
-  final String title, subtitle;
-  final IconData icon;
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 8),
-    decoration: _panel(),
-    child: ListTile(
-      leading: Icon(icon, color: AppColors.homeAccent),
-      title: Text(
-        title,
-        style: _body(13, AppColors.homePrimaryText, weight: FontWeight.w600),
-      ),
-      subtitle: Text(subtitle, style: _body(11, AppColors.homeSecondaryText)),
     ),
   );
 }

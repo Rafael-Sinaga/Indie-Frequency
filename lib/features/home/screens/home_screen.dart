@@ -8,6 +8,8 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/motion/app_motion.dart';
 import '../../../shared/widgets/app_loading_image.dart';
+import '../../profile/ticket_navigation.dart';
+import '../../concerts/data/concert_demo_data.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -92,9 +94,7 @@ class _HomeHeader extends StatelessWidget {
               label: 'Tiket saya',
               iconPath: 'assets/icons/tickets.svg',
               bordered: false,
-              onTap: () {
-                context.go(RouteNames.login);
-              },
+              onTap: () => openMyTickets(context),
             ),
             const SizedBox(width: AppSpacing.sm),
             Semantics(
@@ -137,27 +137,30 @@ class _HeaderIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: AppPressScale(
-        child: Material(
-          color: bordered ? AppColors.homeSurface : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-          child: InkWell(
-            onTap: onTap,
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: AppPressScale(
+          child: Material(
+            color: bordered ? AppColors.homeSurface : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                border: bordered
-                    ? Border.all(color: AppColors.homeBorder)
-                    : null,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: bordered
+                      ? Border.all(color: AppColors.homeBorder)
+                      : null,
+                ),
+                alignment: Alignment.center,
+                child: SvgPicture.asset(iconPath),
               ),
-              alignment: Alignment.center,
-              child: SvgPicture.asset(iconPath),
             ),
           ),
         ),
@@ -583,40 +586,57 @@ class _ArtistCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xs),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: SizedBox(
-                    height: 100,
-                    width: double.infinity,
-                    child: AppLoadingImage(path: imagePath, fit: BoxFit.cover),
-                  ),
+            padding: const EdgeInsets.all(4),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                height: 124,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    AppLoadingImage(path: imagePath, fit: BoxFit.cover),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x00080A08), Color(0xCC080A08)],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 10,
+                      right: 8,
+                      bottom: 9,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _bodyStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.homePrimaryText,
+                            ),
+                          ),
+                          Text(
+                            genre,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _bodyStyle(
+                              fontSize: 11,
+                              color: AppColors.homePrimaryText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _bodyStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.homePrimaryText,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  genre,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _bodyStyle(
-                    fontSize: 12,
-                    color: AppColors.homeSecondaryText,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -862,6 +882,7 @@ class _UpcomingConcertsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final events = demoConcerts.take(2).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -874,25 +895,9 @@ class _UpcomingConcertsSection extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Expanded(
-              child: _ConcertCard(
-                posterPath: 'assets/images/concert-midnight-echoes.png',
-                concertId: 'midnight-echoes',
-                date: '24 OKT',
-                title: 'MIDNIGHT ECHOES',
-                venue: 'The Basement',
-              ),
-            ),
+            Expanded(child: _ConcertCard(event: events[0])),
             const SizedBox(width: AppSpacing.sm),
-            const Expanded(
-              child: _ConcertCard(
-                posterPath: 'assets/images/concert-ellis-wren.png',
-                concertId: 'ellis-wren',
-                date: '02 NOV',
-                title: 'ELLIS WREN',
-                venue: 'Neon Club',
-              ),
-            ),
+            Expanded(child: _ConcertCard(event: events[1])),
           ],
         ),
       ],
@@ -901,84 +906,83 @@ class _UpcomingConcertsSection extends StatelessWidget {
 }
 
 class _ConcertCard extends StatelessWidget {
-  const _ConcertCard({
-    required this.posterPath,
-    required this.concertId,
-    required this.date,
-    required this.title,
-    required this.venue,
-  });
-
-  final String posterPath;
-  final String concertId;
-  final String date;
-  final String title;
-  final String venue;
+  const _ConcertCard({required this.event});
+  final ConcertEvent event;
 
   @override
-  Widget build(BuildContext context) {
-    return AppPressScale(
-      child: Material(
-        color: AppColors.homeSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: AppColors.homeBorder),
-        ),
-        child: InkWell(
-          onTap: () => context.push(RouteNames.concertDetailsPath(concertId)),
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => AppPressScale(
+    child: Material(
+      color: AppColors.homeSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: const BorderSide(color: AppColors.homeBorder),
+      ),
+      child: InkWell(
+        onTap: () => context.push(RouteNames.concertDetailsPath(event.id)),
+        borderRadius: BorderRadius.circular(8),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: AspectRatio(
+            aspectRatio: 153 / 240,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: AspectRatio(
-                    aspectRatio: 153 / 240,
-                    child: AppLoadingImage(path: posterPath, fit: BoxFit.cover),
+                AppLoadingImage(path: event.artwork, fit: BoxFit.cover),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: [0.35, 1],
+                      colors: [Color(0x00080A08), Color(0xE6080A08)],
+                    ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  date,
-                  style: _bodyStyle(
-                    fontSize: 12,
-                    height: 15 / 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.homeAccent,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.oswald(
-                    fontSize: 18,
-                    height: 27 / 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.homePrimaryText,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  venue,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _bodyStyle(
-                    fontSize: 12,
-                    height: 16 / 12,
-                    color: AppColors.homeSecondaryText,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Lihat detail →',
-                  style: _bodyStyle(
-                    fontSize: 12,
-                    height: 16 / 12,
-                    color: AppColors.homeSecondaryText,
+                Positioned(
+                  left: 10,
+                  right: 8,
+                  bottom: 9,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        event.dateLabel.split('\u00B7').first.trim(),
+                        style: _bodyStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.homeAccent,
+                        ),
+                      ),
+                      Text(
+                        event.title.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.oswald(
+                          fontSize: 16,
+                          height: 22 / 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.homePrimaryText,
+                        ),
+                      ),
+                      Text(
+                        event.venue,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _bodyStyle(
+                          fontSize: 11,
+                          color: AppColors.homePrimaryText,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'LIHAT DETAIL  â†’',
+                        style: _bodyStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.homeAccent,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -986,8 +990,8 @@ class _ConcertCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Avatar extends StatelessWidget {
@@ -1010,19 +1014,8 @@ class _Avatar extends StatelessWidget {
 }
 
 void _showArtistPlaceholder(BuildContext context, String name, String genre) {
-  showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(name),
-      content: Text('$genre · Halaman profil artis belum tersedia.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Tutup'),
-        ),
-      ],
-    ),
-  );
+  final query = Uri(queryParameters: {'name': name, 'genre': genre}).query;
+  context.push('${RouteNames.artistDetails}?$query');
 }
 
 TextStyle _bodyStyle({

@@ -5,16 +5,59 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import 'local_auth_store.dart';
 
-/// A scoped destination until the real authentication feature is implemented.
-class AuthEntryScreen extends StatelessWidget {
-  const AuthEntryScreen({super.key, required this.isRegister});
+class AuthEntryScreen extends StatefulWidget {
+  const AuthEntryScreen({super.key, required this.isRegister, this.redirectTo});
 
   final bool isRegister;
+  final String? redirectTo;
+
+  @override
+  State<AuthEntryScreen> createState() => _AuthEntryScreenState();
+}
+
+class _AuthEntryScreenState extends State<AuthEntryScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _name = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      await LocalAuthStore().signIn(_email.text);
+      if (!mounted) return;
+      final destination = widget.redirectTo;
+      context.go(
+        destination != null && destination.startsWith('/app/')
+            ? destination
+            : RouteNames.home,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Akun lokal tidak dapat disimpan. Coba lagi.'),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final title = isRegister ? 'Buat akun' : 'Masuk';
+    final title = widget.isRegister ? 'Buat akun' : 'Masuk';
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
       appBar: AppBar(
@@ -28,55 +71,96 @@ class AuthEntryScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.oswald(
-                  fontSize: 36,
-                  color: AppColors.homePrimaryText,
-                ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Text(
+              title,
+              style: GoogleFonts.oswald(
+                fontSize: 36,
+                color: AppColors.homePrimaryText,
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Fitur akun akan tersedia pada tahap berikutnya.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.spaceGrotesk(
-                  fontSize: 15,
-                  color: AppColors.homeSecondaryText,
-                ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Akun lokal untuk mengakses pesanan di perangkat ini. Fitur ini tidak terhubung ke server autentikasi.',
+              style: TextStyle(
+                color: AppColors.homeSecondaryText,
+                height: 1.45,
               ),
-              const SizedBox(height: 24),
-              AppPressScale(
-                child: TextButton(
-                  onPressed: () => context.go(
-                    isRegister ? RouteNames.login : RouteNames.register,
+            ),
+            const SizedBox(height: 18),
+            Form(
+              key: _formKey,
+              child: Column(
+                children: [
+                  if (widget.isRegister) ...[
+                    TextFormField(
+                      controller: _name,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(labelText: 'Nama'),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Nama wajib diisi.'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                    validator: (value) =>
+                        value == null ||
+                            !RegExp(
+                              r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                            ).hasMatch(value.trim())
+                        ? 'Masukkan email yang valid.'
+                        : null,
                   ),
-                  child: Text(
-                    isRegister ? 'Sudah punya akun? Masuk' : 'Buat akun',
-                    style: GoogleFonts.spaceGrotesk(
-                      color: AppColors.homeAccent,
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _password,
+                    obscureText: true,
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(labelText: 'Kata sandi'),
+                    validator: (value) => value == null || value.length < 6
+                        ? 'Gunakan minimal 6 karakter.'
+                        : null,
+                    onFieldSubmitted: (_) => _submit(),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _saving ? null : _submit,
+                      child: Text(
+                        _saving ? 'MENYIMPANâ€¦' : title.toUpperCase(),
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-              AppPressScale(
-                child: TextButton(
-                  onPressed: () => context.go(RouteNames.home),
-                  child: Text(
-                    'Lanjut sebagai tamu',
-                    style: GoogleFonts.spaceGrotesk(
-                      color: AppColors.homeSecondaryText,
-                    ),
-                  ),
-                ),
+            ),
+            TextButton(
+              onPressed: () => context.go(
+                widget.isRegister
+                    ? RouteNames.loginPath(widget.redirectTo ?? RouteNames.home)
+                    : RouteNames.registerPath(
+                        widget.redirectTo ?? RouteNames.home,
+                      ),
               ),
-            ],
-          ),
+              child: Text(
+                widget.isRegister ? 'Sudah punya akun? Masuk' : 'Buat akun',
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.go(RouteNames.home),
+              child: const Text('Lanjut sebagai tamu'),
+            ),
+          ],
         ),
       ),
     );

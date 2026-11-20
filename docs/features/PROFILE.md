@@ -1,3 +1,7 @@
-﻿# Profile
+# Profile
 
-`lib/features/profile/profile_screen.dart` contains profile, edit, music preferences, my tickets, and saved collections pages. `LocalProfileStore` persists profile values locally; collections use local preferences; “my tickets” reads simulated booking state. The screen explicitly labels demo content. Status: **Partial prototype with local persistence**, no account synchronization/auth identified. Profile identity/data policy: `NEEDS CONFIRMATION`.
+`lib/features/profile/profile_screen.dart` contains the profile, edit, music preferences, My Tickets, and locally saved collections. Profile edit persists display name, username, bio, and location in `SharedPreferences`; the avatar remains the bundled asset because no image picker or upload service is configured. Music preferences persist selected genres locally without an invented minimum or maximum. The current Discover catalog does not read these preferences, so they do not personalize ranking.
+
+The profile shows a local journal preview (up to two latest entries), saved collection names, and artists in the existing local follow list. Follower/following social counts and remote identity are unavailable and are not fabricated. Saved collection details share the existing local demo catalog. Ticket shortcuts on Home and Profile share the same list; tapping a booking opens its detail and Back returns to My Tickets. Booking details come from `DemoBookingStore` and display local, unverified status. See [booking flow](BOOKING_FLOW.md) for transaction limits. Account sync and profile identity policy: `NEEDS CONFIRMATION`.
+
+The profile genre preview renders every saved genre as a compact pill in one horizontal scroll row, with an empty state when none are selected. Profile save confirmations use floating dark toasts with rounded corners; the existing snackbar duration and dismissal behavior remain in effect.

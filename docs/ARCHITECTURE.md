@@ -1,17 +1,5 @@
-﻿# Architecture
+# Architecture
 
-## App composition
+Flutter application organized by `lib/app/`, `lib/features/`, and `lib/shared/`. GoRouter starts with splash/loading and a `StatefulShellRoute.indexedStack` for Home, Community, Discover, Concerts, and Profile. Community uses a separate mock feed catalog, in-memory tab/like/comment state, and local search/share interactions; post creation, notifications, profiles, and server social actions are not connected. Discover has nested Artist Detail and curated story detail routes. Concert child routes cover detail, ticket selection, order, payment, result, and local ticket detail. The Concerts tab calendar and detail page read the shared local `demoConcerts` catalog; Follow shares the local `followed_demo_artists` preference with Artist Detail. Profile includes its subpages. Route declarations/helpers are in `lib/app/router/`.
 
-`lib/main.dart` creates `MaterialApp.router`, uses `AppTheme.light` and `appRouter`, and constrains content to max width 430. Code is grouped by `app/` (theme, motion, routing), `features/` (screens and feature data), and `shared/widgets/`.
-
-## Routing
-
-`go_router` starts at `/splash`, then loading chooses `/app/home` or `/welcome` based on `onboarding_completed`. Welcome links to login or home. A `StatefulShellRoute.indexedStack` hosts four persistent branches: `/app/home`, `/app/discover`, `/app/concerts`, `/app/profile`. Concert details and `/tickets` are nested below concerts. Profile has `edit`, `preferences`, `tickets`, and `collections` subroutes. Names/builders live in `lib/app/router/`.
-
-## State and data
-
-`shared_preferences` stores onboarding completion, demo profile, simulated bookings, and saved collections. Profile serialization uses `LocalProfileStore`; booking demo uses `DemoBookingStore`. Discover and concert catalogs are in-memory demo data. Provider is declared but no app-wide provider wiring was identified in inspected entry/routing files; usage elsewhere: NEEDS CONFIRMATION.
-
-## Dependencies
-
-Runtime: Flutter SDK, `cupertino_icons`, `provider`, `go_router`, `flutter_svg`, `google_fonts`, `shared_preferences`. Dev: `flutter_test`, `flutter_lints`. No network/API client or auth/payment SDK is declared in `pubspec.yaml`.
+`shared_preferences` stores onboarding state, local profile, bookings, journal entries, and saved collections. `DemoBookingStore` is the shared source for booking summary/detail/list; booking is explicitly local and unverified. `LocalAuthStore` stores only an email marker. Concert and artist catalogs are local data. Runtime dependencies and broader app structure are summarized in [project overview](PROJECT_OVERVIEW.md). No backend/payment/auth integration is present in inspected code.

@@ -2,9 +2,16 @@ import 'package:go_router/go_router.dart';
 
 import '../motion/app_motion.dart';
 import '../../features/home/screens/home_screen.dart';
+import '../../features/community/community_feed_screen.dart';
 import '../../features/discover/discover_screen.dart';
+import '../../features/discover/artist_detail_screen.dart';
+import '../../features/discover/curated_story_detail_screen.dart';
 import '../../features/concerts/screens/concert_screen.dart';
+import '../../features/concerts/screens/demo_checkout_screen.dart';
+import '../../features/concerts/screens/ticket_detail_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/profile/journal_screen.dart';
+import '../../features/profile/collection_detail_screen.dart';
 import '../../features/onboarding/auth_entry_screen.dart';
 import '../../features/onboarding/splash_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
@@ -34,14 +41,20 @@ final appRouter = GoRouter(
       path: RouteNames.login,
       pageBuilder: (context, state) => AppMotion.page(
         key: state.pageKey,
-        child: const AuthEntryScreen(isRegister: false),
+        child: AuthEntryScreen(
+          isRegister: false,
+          redirectTo: state.uri.queryParameters['from'],
+        ),
       ),
     ),
     GoRoute(
       path: RouteNames.register,
       pageBuilder: (context, state) => AppMotion.page(
         key: state.pageKey,
-        child: const AuthEntryScreen(isRegister: true),
+        child: AuthEntryScreen(
+          isRegister: true,
+          redirectTo: state.uri.queryParameters['from'],
+        ),
       ),
     ),
     StatefulShellRoute.indexedStack(
@@ -61,6 +74,17 @@ final appRouter = GoRouter(
         StatefulShellBranch(
           routes: [
             GoRoute(
+              path: RouteNames.community,
+              pageBuilder: (context, state) => AppMotion.page(
+                key: state.pageKey,
+                child: const CommunityFeedScreen(),
+              ),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
               path: RouteNames.discover,
               pageBuilder: (context, state) => AppMotion.page(
                 key: state.pageKey,
@@ -68,6 +92,27 @@ final appRouter = GoRouter(
                   initialQuery: state.uri.queryParameters['q'] ?? '',
                 ),
               ),
+              routes: [
+                GoRoute(
+                  path: 'story/:storyId',
+                  pageBuilder: (context, state) => AppMotion.page(
+                    key: state.pageKey,
+                    child: CuratedStoryDetailScreen(
+                      storyId: state.pathParameters['storyId']!,
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: 'artist',
+                  pageBuilder: (context, state) => AppMotion.page(
+                    key: state.pageKey,
+                    child: ArtistDetailScreen(
+                      name: state.uri.queryParameters['name'] ?? 'Artis demo',
+                      genre: state.uri.queryParameters['genre'] ?? 'Indie',
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -97,6 +142,52 @@ final appRouter = GoRouter(
                           concertId: state.pathParameters['concertId']!,
                         ),
                       ),
+                      routes: [
+                        GoRoute(
+                          path: 'order',
+                          pageBuilder: (context, state) => AppMotion.page(
+                            key: state.pageKey,
+                            child: DemoOrderSummaryScreen(
+                              concertId: state.pathParameters['concertId']!,
+                              quantity:
+                                  int.tryParse(
+                                    state.uri.queryParameters['quantity'] ?? '',
+                                  ) ??
+                                  1,
+                              ticketType:
+                                  state.uri.queryParameters['ticketType'] ??
+                                  'regular',
+                            ),
+                          ),
+                        ),
+                        GoRoute(
+                          path: 'payment',
+                          pageBuilder: (context, state) => AppMotion.page(
+                            key: state.pageKey,
+                            child: DemoPaymentScreen(
+                              concertId: state.pathParameters['concertId']!,
+                              quantity:
+                                  int.tryParse(
+                                    state.uri.queryParameters['quantity'] ?? '',
+                                  ) ??
+                                  1,
+                              ticketType:
+                                  state.uri.queryParameters['ticketType'] ??
+                                  'regular',
+                            ),
+                          ),
+                        ),
+                        GoRoute(
+                          path: 'result',
+                          pageBuilder: (context, state) => AppMotion.page(
+                            key: state.pageKey,
+                            child: DemoPaymentResultScreen(
+                              bookingId:
+                                  state.uri.queryParameters['bookingId'] ?? '',
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -133,12 +224,39 @@ final appRouter = GoRouter(
                     key: state.pageKey,
                     child: const MyTicketsScreen(),
                   ),
+                  routes: [
+                    GoRoute(
+                      path: ':bookingId',
+                      pageBuilder: (context, state) => AppMotion.page(
+                        key: state.pageKey,
+                        child: TicketDetailScreen(
+                          bookingId: state.pathParameters['bookingId']!,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 GoRoute(
                   path: 'collections',
                   pageBuilder: (context, state) => AppMotion.page(
                     key: state.pageKey,
                     child: const SavedCollectionsScreen(),
+                  ),
+                ),
+                GoRoute(
+                  path: 'journal',
+                  pageBuilder: (context, state) => AppMotion.page(
+                    key: state.pageKey,
+                    child: const JournalScreen(),
+                  ),
+                ),
+                GoRoute(
+                  path: 'collection/:collectionId',
+                  pageBuilder: (context, state) => AppMotion.page(
+                    key: state.pageKey,
+                    child: CollectionDetailScreen(
+                      collectionId: state.pathParameters['collectionId']!,
+                    ),
                   ),
                 ),
               ],
