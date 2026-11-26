@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../theme/app_colors.dart';
+import '../theme/app_radii.dart';
+
 abstract final class AppMotion {
   static const pageDuration = Duration(milliseconds: 260);
   static const pressDuration = Duration(milliseconds: 140);
@@ -91,10 +94,10 @@ class AnimatedAppButton extends StatelessWidget {
     required this.onPressed,
     required this.child,
     this.isLoading = false,
-    this.backgroundColor = const Color(0xFFB8F36B),
-    this.foregroundColor = const Color(0xFF121412),
-    this.borderRadius = 12,
-    this.height = 58,
+    this.backgroundColor = AppColors.primary,
+    this.foregroundColor = AppColors.warm100,
+    this.borderRadius = AppRadii.medium,
+    this.height = 48,
   });
 
   final VoidCallback? onPressed;

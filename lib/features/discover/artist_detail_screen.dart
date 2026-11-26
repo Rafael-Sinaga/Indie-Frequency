@@ -316,7 +316,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0x00080A08), Color(0xF2080A08)],
+              colors: [Color(0x00F3EAE3), Color(0xF2F3EAE3)],
               stops: [0.35, 1],
             ),
           ),

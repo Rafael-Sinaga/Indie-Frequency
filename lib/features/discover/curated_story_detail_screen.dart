@@ -37,19 +37,19 @@ class CuratedStoryDetailScreen extends StatelessWidget {
       body: SafeArea(
         top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: AspectRatio(
-                aspectRatio: 1,
+                aspectRatio: 1.18,
                 child: AppLoadingImage(
                   path: story.imagePath,
                   fit: BoxFit.cover,
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Text(
               story.eyebrow,
               style: GoogleFonts.spaceGrotesk(
@@ -76,12 +76,21 @@ class CuratedStoryDetailScreen extends StatelessWidget {
                 color: AppColors.homeSecondaryText,
               ),
             ),
-            const SizedBox(height: 22),
-            Text(
-              'Konten lengkap belum tersedia.',
-              style: GoogleFonts.spaceGrotesk(
-                fontSize: 13,
-                color: AppColors.homeSecondaryText,
+            const SizedBox(height: 26),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: AppColors.primary, width: 2),
+                ),
+                color: AppColors.surface,
+              ),
+              child: Text(
+                'Konten lengkap belum tersedia.',
+                style: GoogleFonts.spaceGrotesk(
+                  fontSize: 13,
+                  color: AppColors.homeSecondaryText,
+                ),
               ),
             ),
           ],

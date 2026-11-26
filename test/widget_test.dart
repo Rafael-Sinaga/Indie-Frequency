@@ -274,18 +274,35 @@ void main() {
       find.byKey(const ValueKey('community-post-album-mia')),
       findsOneWidget,
     );
-    expect(
-      find.byKey(const ValueKey('community-post-thought-ellis')),
-      findsOneWidget,
+    final thoughtPost = find.byKey(
+      const ValueKey('community-post-thought-ellis'),
     );
+    await tester.scrollUntilVisible(
+      thoughtPost,
+      240,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('community-feed-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(thoughtPost, findsOneWidget);
     expect(
       find.byKey(const ValueKey('community-post-concert-alex')),
       findsNothing,
     );
 
+    await tester.drag(
+      find.byKey(const ValueKey('community-feed-scroll')),
+      const Offset(0, 900),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('community-tab-for-you')));
     await tester.pumpAndSettle();
     final like = find.byKey(const ValueKey('community-like-album-mia'));
+    await tester.ensureVisible(like);
+    await tester.pumpAndSettle();
     await tester.tap(like);
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.favorite), findsOneWidget);
@@ -309,6 +326,17 @@ void main() {
     await tester.tap(find.text('TUTUP'));
     await tester.pumpAndSettle();
 
+    final composer = find.byKey(const ValueKey('community-composer'));
+    await tester.scrollUntilVisible(
+      composer,
+      -300,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('community-feed-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.tap(find.byKey(const ValueKey('community-composer')));
     await tester.pumpAndSettle();
     expect(
@@ -341,6 +369,56 @@ void main() {
       RouteNames.community,
     );
   });
+
+  for (final width in [360.0, 393.0, 430.0]) {
+    testWidgets('Community feed fits a ${width.toInt()}px viewport', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 852);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+      appRouter.go(RouteNames.community);
+      await tester.pumpWidget(const IndieFrequencyApp());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('community-search')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('community-notifications')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSize(find.byKey(const ValueKey('community-search'))).width,
+        greaterThanOrEqualTo(44),
+      );
+      expect(
+        tester
+            .getSize(find.byKey(const ValueKey('community-notifications')))
+            .width,
+        greaterThanOrEqualTo(44),
+      );
+      expect(find.byKey(const ValueKey('community-composer')), findsOneWidget);
+      expect(find.text('KOMUNITAS'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final feed = find.byKey(const ValueKey('community-feed-scroll'));
+      final like = find.byKey(const ValueKey('community-like-album-mia'));
+      await tester.scrollUntilVisible(
+        like,
+        200,
+        scrollable: find
+            .descendant(of: feed, matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('community-share-album-mia')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
     'Community search and notification controls explain local limits',
@@ -399,10 +477,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('The Midnight Echoes'), findsNothing);
+      final ellisConcert = find.text('Ellis Wren: Intimate Set');
+      await tester.dragUntilVisible(
+        ellisConcert,
+        find.byType(CustomScrollView),
+        const Offset(0, -300),
+      );
       expect(find.text('Ellis Wren: Intimate Set'), findsOneWidget);
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      final ellisConcert = find.text('Ellis Wren: Intimate Set');
       await tester.dragUntilVisible(
         ellisConcert,
         find.byType(CustomScrollView),
@@ -416,7 +499,11 @@ void main() {
       await tester.drag(find.byType(ListView).last, const Offset(0, -500));
       await tester.pumpAndSettle();
       final buyButton = find.byKey(const ValueKey('concert-buy-ticket'));
-      await tester.ensureVisible(buyButton);
+      await tester.scrollUntilVisible(
+        buyButton,
+        400,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
       await tester.tap(buyButton);
       await tester.pumpAndSettle();

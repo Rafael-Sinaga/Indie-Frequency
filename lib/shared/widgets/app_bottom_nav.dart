@@ -89,7 +89,7 @@ class AppBottomNav extends StatelessWidget {
                                 child: TweenAnimationBuilder<Color?>(
                                   tween: ColorTween(
                                     end: selected
-                                        ? AppColors.homeAccent
+                                        ? AppColors.primary
                                         : AppColors.homeSecondaryText,
                                   ),
                                   duration: AppMotion.stateDuration,
@@ -125,7 +125,7 @@ class AppBottomNav extends StatelessWidget {
                                         ? FontWeight.w700
                                         : FontWeight.w400,
                                     color: selected
-                                        ? AppColors.homeAccent
+                                        ? AppColors.homePrimaryText
                                         : AppColors.homeSecondaryText,
                                   ),
                                   child: Text(

@@ -86,7 +86,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   gradient: RadialGradient(
                     center: Alignment(-.65, .1),
                     radius: 1.2,
-                    colors: [Color(0xFF1D3424), AppColors.homeBackground],
+                    colors: [
+                      AppColors.brandSubtleLight,
+                      AppColors.homeBackground,
+                    ],
                     stops: [0, .75],
                   ),
                 ),
@@ -129,9 +132,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: [
-                                  Color(0xD91A3021),
+                                  AppColors.brandSubtleLight,
                                   Colors.transparent,
-                                  Color(0x40000000),
+                                  Color(0x40F3EAE3),
                                 ],
                                 stops: [0, .38, 1],
                               ),
@@ -240,13 +243,13 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                   style: GoogleFonts.spaceGrotesk(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.homeBackground,
+                                    color: AppColors.warm100,
                                   ),
                                 ),
                                 const Icon(
                                   Icons.arrow_forward,
                                   size: 22,
-                                  color: AppColors.homeBackground,
+                                  color: AppColors.warm100,
                                 ),
                               ],
                             ),

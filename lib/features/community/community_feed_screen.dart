@@ -4,6 +4,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_radii.dart';
+import '../../app/theme/app_spacing.dart';
+import '../../shared/widgets/app_components.dart';
 import 'data/community_feed_data.dart';
 
 enum _FeedTab { forYou, following }
@@ -43,14 +46,14 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
           Expanded(
             child: ListView(
               key: const ValueKey('community-feed-scroll'),
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
                 _buildCircle(),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.xl),
                 _buildTabs(),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpacing.md),
                 _buildComposer(),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpacing.md),
                 if (_visiblePosts.isEmpty)
                   _buildEmptyState()
                 else
@@ -68,7 +71,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
                       onComment: () => _showComments(post),
                       onShare: () => _share(post),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                   ],
               ],
             ),
@@ -79,9 +82,9 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   );
 
   Widget _buildHeader() => SizedBox(
-    height: 124,
+    height: 144,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(18, 7, 14, 10),
+      padding: const EdgeInsets.fromLTRB(20, 8, 12, 12),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -93,14 +96,13 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
                   10,
                   AppColors.homeSecondaryText,
                   weight: FontWeight.w700,
-                  letterSpacing: 1.7,
+                  letterSpacing: 1.2,
                 ),
               ),
               const Spacer(),
               IconButton(
                 key: const ValueKey('community-search'),
                 tooltip: 'Cari komunitas',
-                visualDensity: VisualDensity.compact,
                 onPressed: _search,
                 icon: SvgPicture.asset(
                   'assets/icons/search.svg',
@@ -115,7 +117,6 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
               IconButton(
                 key: const ValueKey('community-notifications'),
                 tooltip: 'Notifikasi',
-                visualDensity: VisualDensity.compact,
                 onPressed: _showNotifications,
                 icon: SvgPicture.asset(
                   'assets/icons/bell.svg',
@@ -135,22 +136,14 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
               Row(
                 children: [
                   Text(
-                    'KOMUNITAS',
-                    style: _editorial(31, AppColors.homePrimaryText),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6, top: 2),
-                    child: Container(
-                      width: 4,
-                      height: 25,
-                      color: AppColors.homeAccent,
-                    ),
+                    'Komunitas',
+                    style: _editorial(32, AppColors.homePrimaryText),
                   ),
                 ],
               ),
               Text(
                 'Beda selera. Satu frekuensi.',
-                style: _text(11, AppColors.homeSecondaryText),
+                style: _text(13, AppColors.homeSecondaryText),
               ),
             ],
           ),
@@ -162,8 +155,22 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   Widget _buildCircle() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('LINGKARANMU', style: _editorial(17, AppColors.homePrimaryText)),
-      const SizedBox(height: 9),
+      Row(
+        children: [
+          Text('LINGKARANMU', style: _editorial(18, AppColors.homePrimaryText)),
+          const Spacer(),
+          Text(
+            'TEMAN MUSIK',
+            style: _text(
+              10,
+              AppColors.homeSecondaryText,
+              weight: FontWeight.w700,
+              letterSpacing: .8,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.sm),
       SizedBox(
         height: 66,
         child: ListView(
@@ -189,40 +196,43 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
 
   Widget _buildTabs() => Row(
     children: [
-      _FeedTabButton(
-        key: const ValueKey('community-tab-for-you'),
-        label: 'Untukmu',
-        selected: _tab == _FeedTab.forYou,
-        onTap: () => setState(() => _tab = _FeedTab.forYou),
+      Expanded(
+        child: _FeedTabButton(
+          key: const ValueKey('community-tab-for-you'),
+          label: 'Untukmu',
+          selected: _tab == _FeedTab.forYou,
+          onTap: () => setState(() => _tab = _FeedTab.forYou),
+        ),
       ),
-      const SizedBox(width: 24),
-      _FeedTabButton(
-        key: const ValueKey('community-tab-following'),
-        label: 'Mengikuti',
-        selected: _tab == _FeedTab.following,
-        onTap: () => setState(() => _tab = _FeedTab.following),
+      const SizedBox(width: AppSpacing.sm),
+      Expanded(
+        child: _FeedTabButton(
+          key: const ValueKey('community-tab-following'),
+          label: 'Mengikuti',
+          selected: _tab == _FeedTab.following,
+          onTap: () => setState(() => _tab = _FeedTab.following),
+        ),
       ),
     ],
   );
 
-  Widget _buildComposer() => Material(
-    color: AppColors.homeSurface,
-    borderRadius: BorderRadius.circular(16),
+  Widget _buildComposer() => AppSurfaceCard(
+    padding: EdgeInsets.zero,
     child: InkWell(
       key: const ValueKey('community-composer'),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadii.large),
       onTap: _showComposerInfo,
       child: SizedBox(
-        height: 58,
+        height: 84,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           child: Row(
             children: [
-              const CircleAvatar(
-                radius: 18,
-                backgroundImage: AssetImage('assets/images/profile-avatar.png'),
+              const AppAvatar(
+                assetPath: 'assets/images/profile-avatar.png',
+                size: 40,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -231,14 +241,14 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
                     Text(
                       'Lagi dengerin apa?',
                       style: _text(
-                        13,
+                        14,
                         AppColors.homePrimaryText,
                         weight: FontWeight.w600,
                       ),
                     ),
                     Text(
                       'Temuan baru? Bagikan di sini.',
-                      style: _text(10, AppColors.homeSecondaryText),
+                      style: _text(12, AppColors.homeSecondaryText),
                     ),
                   ],
                 ),
@@ -246,7 +256,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
               const Icon(
                 Icons.add_circle_outline,
                 color: AppColors.homeAccent,
-                size: 24,
+                size: 26,
               ),
             ],
           ),
@@ -256,11 +266,11 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   );
 
   Widget _buildEmptyState() => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 18),
+    padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
     child: Column(
       children: [
-        const Icon(Icons.forum_outlined, color: AppColors.homeAccent, size: 34),
-        const SizedBox(height: 10),
+        const Icon(Icons.forum_outlined, color: AppColors.homeAccent, size: 32),
+        const SizedBox(height: AppSpacing.md),
         Text(
           _query.isNotEmpty
               ? 'Tidak ada post yang cocok.'
@@ -589,7 +599,7 @@ class _CircleItem extends StatelessWidget {
               ),
             )
           else
-            CircleAvatar(radius: 21, backgroundImage: AssetImage(avatar!)),
+            AppAvatar(assetPath: avatar, size: 42),
           Text(
             label,
             maxLines: 1,
@@ -614,30 +624,28 @@ class _FeedTabButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(6),
-    child: Padding(
-      padding: const EdgeInsets.only(bottom: 7, top: 2),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: _text(
-              14,
-              selected ? AppColors.homeAccent : AppColors.homeSecondaryText,
-              weight: selected ? FontWeight.w700 : FontWeight.w500,
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    child: Material(
+      color: selected ? AppColors.subtle : AppColors.surface,
+      borderRadius: BorderRadius.circular(AppRadii.medium),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.medium),
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: Text(
+              label,
+              style: _text(
+                14,
+                selected ? AppColors.primaryText : AppColors.secondaryText,
+                weight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          Container(
-            height: 2,
-            width: selected ? 42 : 0,
-            color: AppColors.homeAccent,
-          ),
-        ],
+        ),
       ),
     ),
   );
@@ -661,24 +669,18 @@ class _CommunityPostCard extends StatelessWidget {
   final VoidCallback onShare;
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: AppColors.homeSurface,
-      borderRadius: BorderRadius.circular(17),
-      border: Border.all(color: AppColors.homeBorder),
-    ),
+  Widget build(BuildContext context) => AppSurfaceCard(
+    padding: EdgeInsets.zero,
+    radius: AppRadii.extraLarge,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(13, 12, 13, 10),
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 12),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundImage: AssetImage(post.avatarAsset),
-              ),
-              const SizedBox(width: 9),
+              AppAvatar(assetPath: post.avatarAsset, size: 42),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -686,25 +688,39 @@ class _CommunityPostCard extends StatelessWidget {
                     Text(
                       post.author,
                       style: _text(
-                        13,
+                        14,
                         AppColors.homePrimaryText,
                         weight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       post.timestamp,
-                      style: _text(10, AppColors.homeSecondaryText),
+                      style: _text(12, AppColors.homeSecondaryText),
                     ),
                   ],
                 ),
               ),
-              Text(
-                post.category,
-                style: _text(
-                  9,
-                  AppColors.homeAccent,
-                  weight: FontWeight.w700,
-                  letterSpacing: .7,
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.subtle,
+                    borderRadius: BorderRadius.circular(AppRadii.full),
+                  ),
+                  child: Text(
+                    post.category,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _text(
+                      9,
+                      AppColors.primaryText,
+                      weight: FontWeight.w700,
+                      letterSpacing: .5,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -713,7 +729,12 @@ class _CommunityPostCard extends StatelessWidget {
         if (post.mediaAsset != null)
           ClipRRect(
             child: AspectRatio(
-              aspectRatio: post.kind == CommunityPostKind.concert ? 1.72 : 2.55,
+              aspectRatio: switch (post.kind) {
+                CommunityPostKind.album => 1.65,
+                CommunityPostKind.concert => 1.78,
+                CommunityPostKind.collection => 2.35,
+                CommunityPostKind.thought => 2.0,
+              },
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -728,16 +749,17 @@ class _CommunityPostCard extends StatelessWidget {
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0xCC080A08)],
+                            colors: [
+                              Colors.transparent,
+                              AppColors.artworkScrim,
+                            ],
                           ),
                         ),
                         child: Text(
                           post.mediaTitle!,
-                          style: _text(
-                            13,
-                            Colors.white,
-                            weight: FontWeight.w700,
-                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: _editorial(19, AppColors.primaryText),
                         ),
                       ),
                     ),
@@ -746,14 +768,14 @@ class _CommunityPostCard extends StatelessWidget {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(13, 11, 13, 4),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
           child: Text(
             post.caption,
-            style: _text(13, AppColors.homePrimaryText).copyWith(height: 1.38),
+            style: _text(14, AppColors.homePrimaryText).copyWith(height: 1.5),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(5, 0, 9, 5),
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
           child: Row(
             children: [
               TextButton.icon(
@@ -763,14 +785,16 @@ class _CommunityPostCard extends StatelessWidget {
                   liked ? Icons.favorite : Icons.favorite_border,
                   size: 18,
                   color: liked
-                      ? AppColors.homeAccent
+                      ? AppColors.primary
                       : AppColors.homeSecondaryText,
                 ),
                 label: Text(
                   '${post.likes + (liked ? 1 : 0)}',
                   style: _text(
                     11,
-                    liked ? AppColors.homeAccent : AppColors.homeSecondaryText,
+                    liked
+                        ? AppColors.homePrimaryText
+                        : AppColors.homeSecondaryText,
                   ),
                 ),
               ),

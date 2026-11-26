@@ -21,25 +21,20 @@ class HomeScreen extends StatelessWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.lg,
-          ),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           children: [
             _HomeHeader(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 24),
             _SearchRow(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 28),
             const _RadarHero(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 32),
             _ArtistSection(onSeeAll: () => context.go(RouteNames.discover)),
-            const SizedBox(height: 14),
+            const SizedBox(height: 28),
             const _CircleFindsSection(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 28),
             const _MoreFromCircleSection(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 28),
             const _UpcomingConcertsSection(),
           ],
         ),
@@ -68,10 +63,10 @@ class _HomeHeader extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               'USER',
-              style: GoogleFonts.spaceGrotesk(
+              style: GoogleFonts.oswald(
                 fontSize: 28,
-                height: 1,
-                fontWeight: FontWeight.w700,
+                height: 1.02,
+                fontWeight: FontWeight.w600,
                 color: AppColors.homeAccent,
               ),
             ),
@@ -338,7 +333,7 @@ class _RadarHero extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        height: 250,
+        height: 292,
         decoration: BoxDecoration(
           color: AppColors.homeSurface,
           border: Border.all(color: AppColors.homeBorder),
@@ -359,9 +354,9 @@ class _RadarHero extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   stops: [0, 0.35, 1],
                   colors: [
-                    Color(0x00080A08),
-                    Color(0x2E080A08),
-                    Color(0xFA080A08),
+                    Color(0x00F3EAE3),
+                    Color(0x2EF3EAE3),
+                    Color(0xFFF3EAE3),
                   ],
                 ),
               ),
@@ -384,13 +379,13 @@ class _RadarHero extends StatelessWidget {
                     fontSize: 12,
                     height: 1,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.homeBackground,
+                    color: AppColors.warm100,
                   ),
                 ),
               ),
             ),
             Positioned(
-              top: 106,
+              top: 144,
               left: 15,
               right: 15,
               child: Column(
@@ -441,7 +436,7 @@ class _RadarHero extends StatelessWidget {
                             style: _bodyStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.homeBackground,
+                              color: AppColors.warm100,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -601,7 +596,7 @@ class _ArtistCard extends StatelessWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0x00080A08), Color(0xCC080A08)],
+                          colors: [Color(0x00F3EAE3), Color(0xCCF3EAE3)],
                         ),
                       ),
                     ),
@@ -934,7 +929,7 @@ class _ConcertCard extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       stops: [0.35, 1],
-                      colors: [Color(0x00080A08), Color(0xE6080A08)],
+                      colors: [Color(0x00F3EAE3), Color(0xE6F3EAE3)],
                     ),
                   ),
                 ),

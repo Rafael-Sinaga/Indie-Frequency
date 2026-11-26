@@ -67,7 +67,7 @@ class _AppLoadingScreenState extends State<AppLoadingScreen>
               gradient: RadialGradient(
                 center: Alignment(0, -.1),
                 radius: 1,
-                colors: [Color(0xFF1A2B1E), AppColors.homeBackground],
+                colors: [AppColors.brandSubtleLight, AppColors.homeBackground],
                 stops: [0, .8],
               ),
             ),
@@ -132,7 +132,7 @@ class _LoadingBrandMark extends StatelessWidget {
       child: const Icon(
         Icons.equalizer_rounded,
         size: 32,
-        color: AppColors.homeBackground,
+        color: AppColors.warm100,
       ),
     );
   }

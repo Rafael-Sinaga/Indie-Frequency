@@ -1,51 +1,56 @@
 ﻿# Indie Frequency Design System V2
 
-**System:** Crimson Nocturne  
+**System:** Warm Editorial — Light Theme
 **Version:** 2.0  
-**Mode:** Dark  
-**Status:** Approved visual specification; implementation pending.  
+**Mode:** Fixed light
+**Status:** Current visual direction, implemented; rendered visual QA pending.
 **Product:** Indie Frequency, a social music platform for discovery, personal music documentation, community, independent artists, and concerts.
 
 ## 1. Design identity and principles
 
-Crimson Nocturne combines a dark editorial atmosphere with a controlled crimson accent, atmospheric photography, clear magazine-like hierarchy, and functional interactions. The product should feel like an independent music publication joined with a usable social music platform, not a generic dashboard, streaming app, ticketing app, or social template.
+Warm Editorial combines warm cream surfaces, ink typography, a controlled crimson accent, atmospheric photography, clear magazine-like hierarchy, and functional interactions. The product should feel like an independent music publication joined with a usable social music platform, not a generic dashboard, streaming app, ticketing app, or social template.
 
-Use editorial hierarchy, photography with purpose, selective asymmetry, distinct compositions for different content types, consistent spacing with varied rhythm, restrained decoration, readable text, and preserved functionality. Figma remains the source for product structure, features, flows, content organization, and component responsibilities. Its older visual identity is not the visual authority for V2.
+Use editorial hierarchy, photography with purpose, selective asymmetry, distinct compositions for different content types, consistent spacing with varied rhythm, restrained decoration, readable text, and preserved functionality. Use Figma for intended compositions, hierarchy, layout, product structure, flows, content organization, interactions, and component responsibilities. Warm Editorial light tokens define the current visual treatment.
 
 ## 2. Color primitives
 
 | Token | HEX |
 |---|---|
-| Neutral 950 | `#0D0D12` |
-| Neutral 900 | `#16161D` |
-| Neutral 800 | `#202029` |
-| Neutral 700 | `#34343E` |
+| Ink 950 | `#17171D` |
 | Red 900 | `#480C14` |
 | Red 800 | `#7F0304` |
 | Red 600 | `#C52E3E` |
 | Red 500 | `#E04452` |
-| Blue 800 | `#203981` |
-| Blue 600 | `#365EA1` |
-| Warm 400 | `#B09F99` |
-| Warm 100 | `#F5EFED` |
+| Dusty Blue | `#7187A6` |
+| Muted Olive | `#78816A` |
+| Warm 900 | `#75645F` |
+| Warm 700 | `#A18E87` |
+| Warm 400 | `#C8B6AC` |
+| Warm 100 | `#F3EAE3` |
+| Light surface | `#FFFAF6` |
+| Elevated surface | `#FFFFFF` |
+| Light border | `#E2D5CC` |
+| Brand subtle light | `#F3DDE0` |
 
 ## 3. Semantic colors
 
 | Semantic token | HEX | Intended role |
 |---|---|---|
-| Background | `#0D0D12` | App canvas |
-| Surface | `#16161D` | Standard surface |
-| Elevated | `#202029` | Raised surface |
-| Border | `#34343E` | Dividers and outlines |
-| Primary text | `#F5EFED` | Main readable content |
-| Secondary text | `#B09F99` | Supporting content |
-| Disabled text | `#77727A` | Disabled content |
+| Background | `#F3EAE3` | Warm cream app canvas |
+| Surface | `#FFFAF6` | Cards and primary content surfaces |
+| Elevated | `#FFFFFF` | Dialogs, sheets, and floating surfaces |
+| Border | `#E2D5CC` | Subtle dividers and outlines |
+| Primary text | `#17171D` | Main readable content |
+| Secondary text | `#75645F` | Supporting descriptions |
+| Muted text | `#8D7C75` | Tertiary metadata; validate at actual sizes |
 | Primary brand | `#C52E3E` | Primary actions, active states, selected editorial elements |
 | Pressed brand | `#7F0304` | Pressed primary brand state |
-| Subtle brand | `#480C14` | Restrained brand-tinted surface |
-| Secondary accent | `#365EA1` | Secondary accent |
+| Subtle brand | `#F3DDE0` | Pale crimson tint |
+| Secondary accent | `#7187A6` | Secondary accent |
+| Warm accent | `#C8B6AC` | Editorial supporting accent |
+| Muted olive | `#78816A` | Secondary supporting accent |
 
-Functional status colors must remain semantically distinct from brand colors. Do not use crimson as the default background for every component. Do not infer unspecified status color HEX values from the brand palette; preserve clear status meaning and validate contrast before production. Avoid excessive gradients, glow, and shadows.
+Functional status colors must remain semantically distinct from brand colors. Do not use crimson as the default background for every component. Avoid excessive gradients, glow, and shadows. Warm ivory `#F3EAE3` is used for text on crimson primary surfaces; ink text is used on cream/ivory surfaces. Check small metadata and status combinations at their rendered sizes before production approval; this document does not claim WCAG compliance.
 
 ## 4. Typography
 
@@ -119,24 +124,24 @@ The spec does not give formal contrast ratios, focus-ring specifications, reduce
 
 ## 11. Global application scope
 
-Apply V2 to every implemented screen and reusable component: Home, Community, Discover, Concerts, Profile, onboarding/auth, artist and story details, collections, journal, concert/ticket/checkout flows, navigation, inputs, cards, dialogs, sheets, notifications, and all interaction/loading/empty/error/success/disabled states. Include additional screens discovered in source. Community Feed is the pilot only; it is not the redesign endpoint.
+Apply V2 to every implemented screen and reusable component: Home, Community, Discover, Concerts, Profile, onboarding/auth, artist and story details, collections, journal, concert/ticket/checkout flows, navigation, inputs, cards, dialogs, sheets, notifications, and all interaction/loading/empty/error/success/disabled states. Include additional screens discovered in source. Preserve the editorial compositions already in place while switching the complete surface hierarchy to light mode.
 
 ## 12. Figma reference and limitations
 
-Official structural reference: [Indie Frequency Figma](https://www.figma.com/design/GGkcNBKp3Mmlp7sokqeqpI/Indie-Frequecy?node-id=2-6&t=MJKN701gQNIg1zpJ-1). Use Figma for product structure, screen purposes, information architecture, user flows, navigation, features, content organization, interactions, and component responsibilities. The existing Figma visuals predate Crimson Nocturne and must not be copied as V2 styling. Node-level frame measurements and prototype behavior remain **NEEDS CONFIRMATION** where unavailable; no visual inspection claim is made here.
+Official reference: [Indie Frequency Figma](https://www.figma.com/design/GGkcNBKp3Mmlp7sokqeqpI/Indie-Frequecy?node-id=2-6&t=MJKN701gQNIg1zpJ-1). Use it for intended compositions, hierarchy, layouts, navigation, flows, interactions, and component responsibilities. The Warm Editorial light direction supplies the current palette and component treatment. Node-level frame measurements and prototype behavior remain **NEEDS CONFIRMATION** where unavailable; this pass could not access readable Figma nodes and makes no frame-level comparison claim.
 
 ## 13. Community Feed pilot requirements
 
-Redesign Community Feed first to validate Crimson Nocturne, typography hierarchy, readable post content, purposeful media, interaction states, responsive behavior at 360/393/430 px, and consistency with the broader music identity. Preserve existing feed functionality and current mock/local boundaries. Review the rendered pilot before migrating other screens. Pilot completion does not mean global redesign completion.
+Community Feed is the first completed composition pass: its editorial header, composer, post media, interaction states, and 360/393/430 widget smoke coverage preserve the local mock boundaries. Rendered browser verification remains outstanding.
 
 ## 14. Migration guidance from V1
 
 1. Keep existing V1 documentation as historical reference; this file is the visual authority for V2.
 2. Migrate global semantic colors, typography, spacing/radius foundations, theme, and shared components before feature screens.
-3. Replace all lime accent references and green-tinted V1 styling, including literal colors, while retaining semantically appropriate status colors.
+3. Replace dark surfaces, white-on-dark typography, dark artwork scrims, and any remaining legacy lime accents while retaining semantically appropriate status colors.
 4. Review feature-local hardcoded colors, typography, dimensions, and component variants; token substitution alone is insufficient for editorial composition.
 5. Preserve routes, data models, features, business rules, auth behavior, and mock/backend distinctions.
-6. Pilot Community Feed, then transform all remaining screens and states.
+6. Apply the light surface hierarchy across every existing screen and state while preserving each editorial composition.
 7. Inspect rendered screens at target mobile widths, verify interactions and overflow, and document remaining V1 styling. Do not claim completion without rendered evidence.
 
-**Implementation status:** Specification documented; application migration has not started.
+**Implementation status (2026-11-26):** Warm Editorial light tokens, fixed light mode, shared Material styling, light artwork scrims, and icon treatments are implemented across the existing route families. Editorial compositions and local interactions are preserved. `flutter analyze` is clean and all 35 widget tests pass. Browser-rendered visual QA has not been completed, so page geometry and contrast remain unverified; this is not a complete visual approval.

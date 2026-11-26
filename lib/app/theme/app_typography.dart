@@ -5,54 +5,47 @@ import 'app_colors.dart';
 
 abstract final class AppTypography {
   static final TextTheme textTheme =
-      GoogleFonts.spaceGroteskTextTheme(ThemeData.dark().textTheme).copyWith(
-        displayLarge: GoogleFonts.oswald(
-          fontSize: 57,
-          height: 1.12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -1.5,
-          color: AppColors.homePrimaryText,
+      GoogleFonts.spaceGroteskTextTheme(ThemeData.light().textTheme).copyWith(
+        displayLarge: _oswald(48, 52, FontWeight.w700),
+        displayMedium: _oswald(40, 44, FontWeight.w700),
+        headlineLarge: _oswald(32, 38, FontWeight.w700),
+        headlineMedium: _oswald(24, 30, FontWeight.w600),
+        headlineSmall: _space(20, 26, FontWeight.w700),
+        titleLarge: _space(18, 24, FontWeight.w600),
+        bodyLarge: _space(16, 24, FontWeight.w400),
+        bodyMedium: _space(
+          14,
+          21,
+          FontWeight.w400,
+          color: AppColors.secondaryText,
         ),
-        headlineLarge: GoogleFonts.oswald(
-          fontSize: 32,
-          height: 1.2,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.6,
-          color: AppColors.homePrimaryText,
+        bodySmall: _space(
+          12,
+          18,
+          FontWeight.w400,
+          color: AppColors.secondaryText,
         ),
-        headlineMedium: GoogleFonts.oswald(
-          fontSize: 28,
-          height: 1.25,
-          fontWeight: FontWeight.w600,
-          color: AppColors.homePrimaryText,
-        ),
-        titleLarge: GoogleFonts.spaceGrotesk(
-          fontSize: 22,
-          height: 1.3,
-          fontWeight: FontWeight.w600,
-          color: AppColors.homePrimaryText,
-        ),
-        titleMedium: GoogleFonts.spaceGrotesk(
-          fontSize: 16,
-          height: 1.5,
-          fontWeight: FontWeight.w600,
-          color: AppColors.homePrimaryText,
-        ),
-        bodyLarge: GoogleFonts.spaceGrotesk(
-          fontSize: 16,
-          height: 1.5,
-          color: AppColors.homePrimaryText,
-        ),
-        bodyMedium: GoogleFonts.spaceGrotesk(
-          fontSize: 14,
-          height: 1.45,
-          color: AppColors.homeSecondaryText,
-        ),
-        labelLarge: GoogleFonts.spaceGrotesk(
-          fontSize: 14,
-          height: 1.4,
-          fontWeight: FontWeight.w600,
-          color: AppColors.homePrimaryText,
-        ),
+        labelLarge: _space(12, 16, FontWeight.w600),
+        labelMedium: _space(10, 14, FontWeight.w700),
       );
+
+  static TextStyle _oswald(double size, double lineHeight, FontWeight weight) =>
+      GoogleFonts.oswald(
+        fontSize: size,
+        height: lineHeight / size,
+        fontWeight: weight,
+        color: AppColors.primaryText,
+      );
+
+  static TextStyle _space(
+    double size,
+    double lineHeight,
+    FontWeight weight, {
+    Color color = AppColors.primaryText,
+  }) => GoogleFonts.spaceGrotesk(
+    fontSize: size,
+    height: lineHeight / size,
+    fontWeight: weight,
+    color: color,
+  );
 }

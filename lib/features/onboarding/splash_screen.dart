@@ -65,7 +65,10 @@ class _SplashScreenState extends State<SplashScreen>
                 gradient: RadialGradient(
                   center: Alignment(0, -.12),
                   radius: 1.12,
-                  colors: [Color(0xFF1B2C20), AppColors.homeBackground],
+                  colors: [
+                    AppColors.brandSubtleLight,
+                    AppColors.homeBackground,
+                  ],
                   stops: [0, .78],
                 ),
               ),
@@ -194,7 +197,7 @@ class _ResonancePainter extends CustomPainter {
         paint,
       );
     }
-    final bottom = Paint()..color = const Color(0xFF303730);
+    final bottom = Paint()..color = AppColors.elevated;
     canvas.drawCircle(Offset(size.width / 2, size.height + 220), 260, bottom);
   }
 

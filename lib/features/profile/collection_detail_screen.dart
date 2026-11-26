@@ -84,26 +84,60 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
               child: CircularProgressIndicator(color: AppColors.homeAccent),
             )
           : ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
               children: [
-                const Text(
-                  'KOLEKSI PUBLIK',
-                  style: TextStyle(
-                    color: AppColors.homeAccent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                Container(
+                  height: 132,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: AppColors.elevated,
+                    border: Border.all(color: AppColors.border),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'ARSIP MUSIK  /  KOLEKSI PUBLIK',
+                        style: TextStyle(
+                          color: AppColors.secondaryText,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: .7,
+                        ),
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              collection.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.primaryText,
+                                fontSize: 24,
+                                height: 1.05,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '#${collection.id.padLeft(2, '0')}',
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  collection.name,
-                  style: const TextStyle(
-                    color: AppColors.homePrimaryText,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 12),
                 Text(
                   '${collection.owner} · ${collection.genre}',
                   style: const TextStyle(color: AppColors.homeSecondaryText),

@@ -870,7 +870,7 @@ class _ConcertListCard extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       stops: [0.28, 1],
-                      colors: [Color(0x00080A08), Color(0xEA080A08)],
+                      colors: [Color(0x00F3EAE3), Color(0xEAF3EAE3)],
                     ),
                   ),
                 ),

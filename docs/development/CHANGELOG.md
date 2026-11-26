@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-26 — Warm Editorial light-theme correction
+
+- Replaced the fixed dark appearance with the approved Warm Editorial light palette and `ThemeMode.light`; updated Material controls, artwork scrims, onboarding tint, avatar colors, and navigation/search/share/ticket icons.
+- Preserved existing editorial page compositions, Supabase initialization, routes, local state, business behavior, and mock data. No backend or dependency changes were made.
+- Accessibility contrast was sampled for main ink, secondary text, and primary crimson against the cream background; small muted text and rendered states still need visual review. No WCAG conformance claim is made.
+- `flutter analyze`: no issues. `flutter test`: 35/35 passed, including Community Feed widget checks at 360, 393, and 430 px. Chrome run produced no output and no listener on port 8772. Figma URL was inaccessible through the available reader. Screenshots and rendered visual QA remain pending.
+
+## 2026-11-26 — V2 Phase 1.1 validation and stabilization
+
+- Improved selected navigation and liked-count text contrast, retained 44 px header action targets, and prevented the resulting header overflow. Updated widget tests to scroll lazy list/sliver content into view before asserting its interactions; original assertions and flows remain covered.
+- Added responsive Community Feed widget smoke checks at 360, 393, and 430 px. `flutter analyze` is clean and all 35 widget tests pass.
+- Flutter web run/build commands stalled without output or a listening port; rendered visual review and screenshot capture remain pending.
+- Applied the Crimson Nocturne theme foundation and editorial Community Feed pilot. Other screen families still need visual migration and review.
+
 ## 2026-11-21 — Community Feed
 
 - Added a Community tab and local mock feed with circle, For You/Following filtering, likes, in-session comments, local search, and caption copy/share.

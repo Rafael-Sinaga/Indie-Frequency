@@ -1,10 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/router/app_router.dart';
 import 'app/theme/app_colors.dart';
 import 'app/theme/app_theme.dart';
 
-void main() {
+const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const _supabasePublishableKey = String.fromEnvironment(
+  'SUPABASE_PUBLISHABLE_KEY',
+);
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final hasSupabaseUrl = _supabaseUrl.isNotEmpty;
+  final hasSupabaseKey = _supabasePublishableKey.isNotEmpty;
+  if (hasSupabaseUrl != hasSupabaseKey) {
+    throw StateError(
+      'Set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to initialize Supabase.',
+    );
+  }
+  if (hasSupabaseUrl) {
+    await Supabase.initialize(
+      url: _supabaseUrl,
+      publishableKey: _supabasePublishableKey,
+    );
+  }
+
   runApp(const IndieFrequencyApp());
 }
 
@@ -17,7 +39,8 @@ class IndieFrequencyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Indie Frequency',
-      theme: AppTheme.dark,
+      theme: AppTheme.light,
+      themeMode: ThemeMode.light,
       routerConfig: appRouter,
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
