@@ -337,18 +337,15 @@ void main() {
     await tester.tap(find.text('TUTUP'));
     await tester.pumpAndSettle();
 
-    final composer = find.byKey(const ValueKey('community-composer'));
+    final feed = find.byKey(const ValueKey('community-feed-scroll'));
     await tester.scrollUntilVisible(
-      composer,
+      find.text('Cerita'),
       -300,
       scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('community-feed-scroll')),
-            matching: find.byType(Scrollable),
-          )
+          .descendant(of: feed, matching: find.byType(Scrollable))
           .first,
     );
-    await tester.tap(find.byKey(const ValueKey('community-composer')));
+    await tester.tap(find.text('Cerita'));
     await tester.pumpAndSettle();
     expect(find.text('Ambil Foto dengan Kamera'), findsOneWidget);
     expect(find.text('Pilih dari Galeri'), findsOneWidget);
@@ -601,6 +598,7 @@ void main() {
         400,
         scrollable: find.byType(Scrollable).last,
       );
+      await tester.drag(find.byType(ListView).last, const Offset(0, -140));
       await tester.pumpAndSettle();
       await tester.tap(buyButton);
       await tester.pumpAndSettle();
@@ -651,6 +649,11 @@ void main() {
       expect(find.text('Ellis Wren'), findsWidgets);
       expect(find.text('5 tiket'), findsOneWidget);
       expect(find.text('Rp750.000'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.text('Belum terverifikasi'),
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Belum terverifikasi'), findsOneWidget);
       expect(find.byIcon(Icons.qr_code), findsNothing);
       await tester.tap(find.byTooltip('Kembali ke Tiket Saya'));
@@ -840,6 +843,7 @@ void main() {
       find.byType(ListView).last,
       const Offset(0, -350),
     );
+    await tester.drag(find.byType(ListView).last, const Offset(0, -140));
     await tester.tap(buyTicket);
     await tester.pumpAndSettle();
     expect(find.text('PILIH TIKET'), findsOneWidget);
@@ -1120,39 +1124,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Home search ignores blank input and passes a keyword', (
+  testWidgets('Home no longer renders a search bar', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
     appRouter.go(RouteNames.home);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
-    final homeSearch = find.byKey(const ValueKey('home-search'));
-    await tester.enterText(homeSearch, '   ');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pumpAndSettle();
-    expect(appRouter.routeInformationProvider.value.uri.path, RouteNames.home);
-
-    await tester.enterText(homeSearch, 'Low Hums');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pumpAndSettle();
-    expect(
-      appRouter.routeInformationProvider.value.uri.path,
-      RouteNames.discover,
-    );
-    expect(
-      appRouter.routeInformationProvider.value.uri.queryParameters['q'],
-      'Low Hums',
-    );
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const ValueKey('discover-search')))
-          .controller
-          ?.text,
-      'Low Hums',
-    );
+    expect(find.byKey(const ValueKey('home-search')), findsNothing);
+    expect(find.text('INDIE FREQUENCY'), findsOneWidget);
   });
 
-  testWidgets('Home search bar spans full width without filter button', (
+  testWidgets('Home feed scrolls without rendering a search bar', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'onboarding_completed': true});
@@ -1160,9 +1143,7 @@ void main() {
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('home-search')), findsOneWidget);
-    final searchSize = tester.getSize(find.byKey(const ValueKey('home-search')));
-    expect(searchSize.width, greaterThan(300));
+    expect(find.byKey(const ValueKey('home-search')), findsNothing);
     expect(
       find.bySemanticsLabel('Urutkan konser: tanggal terdekat'),
       findsNothing,

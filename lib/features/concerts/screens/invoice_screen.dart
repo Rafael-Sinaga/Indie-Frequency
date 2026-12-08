@@ -36,7 +36,13 @@ class InvoiceScreen extends StatelessWidget {
                 ),
               )
             : ListView(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  MediaQuery.of(context).padding.bottom +
+                      (MediaQuery.sizeOf(context).width < 680 ? 112 : 28),
+                ),
                 children: [
                   Text(
                     'INVOICE-${booking.id}',

@@ -536,13 +536,21 @@ class _ConcertDetailsScreenState extends State<ConcertDetailsScreen> {
         .map((item) => item.artist)
         .toSet()
         .toList();
+    final bottomClearance = MediaQuery.sizeOf(context).width < 680
+        ? 112.0
+        : 28.0;
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
       appBar: _appBar(context, 'DETAIL KONSER'),
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            8,
+            20,
+            MediaQuery.of(context).padding.bottom + bottomClearance,
+          ),
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(14),

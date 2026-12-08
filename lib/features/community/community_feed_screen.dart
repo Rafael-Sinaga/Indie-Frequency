@@ -367,32 +367,43 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
         const SizedBox(height: 10),
         Row(
           children: [
-            TextButton.icon(
-              onPressed: () =>
-                  setState(() => _showTrackTagInput = !_showTrackTagInput),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 34),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
-              icon: const Icon(Icons.music_note_outlined, size: 16),
-              label: Text(
-                _showTrackTagInput ? 'Tutup tag' : 'Tag Lagu',
-                style: _text(12, AppColors.primary, weight: FontWeight.w600),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: _showComposer,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 34),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
-              icon: const Icon(Icons.photo_camera_outlined, size: 16),
-              label: Text(
-                'Cerita',
-                style: _text(12, AppColors.homeSecondaryText, weight: FontWeight.w600),
+            Expanded(
+              child: TextButton.icon(
+                onPressed: () =>
+                    setState(() => _showTrackTagInput = !_showTrackTagInput),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                icon: const Icon(Icons.music_note_outlined, size: 16),
+                label: Text(
+                  _showTrackTagInput ? 'Tutup tag' : 'Tag Lagu',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _text(12, AppColors.primary, weight: FontWeight.w600),
+                ),
               ),
             ),
-            const Spacer(),
+            Expanded(
+              child: TextButton.icon(
+                onPressed: _showComposer,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                label: Text(
+                  'Cerita',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _text(
+                    12,
+                    AppColors.homeSecondaryText,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
             FilledButton(
               key: const ValueKey('community-quick-post-submit'),
               onPressed: _quickPostController.text.trim().isEmpty
