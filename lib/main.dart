@@ -1,16 +1,10 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-
 import 'app/router/app_router.dart';
 import 'app/theme/app_colors.dart';
 import 'app/theme/app_theme.dart';
-
-const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-const _supabasePublishableKey = String.fromEnvironment(
-  'SUPABASE_PUBLISHABLE_KEY',
-);
+import 'core/supabase/supabase_service.dart';
 
 class _IndieFrequencyScrollBehavior extends MaterialScrollBehavior {
   const _IndieFrequencyScrollBehavior();
@@ -26,19 +20,7 @@ class _IndieFrequencyScrollBehavior extends MaterialScrollBehavior {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final hasSupabaseUrl = _supabaseUrl.isNotEmpty;
-  final hasSupabaseKey = _supabasePublishableKey.isNotEmpty;
-  if (hasSupabaseUrl != hasSupabaseKey) {
-    throw StateError(
-      'Set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to initialize Supabase.',
-    );
-  }
-  if (hasSupabaseUrl) {
-    await Supabase.initialize(
-      url: _supabaseUrl,
-      publishableKey: _supabasePublishableKey,
-    );
-  }
+  await SupabaseService.initialize();
 
   runApp(const IndieFrequencyApp());
 }

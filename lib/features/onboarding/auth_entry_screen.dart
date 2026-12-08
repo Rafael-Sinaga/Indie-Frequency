@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../../core/supabase/supabase_service.dart';
 import '../../shared/widgets/app_loading_image.dart';
 import 'local_auth_store.dart';
 
@@ -37,7 +39,23 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
-      await LocalAuthStore().signIn(_email.text);
+      if (SupabaseService.isAvailable) {
+        final client = SupabaseService.client!;
+        if (widget.isRegister) {
+          await client.auth.signUp(
+            email: _email.text.trim(),
+            password: _password.text,
+            data: {'display_name': _name.text.trim()},
+          );
+        } else {
+          await client.auth.signInWithPassword(
+            email: _email.text.trim(),
+            password: _password.text,
+          );
+        }
+      } else {
+        await LocalAuthStore().signIn(_email.text);
+      }
       if (!mounted) return;
       final destination = widget.redirectTo;
       context.go(
@@ -45,15 +63,36 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
             ? destination
             : RouteNames.home,
       );
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Akun lokal tidak dapat disimpan. Coba lagi.'),
+        SnackBar(
+          content: Text(_authErrorMessage(error)),
         ),
       );
     }
+  }
+
+  String _authErrorMessage(Object error) {
+    if (!SupabaseService.isAvailable) {
+      return 'Akun lokal tidak dapat disimpan. Coba lagi.';
+    }
+    if (error is AuthException) {
+      final message = error.message.toLowerCase();
+      if (message.contains('invalid login credentials')) {
+        return 'Email atau kata sandi salah.';
+      }
+      if (message.contains('already registered') ||
+          message.contains('already been registered')) {
+        return 'Email ini sudah terdaftar. Silakan masuk.';
+      }
+      if (message.contains('password')) return 'Kata sandi tidak memenuhi syarat.';
+      return widget.isRegister
+          ? 'Pendaftaran gagal. Periksa data dan coba lagi.'
+          : 'Tidak dapat masuk. Periksa koneksi dan data akun.';
+    }
+    return 'Terjadi gangguan koneksi. Coba lagi.';
   }
 
   @override
@@ -126,9 +165,11 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Akun lokal untuk mengakses pesanan di perangkat ini. Fitur ini tidak terhubung ke server autentikasi.',
-              style: TextStyle(
+            Text(
+              SupabaseService.isAvailable
+                  ? 'Masuk atau buat akun Indie Frequency dengan email dan kata sandi.'
+                  : 'Lanjutkan sebagai tamu atau gunakan akun lokal di perangkat ini; fitur server autentikasi tidak tersedia.',
+              style: const TextStyle(
                 color: AppColors.homeSecondaryText,
                 height: 1.45,
               ),

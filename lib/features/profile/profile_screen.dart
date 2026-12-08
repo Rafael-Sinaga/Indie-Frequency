@@ -8,9 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../../core/supabase/supabase_service.dart';
 import '../discover/data/demo_artist_data.dart';
 import '../concerts/data/concert_demo_data.dart';
 import '../concerts/data/demo_booking_store.dart';
+import '../onboarding/local_auth_store.dart';
 import 'data/local_profile_store.dart';
 import 'data/local_collection_data.dart';
 import '../../shared/widgets/editorial_refresh_wrapper.dart';
@@ -41,6 +43,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _handleRefresh() async {
+    if (SupabaseService.isAvailable && SupabaseService.currentUser != null) {
+      await _store.syncFromRemote();
+    }
     await _store.refresh();
     final nextProfile = await _store.load();
     final bytes = await _store.loadAvatarBytes();
@@ -382,6 +387,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 subtitle: 'Lihat dan simpan koleksi publik',
                 onTap: () => _open(RouteNames.savedCollections),
               ),
+              if (SupabaseService.currentUser != null)
+                TextButton.icon(
+                  onPressed: () async {
+                    await SupabaseService.client!.auth.signOut();
+                    await LocalAuthStore().signOut();
+                    if (context.mounted) context.go(RouteNames.home);
+                  },
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Keluar dari akun'),
+                ),
             ],
           ),
         );
@@ -514,7 +529,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _load() async {
-    final value = await _store.load();
+    final value = await _store.syncFromRemote();
     final avatarBytes = await _store.loadAvatarBytes();
     if (!mounted) return;
     _profile = value;
@@ -620,18 +635,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _profile['favoriteArtists'] = _selectedArtists.toList();
     try {
       await _store.save(_profile);
+      if (SupabaseService.isAvailable && SupabaseService.currentUser != null) {
+        await SupabaseService.saveProfile(_profile);
+      }
       if (_avatarBytes != null) {
         await _store.saveAvatarBytes(_avatarBytes!);
       }
       if (!mounted) return;
-      _showProfileToast(context, 'Profil tersimpan di perangkat ini.');
+      _showProfileToast(
+        context,
+        SupabaseService.currentUser == null
+            ? 'Profil tersimpan di perangkat ini.'
+            : 'Profil tersimpan dan disinkronkan.',
+      );
       context.pop();
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
       _showProfileToast(
         context,
-        'Profil belum berhasil disimpan. Coba lagi.',
+        SupabaseService.currentUser == null
+            ? 'Profil belum berhasil disimpan. Coba lagi.'
+            : 'Profil tersimpan di perangkat, tetapi sinkronisasi gagal.',
         isError: true,
       );
     }

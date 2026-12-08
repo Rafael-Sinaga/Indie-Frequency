@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-08 — Supabase auth and profile sync
+
+- Added guarded Supabase initialization with support for `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_ANON_KEY`; guest/local mode remains available when config is absent or initialization fails.
+- Wired email/password sign-up and sign-in, profile sign-out, and authenticated profile fetch/upsert for display name, username, bio, and favorite genres.
+- Verification: `flutter analyze` clean; all 49 Flutter tests pass. The live SQL schema was unavailable in the workspace and through connected database tools, so no schema snapshot was produced.
+
 ## 2026-12-02 — Frontend interaction and content refinement
 
 - Added a Home concert date-sort sheet and moved the Profile ticket entry point to Home; Profile now has one edit-profile entry and no journal entries, while journal data/routes remain intact.

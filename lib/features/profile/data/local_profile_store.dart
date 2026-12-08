@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/supabase/supabase_service.dart';
+
 class LocalProfileStore {
   static const _key = 'demo_profile';
   static const _avatarKey = 'demo_profile_avatar_b64';
@@ -47,6 +49,28 @@ class LocalProfileStore {
     } on FormatException {
       return Map<String, dynamic>.from(defaults);
     }
+  }
+
+  Future<Map<String, dynamic>> syncFromRemote() async {
+    if (!SupabaseService.isAvailable || SupabaseService.currentUser == null) {
+      return load();
+    }
+    final remote = await SupabaseService.fetchProfile();
+    if (remote == null) return load();
+    final current = await load();
+    final username = remote['username'] as String?;
+    final merged = <String, dynamic>{
+      ...current,
+      if ((remote['display_name'] as String?)?.isNotEmpty == true)
+        'name': remote['display_name'],
+      if (username != null && username.isNotEmpty)
+        'username': username.startsWith('@') ? username : '@$username',
+      if (remote['bio'] != null) 'bio': remote['bio'],
+      if (remote['favorite_genres'] is List)
+        'genres': (remote['favorite_genres'] as List).whereType<String>().toList(),
+    };
+    await save(merged);
+    return merged;
   }
 
   Future<void> save(Map<String, dynamic> profile) async {

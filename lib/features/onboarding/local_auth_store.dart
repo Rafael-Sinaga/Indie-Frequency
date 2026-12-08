@@ -12,4 +12,9 @@ class LocalAuthStore {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_key, email.trim().toLowerCase());
   }
+
+  Future<void> signOut() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_key);
+  }
 }
