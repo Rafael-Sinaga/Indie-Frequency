@@ -1,10 +1,10 @@
-﻿# Indie Frequency Design System V2
+﻿# Indie Frequency Design System V2 — Light Theme Specification
 
-**System:** Warm Editorial — Light Theme
+**System:** Warm Editorial — Light Theme (paired with Dark Theme: Nocturnal Acid-Lime in [Design System](DESIGN_SYSTEM.md))
 **Version:** 2.0  
-**Mode:** Fixed light
-**Status:** Current visual direction, implemented; rendered visual QA pending.
-**Product:** Indie Frequency, a social music platform for discovery, personal music documentation, community, independent artists, and concerts.
+**Mode:** Light appearance (one of two first-class themes supporting system appearance and user theme selection)
+**Status:** Light palette implemented in `AppTheme.light`; Dark parity (`AppTheme.dark`), theme switcher, and contrast remediation pending.
+**Product:** Indie Frequency, an Indonesia-first social music platform for discovery, personal music documentation, community, independent artists, and concerts (with architecture open to international music).
 
 ## 1. Design identity and principles
 
@@ -136,12 +136,12 @@ Community Feed is the first completed composition pass: its editorial header, co
 
 ## 14. Migration guidance from V1
 
-1. Keep existing V1 documentation as historical reference; this file is the visual authority for V2.
-2. Migrate global semantic colors, typography, spacing/radius foundations, theme, and shared components before feature screens.
-3. Replace dark surfaces, white-on-dark typography, dark artwork scrims, and any remaining legacy lime accents while retaining semantically appropriate status colors.
+1. Keep V1/Figma dark tokens as the **Dark Theme (Nocturnal Acid-Lime)** authority while this file serves as the **Light Theme (Warm Editorial)** specification; both are first-class themes under [Design System](DESIGN_SYSTEM.md).
+2. Migrate global semantic colors, typography, spacing/radius foundations, theme, and shared components so Dark and Light modes map cleanly to semantic `ColorScheme` / theme extensions rather than `home*` light-only aliases.
+3. Ensure Light mode uses Warm Editorial surfaces, ink typography, light-safe artwork scrims, and contrast-verified accents, without deleting or breaking Dark Nocturnal Acid-Lime parity.
 4. Review feature-local hardcoded colors, typography, dimensions, and component variants; token substitution alone is insufficient for editorial composition.
 5. Preserve routes, data models, features, business rules, auth behavior, and mock/backend distinctions.
-6. Apply the light surface hierarchy across every existing screen and state while preserving each editorial composition.
-7. Inspect rendered screens at target mobile widths, verify interactions and overflow, and document remaining V1 styling. Do not claim completion without rendered evidence.
+6. Apply dual-theme semantic tokens across every existing screen and state while preserving each editorial composition.
+7. Inspect rendered screens at target mobile widths across both Dark and Light appearances, verify interactions and overflow, and document remaining gaps. Do not claim completion without rendered evidence.
 
-**Implementation status (2026-11-26):** Warm Editorial light tokens, fixed light mode, shared Material styling, light artwork scrims, and icon treatments are implemented across the existing route families. Editorial compositions and local interactions are preserved. `flutter analyze` is clean and all 35 widget tests pass. Browser-rendered visual QA has not been completed, so page geometry and contrast remain unverified; this is not a complete visual approval.
+**Implementation status (2026-11-26, superseded as fixed-light policy on 2026-12-01):** Warm Editorial light tokens, `ThemeMode.light`, shared Material styling, light artwork scrims, and icon treatments are currently implemented in code. Under the confirmed 2026-12-01 baseline, fixed-light mode is superseded by first-class Dark + Light dual-theme support (`AppTheme.dark` and user theme preference remain unimplemented). Browser/device rendered visual QA and WCAG contrast remediation remain pending.

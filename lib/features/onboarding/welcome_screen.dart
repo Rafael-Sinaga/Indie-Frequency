@@ -47,7 +47,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     try {
       await widget.preferences.markComplete();
       if (!mounted) return;
-      context.go(login ? RouteNames.login : RouteNames.home);
+      if (login) {
+        context.push(RouteNames.login);
+      } else {
+        context.go(RouteNames.home);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -243,13 +247,13 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                   style: GoogleFonts.spaceGrotesk(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.warm100,
+                                    color: AppColors.ink950,
                                   ),
                                 ),
                                 const Icon(
                                   Icons.arrow_forward,
                                   size: 22,
-                                  color: AppColors.warm100,
+                                  color: AppColors.ink950,
                                 ),
                               ],
                             ),

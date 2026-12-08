@@ -11,6 +11,7 @@ class ConcertBooking {
     required this.unitPrice,
     required this.paymentMethod,
     required this.paymentStatus,
+    required this.createdAt,
   });
 
   final String id;
@@ -20,11 +21,17 @@ class ConcertBooking {
   final int unitPrice;
   final String paymentMethod;
   final String paymentStatus;
+  final DateTime? createdAt;
 
   int get subtotal => quantity * unitPrice;
   int get total => subtotal;
+  List<String> get ticketIds => List.generate(
+    quantity,
+    (index) => '$id-T${index + 1}',
+    growable: false,
+  );
 
-  Map<String, Object> toJson() => {
+  Map<String, Object?> toJson() => {
     'id': id,
     'concertId': concertId,
     'ticketType': ticketType,
@@ -32,6 +39,7 @@ class ConcertBooking {
     'unitPrice': unitPrice,
     'paymentMethod': paymentMethod,
     'paymentStatus': paymentStatus,
+    'createdAt': createdAt?.toIso8601String(),
   };
 
   factory ConcertBooking.fromJson(Map<String, dynamic> json) => ConcertBooking(
@@ -42,6 +50,7 @@ class ConcertBooking {
     unitPrice: json['unitPrice'] as int? ?? 0,
     paymentMethod: json['paymentMethod'] as String? ?? '',
     paymentStatus: json['paymentStatus'] as String? ?? 'unverified',
+    createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
   );
 }
 
@@ -98,7 +107,7 @@ class DemoBookingStore {
       }
     }
     final id =
-        'IF-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}-${existing.length + 1}';
+        'IF-2026-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}-${existing.length + 1}';
     final booking = ConcertBooking(
       id: id,
       concertId: concertId,
@@ -107,6 +116,7 @@ class DemoBookingStore {
       unitPrice: unitPrice,
       paymentMethod: paymentMethod,
       paymentStatus: 'unverified_local',
+      createdAt: DateTime.now(),
     );
     existing.add(booking);
     await preferences.setString(

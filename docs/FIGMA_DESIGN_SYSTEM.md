@@ -1,23 +1,24 @@
-# Figma design system — verified implementation baseline
+# Figma design system — Nocturnal Acid-Lime dark baseline
 
-> **Audit limitation:** No Figma MCP/design-context connector is available in this environment, and the referenced `INDIE_FREQUENCY_FIGMA_AUDIT.md` is not present in the workspace. The following core values are reported as verified design facts in the supplied master brief. They have not been re-extracted from Figma nodes in this session. Per-node variations remain `NEEDS CONFIRMATION`.
+> **Role in dual-theme system:** This baseline documents the **Dark Theme (Nocturnal Acid-Lime)** from the official Figma file (`Colour pallete` `2:2` / `3:8` and `Page 3` `2:6`), confirmed as a first-class system alongside **Light Theme (Warm Editorial)** ([DESIGN_SYSTEM_V2.md](design/DESIGN_SYSTEM_V2.md)). See [Design system](design/DESIGN_SYSTEM.md).
+> **Note:** Earlier passes lacked Figma MCP access and `INDIE_FREQUENCY_FIGMA_AUDIT.md`. Core palette values (`#121412`, `#252B25`, `#B8F36B`, `#F1F0E8`) have since been confirmed via Figma MCP `2:2` (`3:8`); per-node measurements across all 81 frames remain `NEEDS CONFIRMATION` where unextracted.
 
 ## Color palette
 
-The master brief's starting references match the app's current `AppColors.home*` values:
+Figma `Colour pallete` and dark-baseline tokens (originally mapped to `AppColors.home*` before the 2026-11-26 light-theme pass reassigned `home*` to Warm Editorial):
 
-| Role | Value | Flutter token |
+| Role | Value | Intended Dark Token |
 |---|---|---|
-| Background | `#121412` | `homeBackground` |
-| Surface | `#252B25` | `homeSurface` |
-| Border | `#303730` | `homeBorder` |
-| Primary accent | `#B8F36B` | `homeAccent` |
-| Primary text | `#F1F0E8` | `homePrimaryText` |
-| Secondary text | `#B3B8AF` | `homeSecondaryText` |
-| Raised surface | `#3A4139` | `homeRaisedSurface` |
-| Image overlay base | `#080A08` | `homeOverlay` |
+| Background | `#121412` | `homeBackground` (currently light `#F3EAE3` in code) |
+| Surface | `#252B25` | `homeSurface` (currently light `#FFFAF6` in code) |
+| Border | `#303730` | `homeBorder` (currently light `#E2D5CC` in code) |
+| Primary accent | `#B8F36B` | `homeAccent` (currently light `#C52E3E` in code) |
+| Primary text | `#F1F0E8` | `homePrimaryText` (currently light `#17171D` in code) |
+| Secondary text | `#B3B8AF` | `homeSecondaryText` (currently light `#75645F` in code) |
+| Raised surface | `#3A4139` | `homeRaisedSurface` (currently light `#FFFFFF` in code) |
+| Image overlay base | `#080A08` | `homeOverlay` (currently `#D9F3EAE3` in code) |
 
-The shared Material theme now uses the same dark palette, including surface, form-field, divider, and disabled-button states. Error-state color is `#B3261E` in source; its Figma equivalent is `NEEDS CONFIRMATION`.
+> **Current code contradiction:** `lib/app/theme/app_theme.dart` currently implements `AppTheme.light` (`ThemeMode.light`) only, and `AppColors.home*` tokens currently resolve to Warm Editorial light hexes. Error-state color `#B3261E` in earlier docs vs. `#7F0304` (`AppColors.error` in Light) and Dark theme semantic status tokens remain `NEEDS CONFIRMATION`.
 
 ## Typography and layout tokens
 

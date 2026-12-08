@@ -132,7 +132,7 @@ class _LoadingBrandMark extends StatelessWidget {
       child: const Icon(
         Icons.equalizer_rounded,
         size: 32,
-        color: AppColors.warm100,
+        color: AppColors.ink950,
       ),
     );
   }

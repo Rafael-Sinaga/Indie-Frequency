@@ -7,9 +7,9 @@ import '../onboarding/local_auth_store.dart';
 Future<void> openMyTickets(BuildContext context) async {
   final signedIn = await LocalAuthStore().isAuthenticated();
   if (!context.mounted) return;
-  context.go(
-    signedIn
-        ? RouteNames.myTickets
-        : RouteNames.loginPath(RouteNames.myTickets),
-  );
+  if (signedIn) {
+    context.go(RouteNames.myTickets);
+  } else {
+    context.push(RouteNames.loginPath(RouteNames.myTickets));
+  }
 }

@@ -95,7 +95,7 @@ class AnimatedAppButton extends StatelessWidget {
     required this.child,
     this.isLoading = false,
     this.backgroundColor = AppColors.primary,
-    this.foregroundColor = AppColors.warm100,
+    this.foregroundColor = AppColors.ink950,
     this.borderRadius = AppRadii.medium,
     this.height = 48,
   });

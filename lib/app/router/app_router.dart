@@ -6,9 +6,12 @@ import '../../features/community/community_feed_screen.dart';
 import '../../features/discover/discover_screen.dart';
 import '../../features/discover/artist_detail_screen.dart';
 import '../../features/discover/curated_story_detail_screen.dart';
+import '../../features/discover/data/discover_people_data.dart';
+import '../../features/discover/public_user_profile_screen.dart';
 import '../../features/concerts/screens/concert_screen.dart';
 import '../../features/concerts/screens/demo_checkout_screen.dart';
 import '../../features/concerts/screens/ticket_detail_screen.dart';
+import '../../features/concerts/screens/invoice_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/journal_screen.dart';
 import '../../features/profile/collection_detail_screen.dart';
@@ -111,6 +114,28 @@ final appRouter = GoRouter(
                       genre: state.uri.queryParameters['genre'] ?? 'Indie',
                     ),
                   ),
+                ),
+                GoRoute(
+                  path: 'person',
+                  pageBuilder: (context, state) {
+                    final username =
+                        state.uri.queryParameters['username'] ?? '';
+                    final person = discoverPeople.firstWhere(
+                      (p) => p.username == username,
+                      orElse: () => discoverPeople.first,
+                    );
+                    final extra = state.extra as Map<String, dynamic>?;
+                    return AppMotion.page(
+                      key: state.pageKey,
+                      child: PublicUserProfileScreen(
+                        person: person,
+                        initialFollowed:
+                            (extra?['followed'] as bool?) ?? false,
+                        onFollowChanged:
+                            extra?['onFollowChanged'] as void Function(bool)?,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -233,6 +258,17 @@ final appRouter = GoRouter(
                           bookingId: state.pathParameters['bookingId']!,
                         ),
                       ),
+                      routes: [
+                        GoRoute(
+                          path: 'invoice',
+                          pageBuilder: (context, state) => AppMotion.page(
+                            key: state.pageKey,
+                            child: InvoiceScreen(
+                              bookingId: state.pathParameters['bookingId']!,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

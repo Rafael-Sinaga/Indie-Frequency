@@ -9,7 +9,8 @@ import 'package:indie_frequency/app/motion/app_motion.dart';
 import 'package:indie_frequency/app/router/router_names.dart';
 import 'package:indie_frequency/app/theme/app_colors.dart';
 import 'package:indie_frequency/features/onboarding/onboarding_preferences.dart';
-import 'package:indie_frequency/features/discover/data/curated_story_data.dart';
+import 'package:indie_frequency/features/community/data/community_feed_data.dart';
+import 'package:indie_frequency/features/community/story_viewer_screen.dart';
 import 'package:indie_frequency/features/concerts/data/concert_demo_data.dart';
 import 'package:indie_frequency/main.dart';
 import 'package:indie_frequency/shared/widgets/app_skeleton.dart';
@@ -38,13 +39,13 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('onboarding-guest')));
     await tester.pumpAndSettle();
-    expect(find.text('HAI'), findsOneWidget);
+    expect(find.text('INDIE FREQUENCY'), findsOneWidget);
     expect(await const OnboardingPreferences().isComplete(), isTrue);
 
     // Re-entering the app after the guest choice routes straight to Home.
     appRouter.go(RouteNames.splash);
     await tester.pumpAndSettle();
-    expect(find.text('HAI'), findsOneWidget);
+    expect(find.text('INDIE FREQUENCY'), findsOneWidget);
     expect(find.text('Mulai Jelajah'), findsNothing);
   });
 
@@ -195,6 +196,17 @@ void main() {
     await tester.tap(find.byTooltip('Tiket saya'));
     await tester.pumpAndSettle();
     expect(find.text('Masuk'), findsOneWidget);
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    expect(find.text('INDIE FREQUENCY'), findsOneWidget);
+    expect(
+      appRouter.routeInformationProvider.value.uri.path,
+      RouteNames.home,
+    );
+
+    await tester.tap(find.byTooltip('Tiket saya'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk'), findsOneWidget);
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'listener@example.com');
     await tester.enterText(fields.at(1), 'password123');
@@ -209,7 +221,7 @@ void main() {
     appRouter.go(RouteNames.splash);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
-    expect(find.text('HAI'), findsOneWidget);
+    expect(find.text('INDIE FREQUENCY'), findsOneWidget);
     expect(find.text('Mulai Jelajah'), findsNothing);
   });
 
@@ -219,8 +231,7 @@ void main() {
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('HAI'), findsOneWidget);
-    expect(find.text('USER'), findsOneWidget);
+    expect(find.text('INDIE FREQUENCY'), findsOneWidget);
     expect(find.text('BERANDA'), findsOneWidget);
     expect(find.text('KOMUNITAS'), findsOneWidget);
     expect(find.text('JELAJAH'), findsOneWidget);
@@ -240,7 +251,7 @@ void main() {
     expect(find.text('Indie Listener'), findsOneWidget);
     await tester.drag(find.byType(ListView).first, const Offset(0, -500));
     await tester.pumpAndSettle();
-    expect(find.text('JURNAL MUSIK'), findsOneWidget);
+    expect(find.text('JURNAL MUSIK'), findsNothing);
   });
 
   testWidgets('Community feed tabs and local interactions work', (
@@ -339,14 +350,11 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('community-composer')));
     await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Pembuatan post belum tersedia. Belum ada yang dipublikasikan.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Ambil Foto dengan Kamera'), findsOneWidget);
+    expect(find.text('Pilih dari Galeri'), findsOneWidget);
+    expect(find.text('Judul Lagu'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('MENGERTI'));
+    await tester.drag(find.byType(BottomSheet), const Offset(0, 700));
     await tester.pumpAndSettle();
     final feedScroll = find.byKey(const ValueKey('community-feed-scroll'));
     await tester.drag(feedScroll, const Offset(0, -900));
@@ -370,6 +378,85 @@ void main() {
     );
   });
 
+  testWidgets('Community circle opens full-screen story viewer', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(393, 852));
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    appRouter.go(RouteNames.community);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mia').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Blue Hour'), findsOneWidget);
+    expect(find.text('Mia'), findsAtLeastNWidgets(2));
+    expect(find.byIcon(Icons.close), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  testWidgets('Story viewer groups stories by owner and supports swipes', (
+    tester,
+  ) async {
+    const stories = [
+      CommunityStory(
+        id: 'mia-1',
+        ownerId: 'mia',
+        userName: 'Mia',
+        avatar: 'assets/images/avatar-mia.png',
+        timestamp: 'Baru saja',
+        imageUrl: 'assets/images/wild-archive.png',
+        trackTitle: 'Cerita Mia satu',
+        artistName: 'Mia',
+        caption: '',
+      ),
+      CommunityStory(
+        id: 'mia-2',
+        ownerId: 'mia',
+        userName: 'Mia',
+        avatar: 'assets/images/avatar-mia.png',
+        timestamp: 'Baru saja',
+        imageUrl: 'assets/images/wild-archive.png',
+        trackTitle: 'Cerita Mia dua',
+        artistName: 'Mia',
+        caption: '',
+      ),
+      CommunityStory(
+        id: 'alex-1',
+        ownerId: 'alex',
+        userName: 'Alex',
+        avatar: 'assets/images/avatar-alex.png',
+        timestamp: 'Baru saja',
+        imageUrl: 'assets/images/wild-archive.png',
+        trackTitle: 'Cerita Alex',
+        artistName: 'Alex',
+        caption: '',
+      ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoryViewerScreen(
+          stories: stories,
+          initialIndex: 0,
+          onViewed: (_) {},
+        ),
+      ),
+    );
+    await tester.tapAt(const Offset(700, 450));
+    await tester.pump(const Duration(milliseconds: 240));
+    expect(find.text('Cerita Mia dua'), findsOneWidget);
+    expect(find.text('Alex'), findsNothing);
+
+    await tester.drag(find.byType(PageView), const Offset(-350, 0));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Cerita Alex'), findsOneWidget);
+    expect(find.text('Alex'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [360.0, 393.0, 430.0]) {
     testWidgets('Community feed fits a ${width.toInt()}px viewport', (
       tester,
@@ -386,20 +473,14 @@ void main() {
       expect(find.byKey(const ValueKey('community-search')), findsOneWidget);
       expect(
         find.byKey(const ValueKey('community-notifications')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         tester.getSize(find.byKey(const ValueKey('community-search'))).width,
         greaterThanOrEqualTo(44),
       );
-      expect(
-        tester
-            .getSize(find.byKey(const ValueKey('community-notifications')))
-            .width,
-        greaterThanOrEqualTo(44),
-      );
       expect(find.byKey(const ValueKey('community-composer')), findsOneWidget);
-      expect(find.text('KOMUNITAS'), findsOneWidget);
+      expect(find.text('KOMUNITAS'), findsWidgets);
       expect(tester.takeException(), isNull);
 
       final feed = find.byKey(const ValueKey('community-feed-scroll'));
@@ -421,7 +502,7 @@ void main() {
   }
 
   testWidgets(
-    'Community search and notification controls explain local limits',
+    'Community search finds people and posts, shows empty state, and closes',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(393, 852);
@@ -436,9 +517,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('community-search-field')),
+        '@ari.fuzz',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Ari Bell'), findsOneWidget);
+      expect(find.text('@ari.fuzz'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('community-search-field')),
         'Low Hums',
       );
-      await tester.tap(find.text('CARI'));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('community-post-concert-alex')),
@@ -449,11 +537,20 @@ void main() {
         findsNothing,
       );
 
-      await tester.tap(find.byKey(const ValueKey('community-notifications')));
+      await tester.enterText(
+        find.byKey(const ValueKey('community-search-field')),
+        'tidak-ada-hasil',
+      );
       await tester.pumpAndSettle();
+      expect(find.text('Belum ada yang cocok.'), findsOneWidget);
+      await tester.tap(find.byTooltip('Tutup pencarian'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('community-feed-scroll')), findsOneWidget);
+      expect(find.byKey(const ValueKey('community-composer')), findsOneWidget);
+
       expect(
-        find.text('Notifikasi komunitas belum tersedia di versi lokal ini.'),
-        findsOneWidget,
+        find.byKey(const ValueKey('community-notifications')),
+        findsNothing,
       );
     },
   );
@@ -530,25 +627,25 @@ void main() {
       await tester.tap(find.text('LANJUT KE PEMBAYARAN'));
       await tester.pumpAndSettle();
       expect(find.text('PEMBAYARAN'), findsOneWidget);
-      await tester.tap(find.text('Kartu kredit'));
-      await tester.pumpAndSettle();
-      final fields = find.byType(TextFormField);
-      await tester.drag(find.byType(ListView).last, const Offset(0, -600));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byType(FilledButton).last);
-      await tester.pumpAndSettle();
-      expect(find.text('Masukkan 16 digit nomor kartu.'), findsOneWidget);
-      await tester.enterText(fields.at(0), 'Indie Listener');
-      await tester.enterText(fields.at(1), '4242424242424242');
-      await tester.enterText(fields.at(2), '12/99');
-      await tester.enterText(fields.at(3), '123');
-      await tester.drag(find.byType(ListView).last, const Offset(0, -600));
-      await tester.pumpAndSettle();
+      expect(find.text('Kartu kredit'), findsNothing);
+      expect(find.text('Nomor kartu'), findsNothing);
+      expect(find.text('Dompet digital'), findsOneWidget);
       await tester.tap(find.byType(FilledButton).last);
       await tester.pumpAndSettle();
       expect(find.text('PESANAN TERCATAT'), findsOneWidget);
       expect(find.text('Rp750.000'), findsWidgets);
-      await tester.tap(find.text('LIHAT RINCIAN PESANAN'));
+      await tester.tap(find.text('LIHAT INVOICE DEMO'));
+      await tester.pumpAndSettle();
+      expect(find.text('INVOICE DEMO'), findsOneWidget);
+      expect(find.text('Jumlah tiket'), findsOneWidget);
+      expect(find.text('Belum terverifikasi · demo lokal'), findsOneWidget);
+      expect(find.text('Belum berlaku sebagai tiket masuk.'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('KEMBALI KE RINCIAN PESANAN'),
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('KEMBALI KE RINCIAN PESANAN'));
       await tester.pumpAndSettle();
       expect(find.text('RINCIAN PESANAN'), findsOneWidget);
       expect(find.text('Ellis Wren'), findsWidgets);
@@ -763,12 +860,7 @@ void main() {
     appRouter.go(RouteNames.profile);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
-    final editMenu = find.byKey(const ValueKey('profile-menu-Edit profil'));
-    await tester.drag(find.byType(ListView).first, const Offset(0, -650));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(editMenu);
-    await tester.pumpAndSettle();
-    await tester.tap(editMenu);
+    await tester.tap(find.byTooltip('Edit profil'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('profile-field-Nama tampilan')),
@@ -794,11 +886,10 @@ void main() {
     await tester.pumpAndSettle();
     appRouter.go(RouteNames.profile);
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('profile-menu-Tiket saya')));
-    await tester.pumpAndSettle();
-    expect(find.text('TIKET SAYA'), findsOneWidget);
+    expect(find.text('JURNAL TERBARU'), findsNothing);
+    expect(find.text('JURNAL MUSIK'), findsNothing);
+    expect(find.text('Tiket saya'), findsNothing);
+    expect(find.text('Edit profil'), findsNothing);
   });
 
   testWidgets('Profile genre pills keep all preferences in a horizontal row', (
@@ -832,6 +923,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Profile followed artists open their matching artist detail', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'onboarding_completed': true,
+      'followed_demo_artists': ['LOW HUMS'],
+    });
+    appRouter.go(RouteNames.profile);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+
+    final followed = find.text('Low Hums');
+    await tester.ensureVisible(followed);
+    await tester.pumpAndSettle();
+    expect(find.text('Psych Rock'), findsWidgets);
+    await tester.tap(followed);
+    await tester.pumpAndSettle();
+    expect(find.text('PROFIL ARTIS'), findsOneWidget);
+    expect(find.text('Mengikuti'), findsOneWidget);
+  });
+
   testWidgets('Profile save shows a floating dark toast', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
@@ -847,7 +963,13 @@ void main() {
     expect(toast.behavior, SnackBarBehavior.floating);
     expect(toast.backgroundColor, AppColors.homeSurface);
     expect(toast.shape, isA<RoundedRectangleBorder>());
-    expect(find.text('Profil tersimpan di perangkat ini.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('Profil tersimpan di perangkat ini.'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('music journal supports local create edit and delete', (
@@ -919,7 +1041,8 @@ void main() {
     appRouter.go(RouteNames.home);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('SOREN'));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('SOREN').first);
     await tester.pumpAndSettle();
     expect(find.text('PROFIL ARTIS'), findsOneWidget);
@@ -1029,6 +1152,26 @@ void main() {
     );
   });
 
+  testWidgets('Home search bar spans full width without filter button', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    appRouter.go(RouteNames.home);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home-search')), findsOneWidget);
+    final searchSize = tester.getSize(find.byKey(const ValueKey('home-search')));
+    expect(searchSize.width, greaterThan(300));
+    expect(
+      find.bySemanticsLabel('Urutkan konser: tanggal terdekat'),
+      findsNothing,
+    );
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1400));
+    await tester.pumpAndSettle();
+    expect(find.text('KONSER MENDATANG'), findsOneWidget);
+  });
+
   testWidgets('Discover query editing and tab switching preserve state', (
     tester,
   ) async {
@@ -1077,7 +1220,14 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('discover-category-1')));
     await tester.pumpAndSettle();
-    expect(find.text('TEMUKAN KAWANMU/'), findsOneWidget);
+    expect(find.text('TEMUKAN KAWANMU'), findsOneWidget);
+
+    await tester.tap(find.text('Jules Park'));
+    await tester.pumpAndSettle();
+    expect(find.text('PROFIL PENGGUNA'), findsOneWidget);
+    expect(find.text('@jules.onrepeat'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     final peopleSearch = find.byKey(const ValueKey('discover-people-search'));
     await tester.enterText(peopleSearch, 'Ari');
@@ -1095,7 +1245,7 @@ void main() {
     await tester.tap(find.text('JELAJAH').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('TEMUKAN KAWANMU/'), findsOneWidget);
+    expect(find.text('TEMUKAN KAWANMU'), findsOneWidget);
     expect(tester.widget<TextField>(peopleSearch).controller?.text, 'Ari');
 
     await tester.tap(find.byKey(const ValueKey('discover-category-2')));
@@ -1199,7 +1349,7 @@ void main() {
       final cardTopLeft = tester.getTopLeft(card);
       await tester.tapAt(cardTopLeft + const Offset(24, 62));
       await tester.pumpAndSettle();
-      expect(find.text('Konten lengkap belum tersedia.'), findsOneWidget);
+      expect(find.text('Konten lengkap belum tersedia.'), findsNothing);
       expect(
         find.byKey(
           const ValueKey('curated-story-detail-psychedelic-underground'),
@@ -1223,7 +1373,7 @@ void main() {
     },
   );
 
-  testWidgets('curated filter exposes only data-backed ordering', (
+  testWidgets('curated section omits unsupported sorting choices', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -1243,39 +1393,12 @@ void main() {
     await tester.drag(discoverFeed, const Offset(0, -550));
     await tester.pumpAndSettle();
 
-    final filter = find.byTooltip('Urutkan temuan');
-    await tester.ensureVisible(filter);
-    await tester.pumpAndSettle();
-    await tester.tap(filter);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Pilihan Redaksi'), findsOneWidget);
-    expect(find.text('Terbaru'), findsOneWidget);
-    expect(find.text('Terpopuler'), findsOneWidget);
-    expect(find.text('belum tersedia'), findsNWidgets(2));
-    final disabledLatest = find.ancestor(
-      of: find.text('Terbaru'),
-      matching: find.byType(PopupMenuItem<CuratedStoryFilter>),
+    expect(find.byTooltip('Urutkan temuan'), findsNothing);
+    final firstStory = find.byKey(
+      const ValueKey('curated-story-psychedelic-underground'),
     );
-    expect(
-      tester.widget<PopupMenuItem<CuratedStoryFilter>>(disabledLatest).enabled,
-      isFalse,
-    );
-    final editorialOption = find.ancestor(
-      of: find.text('Pilihan Redaksi'),
-      matching: find.byType(PopupMenuItem<CuratedStoryFilter>),
-    );
-    expect(
-      tester.widget<PopupMenuItem<CuratedStoryFilter>>(editorialOption).enabled,
-      isTrue,
-    );
-    await tester.tap(find.text('Pilihan Redaksi'));
-    await tester.pumpAndSettle();
-    expect(find.text('PILIHAN REDAKSI'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('curated-story-psychedelic-underground')),
-      findsOneWidget,
-    );
+    await tester.ensureVisible(firstStory);
+    expect(firstStory, findsOneWidget);
   });
 
   testWidgets('Low Hums CTA arrow stays beside its lime label', (tester) async {

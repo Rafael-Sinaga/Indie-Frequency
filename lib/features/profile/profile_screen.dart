@@ -1,14 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../discover/data/demo_artist_data.dart';
 import '../concerts/data/concert_demo_data.dart';
 import '../concerts/data/demo_booking_store.dart';
-import 'ticket_navigation.dart';
 import 'data/local_profile_store.dart';
 import 'data/local_collection_data.dart';
 
@@ -21,18 +23,36 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final _store = LocalProfileStore();
   late Future<Map<String, dynamic>> _profile;
+  Uint8List? _avatarBytes;
+
   @override
   void initState() {
     super.initState();
     _profile = _store.load();
+    _loadAvatar();
+  }
+
+  Future<void> _loadAvatar() async {
+    final bytes = await _store.loadAvatarBytes();
+    if (!mounted) return;
+    setState(() => _avatarBytes = bytes);
+  }
+
+  Future<void> _handleRefresh() async {
+    final nextProfile = _store.load();
+    final bytes = await _store.loadAvatarBytes();
+    await nextProfile;
+    if (!mounted) return;
+    setState(() {
+      _profile = nextProfile;
+      _avatarBytes = bytes;
+    });
   }
 
   Future<void> _open(String path) async {
     await context.push(path);
     if (mounted) {
-      setState(() {
-        _profile = _store.load();
-      });
+      await _handleRefresh();
     }
   }
 
@@ -40,6 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.homeBackground,
     body: SafeArea(
+      bottom: false,
       child: FutureBuilder<Map<String, dynamic>>(
         future: _profile,
         builder: (context, snapshot) {
@@ -52,41 +73,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   .where((genre) => genre.trim().isNotEmpty)
                   .toList() ??
               const <String>[];
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('PROFIL', style: _eyebrow()),
-                  IconButton(
-                    tooltip: 'Edit profil',
-                    onPressed: () => _open(RouteNames.profileEdit),
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      color: AppColors.homeAccent,
-                    ),
-                  ),
-                ],
+          return RefreshIndicator(
+            color: AppColors.primary,
+            backgroundColor: AppColors.surface,
+            onRefresh: _handleRefresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                22,
+                20,
+                MediaQuery.of(context).padding.bottom + 96,
               ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: _panel(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Row(
-                      children: [
-                        ClipOval(
-                          child: Image.asset(
-                            'assets/images/profile-avatar.png',
-                            width: 68,
-                            height: 68,
-                            fit: BoxFit.cover,
+                    Expanded(child: Text('PROFIL', style: _display(38))),
+                    IconButton(
+                      tooltip: 'Edit profil',
+                      onPressed: () => _open(RouteNames.profileEdit),
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: AppColors.homeAccent,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: _panel(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: _avatarBytes != null
+                                ? Image.memory(
+                                    _avatarBytes!,
+                                    width: 76,
+                                    height: 76,
+                                    fit: BoxFit.cover,
+                                  )
+                                : Image.asset(
+                                    'assets/images/profile-avatar.png',
+                                    width: 76,
+                                    height: 76,
+                                    fit: BoxFit.cover,
+                                  ),
                           ),
-                        ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 16),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,7 +137,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                               const SizedBox(height: 7),
                               Text(
-                                'AKUN LOKAL \u00B7 DATA DI PERANGKAT INI',
+                                'Profil tersimpan di perangkat ini.',
                                 style: _eyebrow(),
                               ),
                             ],
@@ -141,65 +180,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              FutureBuilder<List<Map<String, dynamic>>>(
-                future: _store.loadJournalEntries(),
-                builder: (context, state) {
-                  final entries = state.data ?? const <Map<String, dynamic>>[];
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 20),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(child: _sectionTitle('JURNAL TERBARU')),
-                          TextButton(
-                            onPressed: () => _open(RouteNames.musicJournal),
-                            child: const Text('LIHAT SEMUA'),
-                          ),
-                        ],
-                      ),
-                      if (entries.isEmpty)
-                        Text(
-                          'Belum ada catatan jurnal.',
-                          style: _body(12, AppColors.homeSecondaryText),
-                        )
-                      else
-                        for (final entry in entries.take(2))
-                          Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.all(14),
-                            decoration: _panel(),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  entry['title'] as String? ?? '',
-                                  style: _body(
-                                    14,
-                                    AppColors.homePrimaryText,
-                                    weight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  entry['note'] as String? ?? '',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: _body(12, AppColors.homeSecondaryText),
-                                ),
-                              ],
-                            ),
-                          ),
-                    ],
-                  );
-                },
-              ),
               FutureBuilder<List<String>>(
                 future: _store.loadFollowedArtistNames(),
                 builder: (context, state) {
-                  final artists = state.data ?? const <String>[];
+                  final artists = resolveFollowedDemoArtists(
+                    state.data ?? const <String>[],
+                  );
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -212,29 +198,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: _body(12, AppColors.homeSecondaryText),
                         )
                       else
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                        Column(
                           children: artists
                               .map(
-                                (name) => Chip(
-                                  avatar: const Icon(
-                                    Icons.person_outline,
-                                    size: 16,
+                                (artist) => ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: CircleAvatar(
+                                    backgroundImage: AssetImage(artist.image),
+                                  ),
+                                  title: Text(
+                                    artist.name,
+                                    style: _body(
+                                      13,
+                                      AppColors.homePrimaryText,
+                                      weight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    artist.genre,
+                                    style: _body(
+                                      11,
+                                      AppColors.homeSecondaryText,
+                                    ),
+                                  ),
+                                  trailing: const Icon(
+                                    Icons.chevron_right,
                                     color: AppColors.homeAccent,
                                   ),
-                                  label: Text(name),
-                                  backgroundColor: AppColors.homeSurface,
-                                  side: const BorderSide(
-                                    color: AppColors.homeBorder,
-                                  ),
-                                  labelStyle: _body(
-                                    12,
-                                    AppColors.homePrimaryText,
+                                  onTap: () => context.push(
+                                    '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(artist.name)}&genre=${Uri.encodeQueryComponent(artist.genre)}',
                                   ),
                                 ),
                               )
-                              .toList(),
+                              .toList(growable: false),
                         ),
                     ],
                   );
@@ -283,15 +279,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 },
               ),
               const SizedBox(height: 22),
-              _sectionTitle('JURNAL MUSIK'),
-              const SizedBox(height: 9),
-              _MenuTile(
-                icon: Icons.menu_book_outlined,
-                title: 'Catatan dengar & ulasan',
-                subtitle: 'Buat jurnal musik pribadi di perangkat ini',
-                onTap: () => _open(RouteNames.musicJournal),
-              ),
-              const SizedBox(height: 22),
               _sectionTitle('KOLEKSI'),
               const SizedBox(height: 9),
               _MenuTile(
@@ -304,27 +291,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _sectionTitle('AKUN & PREFERENSI'),
               const SizedBox(height: 9),
               _MenuTile(
-                icon: Icons.confirmation_number_outlined,
-                title: 'Tiket saya',
-                subtitle: 'Lihat rincian pesanan dan tiket',
-                onTap: () => openMyTickets(context),
-              ),
-              const SizedBox(height: 8),
-              _MenuTile(
-                icon: Icons.person_outline_rounded,
-                title: 'Edit profil',
-                subtitle: 'Nama, nama pengguna, dan bio',
-                onTap: () => _open(RouteNames.profileEdit),
-              ),
-              const SizedBox(height: 8),
-              _MenuTile(
                 icon: Icons.tune_rounded,
                 title: 'Preferensi musik',
                 subtitle: 'Atur genre yang kamu sukai',
                 onTap: () => _open(RouteNames.musicPreferences),
               ),
             ],
-          );
+          ),
+        );
         },
       ),
     ),
@@ -338,6 +312,24 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
+  static const _genreOptions = [
+    'Psych Rock',
+    'Dream Pop',
+    'Alternative Folk',
+    'Indie Rock',
+    'Indie Pop',
+    'Post-punk',
+    'Electronic',
+    'Lo-fi',
+  ];
+  static const _artistOptions = [
+    'Low Hums',
+    'Soren',
+    'Ellis Wren',
+    'Kai Noir',
+    'Mara Vane',
+  ];
+
   final _formKey = GlobalKey<FormState>();
   final _store = LocalProfileStore();
   final _name = TextEditingController();
@@ -345,8 +337,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _bio = TextEditingController();
   final _location = TextEditingController();
   Map<String, dynamic> _profile = {};
+  final Set<String> _selectedGenres = {};
+  final Set<String> _selectedArtists = {};
+  Uint8List? _avatarBytes;
   bool _loading = true;
   bool _saving = false;
+
   @override
   void initState() {
     super.initState();
@@ -355,13 +351,87 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _load() async {
     final value = await _store.load();
+    final avatarBytes = await _store.loadAvatarBytes();
     if (!mounted) return;
     _profile = value;
     _name.text = value['name'] as String;
     _username.text = value['username'] as String;
     _bio.text = value['bio'] as String;
     _location.text = value['location'] as String? ?? '';
-    setState(() => _loading = false);
+    _selectedGenres
+      ..clear()
+      ..addAll((value['genres'] as List?)?.whereType<String>() ?? const []);
+    _selectedArtists
+      ..clear()
+      ..addAll(
+        (value['favoriteArtists'] as List?)?.whereType<String>() ?? const [],
+      );
+    setState(() {
+      _avatarBytes = avatarBytes;
+      _loading = false;
+    });
+  }
+
+  Future<void> _pickAvatar(ImageSource source) async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: kIsWeb && source == ImageSource.camera
+            ? ImageSource.gallery
+            : source,
+        maxWidth: 720,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() => _avatarBytes = bytes);
+    } catch (_) {
+      if (mounted) {
+        _showProfileToast(
+          context,
+          'Tidak dapat membuka pemilih foto pada perangkat ini.',
+          isError: true,
+        );
+      }
+    }
+  }
+
+  void _showAvatarPicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.homeSurface,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _sectionTitle('UBAH FOTO PROFIL'),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  _pickAvatar(ImageSource.gallery);
+                },
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('Pilih dari Galeri'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  _pickAvatar(ImageSource.camera);
+                },
+                icon: const Icon(Icons.camera_alt_outlined),
+                label: const Text('Ambil Foto dengan Kamera'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -382,8 +452,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         : '@${_username.text.trim()}';
     _profile['bio'] = _bio.text.trim();
     _profile['location'] = _location.text.trim();
+    _profile['genres'] = _selectedGenres.toList();
+    _profile['favoriteArtists'] = _selectedArtists.toList();
     try {
       await _store.save(_profile);
+      if (_avatarBytes != null) {
+        await _store.saveAvatarBytes(_avatarBytes!);
+      }
       if (!mounted) return;
       _showProfileToast(context, 'Profil tersimpan di perangkat ini.');
       context.pop();
@@ -407,35 +482,149 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       Form(
         key: _formKey,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const CircleAvatar(
-              radius: 42,
-              backgroundImage: AssetImage('assets/images/profile-avatar.png'),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: _panel(),
+              child: Column(
+                children: [
+                  Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      CircleAvatar(
+                        radius: 46,
+                        backgroundImage: _avatarBytes != null
+                            ? MemoryImage(_avatarBytes!)
+                            : const AssetImage(
+                                    'assets/images/profile-avatar.png',
+                                  )
+                                  as ImageProvider,
+                      ),
+                      Material(
+                        color: AppColors.primary,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          key: const ValueKey('edit-profile-avatar-button'),
+                          customBorder: const CircleBorder(),
+                          onTap: _showAvatarPicker,
+                          child: const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Icon(
+                              Icons.camera_alt_outlined,
+                              size: 16,
+                              color: Color(0xFFFFFAF6),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: _showAvatarPicker,
+                    child: const Text('Ganti foto profil'),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 18),
-            _FormField(
-              controller: _name,
-              label: 'Nama tampilan',
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Nama wajib diisi.'
-                  : null,
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: _panel(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle('IDENTITAS'),
+                  const SizedBox(height: 14),
+                  _FormField(
+                    controller: _name,
+                    label: 'Nama tampilan',
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Nama wajib diisi.'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  _FormField(
+                    controller: _username,
+                    label: 'Nama pengguna',
+                    validator: (value) =>
+                        value == null ||
+                            value.trim().isEmpty ||
+                            value.trim() == '@'
+                        ? 'Nama pengguna wajib diisi.'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  _FormField(controller: _location, label: 'Lokasi'),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _bio,
+                    maxLines: 3,
+                    maxLength: 160,
+                    style: _body(14, AppColors.homePrimaryText),
+                    decoration: const InputDecoration(labelText: 'Bio'),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            _FormField(
-              controller: _username,
-              label: 'Nama pengguna',
-              validator: (value) =>
-                  value == null || value.trim().isEmpty || value.trim() == '@'
-                  ? 'Nama pengguna wajib diisi.'
-                  : null,
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: _panel(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle('GENRE FAVORIT'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final genre in _genreOptions)
+                        FilterChip(
+                          label: Text(genre),
+                          selected: _selectedGenres.contains(genre),
+                          showCheckmark: false,
+                          onSelected: (selected) => setState(() {
+                            if (selected) {
+                              _selectedGenres.add(genre);
+                            } else {
+                              _selectedGenres.remove(genre);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  _sectionTitle('ARTIS FAVORIT'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final artist in _artistOptions)
+                        FilterChip(
+                          label: Text(artist),
+                          selected: _selectedArtists.contains(artist),
+                          showCheckmark: false,
+                          onSelected: (selected) => setState(() {
+                            if (selected) {
+                              _selectedArtists.add(artist);
+                            } else {
+                              _selectedArtists.remove(artist);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            _FormField(controller: _bio, label: 'Bio', maxLines: 3),
-            const SizedBox(height: 12),
-            _FormField(controller: _location, label: 'Lokasi'),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Text(
               'Perubahan profil tersimpan di perangkat ini.',
+              textAlign: TextAlign.center,
               style: _body(12, AppColors.homeSecondaryText),
             ),
           ],
@@ -874,18 +1063,15 @@ class _FormField extends StatelessWidget {
     required this.controller,
     required this.label,
     this.validator,
-    this.maxLines = 1,
   });
   final TextEditingController controller;
   final String label;
   final String? Function(String?)? validator;
-  final int maxLines;
   @override
   Widget build(BuildContext context) => TextFormField(
     key: ValueKey('profile-field-$label'),
     controller: controller,
     validator: validator,
-    maxLines: maxLines,
     style: _body(14, AppColors.homePrimaryText),
     decoration: InputDecoration(
       labelText: label,
@@ -893,11 +1079,11 @@ class _FormField extends StatelessWidget {
       filled: true,
       fillColor: AppColors.homeSurface,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         borderSide: const BorderSide(color: AppColors.homeBorder),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         borderSide: const BorderSide(color: AppColors.homeBorder),
       ),
       focusedBorder: OutlineInputBorder(
@@ -922,10 +1108,10 @@ class _MenuTile extends StatelessWidget {
   Widget build(BuildContext context) => AppPressScale(
     child: Material(
       color: AppColors.homeSurface,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(3),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(3),
         child: ListTile(
           key: ValueKey('profile-menu-$title'),
           leading: Icon(icon, color: AppColors.homeAccent),
@@ -970,7 +1156,7 @@ AppBar _profileAppBar(BuildContext context, String title, {Widget? action}) =>
     );
 BoxDecoration _panel() => BoxDecoration(
   color: AppColors.homeSurface,
-  borderRadius: BorderRadius.circular(12),
+  borderRadius: BorderRadius.circular(20),
   border: Border.all(color: AppColors.homeBorder),
 );
 Text _sectionTitle(String value) => Text(

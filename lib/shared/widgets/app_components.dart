@@ -12,7 +12,7 @@ class AppSurfaceCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppSpacing.md),
     this.elevated = false,
     this.radius = AppRadii.large,
-    this.border = true,
+    this.border = false,
   });
 
   final Widget child;

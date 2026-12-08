@@ -37,14 +37,3 @@ const curatedStories = <CuratedStory>[
     imagePath: 'assets/images/editorial-night-drives.png',
   ),
 ];
-
-enum CuratedStoryFilter {
-  editorial('Pilihan Redaksi'),
-  latest('Terbaru'),
-  popular('Terpopuler');
-
-  const CuratedStoryFilter(this.label);
-  final String label;
-
-  bool get isAvailable => this == CuratedStoryFilter.editorial;
-}

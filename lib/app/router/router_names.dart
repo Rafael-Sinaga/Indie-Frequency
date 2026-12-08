@@ -9,6 +9,7 @@ class RouteNames {
   static const community = '/app/community';
   static const discover = '/app/discover';
   static const artistDetails = '/app/discover/artist';
+  static const publicUserProfile = '/app/discover/person';
   static const curatedStoryDetails = '/app/discover/story/:storyId';
   static const concerts = '/app/concerts';
   static const profile = '/app/profile';
@@ -18,6 +19,7 @@ class RouteNames {
   static const demoPayment = '/app/concerts/:concertId/tickets/payment';
   static const paymentResult = '/app/concerts/:concertId/tickets/result';
   static const ticketDetail = '/app/profile/tickets/:bookingId';
+  static const invoice = '/app/profile/tickets/:bookingId/invoice';
   static const profileEdit = '/app/profile/edit';
   static const musicPreferences = '/app/profile/preferences';
   static const myTickets = '/app/profile/tickets';
@@ -39,6 +41,8 @@ class RouteNames {
       '/app/concerts/$id/tickets/result?bookingId=$bookingId';
   static String ticketDetailPath(String bookingId) =>
       '/app/profile/tickets/${Uri.encodeComponent(bookingId)}';
+  static String invoicePath(String bookingId) =>
+      '${ticketDetailPath(bookingId)}/invoice';
 
   static const login = '/auth/login';
   static const register = '/auth/register';

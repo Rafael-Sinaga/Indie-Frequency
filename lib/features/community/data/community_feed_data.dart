@@ -1,4 +1,46 @@
+import 'dart:typed_data';
+
 enum CommunityPostKind { album, concert, thought, collection }
+
+class CommunityStory {
+  const CommunityStory({
+    required this.id,
+    required this.ownerId,
+    required this.userName,
+    required this.avatar,
+    required this.timestamp,
+    required this.imageUrl,
+    required this.trackTitle,
+    required this.artistName,
+    required this.caption,
+    this.isViewed = false,
+    this.imageBytes,
+  });
+  final String id,
+      ownerId,
+      userName,
+      avatar,
+      timestamp,
+      imageUrl,
+      trackTitle,
+      artistName,
+      caption;
+  final bool isViewed;
+  final Uint8List? imageBytes;
+  CommunityStory copyWith({bool? isViewed}) => CommunityStory(
+    id: id,
+    ownerId: ownerId,
+    userName: userName,
+    avatar: avatar,
+    timestamp: timestamp,
+    imageUrl: imageUrl,
+    trackTitle: trackTitle,
+    artistName: artistName,
+    caption: caption,
+    isViewed: isViewed ?? this.isViewed,
+    imageBytes: imageBytes,
+  );
+}
 
 class CommunityPost {
   const CommunityPost({
@@ -36,19 +78,37 @@ class CommunityPost {
 }
 
 class CommunityMember {
-  const CommunityMember({required this.name, required this.avatarAsset});
+  const CommunityMember({
+    required this.id,
+    required this.name,
+    required this.avatarAsset,
+  });
+  final String id;
   final String name;
   final String avatarAsset;
 }
 
 const communityMembers = <CommunityMember>[
-  CommunityMember(name: 'Mia', avatarAsset: 'assets/images/avatar-mia.png'),
-  CommunityMember(name: 'Alex', avatarAsset: 'assets/images/avatar-alex.png'),
   CommunityMember(
+    id: 'member-mia',
+    name: 'Mia',
+    avatarAsset: 'assets/images/avatar-mia.png',
+  ),
+  CommunityMember(
+    id: 'member-alex',
+    name: 'Alex',
+    avatarAsset: 'assets/images/avatar-alex.png',
+  ),
+  CommunityMember(
+    id: 'member-ellis',
     name: 'Ellis',
     avatarAsset: 'assets/images/artist-ellis-wren.png',
   ),
-  CommunityMember(name: 'Soren', avatarAsset: 'assets/images/artist-soren.png'),
+  CommunityMember(
+    id: 'member-soren',
+    name: 'Soren',
+    avatarAsset: 'assets/images/artist-soren.png',
+  ),
 ];
 
 const communityPosts = <CommunityPost>[

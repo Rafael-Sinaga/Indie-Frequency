@@ -4,7 +4,7 @@ Indie Frequency is a Flutter app prototype for discovering independent music and
 
 ## Current state
 
-The app has onboarding entry screens, four main tabs (home, discover, concerts, profile), a local unverified booking flow, profile subpages, and locally persisted state. Data is primarily local content. The booking flow does not process payment or issue valid tickets; no backend or payment integration is present in inspected dependencies/source areas.
+The app has onboarding entry screens, five main tabs (Home, Community, Discover, Concerts, Profile), a local unverified booking flow, profile subpages, and locally persisted state. Product direction is Indonesia-first (prioritizing Indonesian independent artists, scenes, venues, concerts, and stories while retaining international music capability) with dual first-class Dark (*Nocturnal Acid-Lime*) and Light (*Warm Editorial*) themes. Data is primarily local content; current code implements Light mode only. The booking flow does not process payment or issue valid tickets; no backend or payment integration is present in inspected dependencies/source areas.
 
 - Feature status: [Implementation status](development/IMPLEMENTATION_STATUS.md)
 - Journal and reviews: [Journal feature](features/JOURNAL_REVIEWS.md)

@@ -10,7 +10,9 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../app/motion/app_motion.dart';
 import '../../shared/widgets/app_loading_image.dart';
+import '../../shared/widgets/app_search_field.dart';
 import 'data/curated_story_data.dart';
+import 'data/discover_people_data.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({this.initialQuery = '', super.key});
@@ -24,10 +26,8 @@ class DiscoverScreen extends StatefulWidget {
 class _DiscoverScreenState extends State<DiscoverScreen> {
   late final TextEditingController _searchController;
   late final FocusNode _searchFocusNode;
-  bool _searchFocused = false;
   int _selectedCategory = 0;
   String _musicGenre = 'Untukmu';
-  CuratedStoryFilter _curatedStoryFilter = CuratedStoryFilter.editorial;
   bool _isRefreshing = false;
   int _peopleRefreshVersion = 0;
 
@@ -35,10 +35,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: widget.initialQuery);
-    _searchFocusNode = FocusNode()
-      ..addListener(() {
-        if (mounted) setState(() => _searchFocused = _searchFocusNode.hasFocus);
-      });
+    _searchFocusNode = FocusNode();
   }
 
   @override
@@ -102,7 +99,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     _MusicDiscoverFeed(
                       controller: _searchController,
                       focusNode: _searchFocusNode,
-                      focused: _searchFocused,
                       refreshing: _isRefreshing && _selectedCategory == 0,
                       onRefresh: () => _refreshCategory(0),
                       onChanged: (_) => setState(() {}),
@@ -114,9 +110,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       genre: _musicGenre,
                       onGenreChanged: (value) =>
                           setState(() => _musicGenre = value),
-                      curatedStoryFilter: _curatedStoryFilter,
-                      onCuratedStoryFilterChanged: (value) =>
-                          setState(() => _curatedStoryFilter = value),
                     ),
                   ),
                   _categoryLayer(
@@ -151,9 +144,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       if (category == 1) _peopleRefreshVersion++;
     });
 
-    // The feeds use local/demo data. Keep the short state transition visible
-    // without simulating a network request or delaying for a backend.
-    await Future<void>.delayed(AppMotion.stateDuration);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
     if (!mounted) return;
     setState(() => _isRefreshing = false);
   }
@@ -375,9 +366,14 @@ class _DiscoverRefreshScrollState extends State<_DiscoverRefreshScroll> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        NotificationListener<ScrollNotification>(
-          onNotification: _handleScrollNotification,
-          child: widget.child,
+        RefreshIndicator(
+          color: AppColors.primary,
+          backgroundColor: AppColors.surface,
+          onRefresh: widget.onRefresh,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _handleScrollNotification,
+            child: widget.child,
+          ),
         ),
         _feedback(_RefreshEdge.top, animationDuration),
         _feedback(_RefreshEdge.bottom, animationDuration),
@@ -464,7 +460,6 @@ class _MusicDiscoverFeed extends StatelessWidget {
   const _MusicDiscoverFeed({
     required this.controller,
     required this.focusNode,
-    required this.focused,
     required this.refreshing,
     required this.onRefresh,
     required this.onChanged,
@@ -472,13 +467,10 @@ class _MusicDiscoverFeed extends StatelessWidget {
     required this.onClear,
     required this.genre,
     required this.onGenreChanged,
-    required this.curatedStoryFilter,
-    required this.onCuratedStoryFilterChanged,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final bool focused;
   final bool refreshing;
   final Future<void> Function() onRefresh;
   final ValueChanged<String> onChanged;
@@ -486,8 +478,6 @@ class _MusicDiscoverFeed extends StatelessWidget {
   final VoidCallback onClear;
   final String genre;
   final ValueChanged<String> onGenreChanged;
-  final CuratedStoryFilter curatedStoryFilter;
-  final ValueChanged<CuratedStoryFilter> onCuratedStoryFilterChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -511,7 +501,6 @@ class _MusicDiscoverFeed extends StatelessWidget {
           _DiscoverSearchField(
             controller: controller,
             focusNode: focusNode,
-            focused: focused,
             onChanged: onChanged,
             onSubmitted: onSubmitted,
             onClear: onClear,
@@ -598,10 +587,7 @@ class _MusicDiscoverFeed extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          _CuratedDiscoveriesSection(
-            selectedFilter: curatedStoryFilter,
-            onFilterChanged: onCuratedStoryFilterChanged,
-          ),
+          const _CuratedDiscoveriesSection(),
         ],
       ),
     );
@@ -624,39 +610,6 @@ class _DiscoverPeopleFeed extends StatefulWidget {
 }
 
 class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
-  static const _people = [
-    _DemoPerson(
-      name: 'Jules Park',
-      username: '@jules.onrepeat',
-      initials: 'JP',
-      avatarColor: Color(0xFFE1E5D8),
-      group: 'ARTIS YANG SAMA',
-      reasonArtist: '2 artis sama: LOW HUMS, SOREN',
-      reasonGenre: '2 genre sama: Psych Rock, Dream Pop',
-      genres: ['Psych Rock', 'Dream Pop'],
-    ),
-    _DemoPerson(
-      name: 'Ari Bell',
-      username: '@ari.fuzz',
-      initials: 'AB',
-      avatarColor: AppColors.warm400,
-      group: 'ARTIS YANG SAMA',
-      reasonArtist: 'Sama-sama mengikuti LOW HUMS',
-      reasonGenre: '1 genre sama: Psych Rock',
-      genres: ['Psych Rock'],
-    ),
-    _DemoPerson(
-      name: 'Noa Reed',
-      username: '@noa.afterhours',
-      initials: 'NR',
-      avatarColor: Color(0xFFE4E8EF),
-      group: 'SELERA SERUPA',
-      reasonArtist: 'Belum ada artis yang sama',
-      reasonGenre: '2 genre sama: Dream Pop, Alternative Folk',
-      genres: ['Dream Pop', 'Alternative Folk'],
-    ),
-  ];
-
   static const _genres = ['Semua genre', 'Psych Rock', 'Dream Pop'];
   final Set<String> _followed = {};
   final Set<String> _dismissed = {};
@@ -680,7 +633,30 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
     }
   }
 
-  List<_DemoPerson> _peopleFor(String group) => _people.where((person) {
+  void _openPublicProfile(DiscoverPerson person) {
+    final location = Uri(
+      path: RouteNames.publicUserProfile,
+      queryParameters: {'username': person.username},
+    );
+    context.push(
+      location.toString(),
+      extra: {
+        'followed': _followed.contains(person.username),
+        'onFollowChanged': (bool followed) {
+          if (!mounted) return;
+          setState(() {
+            if (followed) {
+              _followed.add(person.username);
+            } else {
+              _followed.remove(person.username);
+            }
+          });
+        },
+      },
+    );
+  }
+
+  List<DiscoverPerson> _peopleFor(String group) => discoverPeople.where((person) {
     final query = _query.trim().toLowerCase();
     final matchesQuery =
         query.isEmpty ||
@@ -736,7 +712,7 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
           ),
           const SizedBox(height: 10),
           Text(
-            'TEMUKAN KAWANMU/',
+            'TEMUKAN KAWANMU',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.oswald(
@@ -785,6 +761,7 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
               _SuggestedPersonCard(
                 person: person,
                 followed: _followed.contains(person.username),
+                onOpenProfile: () => _openPublicProfile(person),
                 onFollow: () => setState(() {
                   if (!_followed.add(person.username)) {
                     _followed.remove(person.username);
@@ -804,6 +781,7 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
               _SuggestedPersonCard(
                 person: person,
                 followed: _followed.contains(person.username),
+                onOpenProfile: () => _openPublicProfile(person),
                 onFollow: () => setState(() {
                   if (!_followed.add(person.username)) {
                     _followed.remove(person.username);
@@ -837,28 +815,6 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
   }
 }
 
-class _DemoPerson {
-  const _DemoPerson({
-    required this.name,
-    required this.username,
-    required this.initials,
-    required this.avatarColor,
-    required this.group,
-    required this.reasonArtist,
-    required this.reasonGenre,
-    required this.genres,
-  });
-
-  final String name;
-  final String username;
-  final String initials;
-  final Color avatarColor;
-  final String group;
-  final String reasonArtist;
-  final String reasonGenre;
-  final List<String> genres;
-}
-
 class _PeopleSearchField extends StatelessWidget {
   const _PeopleSearchField({
     required this.controller,
@@ -871,54 +827,14 @@ class _PeopleSearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
   @override
-  Widget build(BuildContext context) => Container(
-    height: 48,
-    padding: const EdgeInsets.symmetric(horizontal: 14),
-    decoration: BoxDecoration(
-      color: AppColors.homeSurface,
-      borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: AppColors.homeBorder),
-    ),
-    child: Row(
-      children: [
-        SvgPicture.asset('assets/icons/search.svg', width: 18, height: 18),
-        const SizedBox(width: 10),
-        Expanded(
-          child: TextField(
-            key: const ValueKey('discover-people-search'),
-            controller: controller,
-            focusNode: focusNode,
-            textInputAction: TextInputAction.search,
-            onChanged: onChanged,
-            style: _bodyStyle(fontSize: 13, color: AppColors.homePrimaryText),
-            cursorColor: AppColors.homeAccent,
-            decoration: InputDecoration(
-              hintText: 'Cari nama tampilan atau nama pengguna',
-              hintStyle: _bodyStyle(
-                fontSize: 12,
-                color: AppColors.homeSecondaryText,
-              ),
-              border: InputBorder.none,
-              isDense: true,
-              contentPadding: EdgeInsets.zero,
-            ),
-          ),
-        ),
-        if (controller.text.isNotEmpty)
-          IconButton(
-            tooltip: 'Hapus pencarian orang',
-            onPressed: onClear,
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-            padding: EdgeInsets.zero,
-            icon: const Icon(
-              Icons.close_rounded,
-              size: 17,
-              color: AppColors.homeSecondaryText,
-            ),
-          ),
-      ],
-    ),
+  Widget build(BuildContext context) => AppSearchField(
+    inputKey: const ValueKey('discover-people-search'),
+    controller: controller,
+    focusNode: focusNode,
+    hintText: 'Cari nama atau @pengguna',
+    onChanged: onChanged,
+    onClear: onClear,
+    clearTooltip: 'Hapus pencarian orang',
   );
 }
 
@@ -985,12 +901,14 @@ class _SuggestedPersonCard extends StatelessWidget {
   const _SuggestedPersonCard({
     required this.person,
     required this.followed,
+    required this.onOpenProfile,
     required this.onFollow,
     required this.onDismiss,
   });
 
-  final _DemoPerson person;
+  final DiscoverPerson person;
   final bool followed;
+  final VoidCallback onOpenProfile;
   final VoidCallback onFollow;
   final VoidCallback onDismiss;
 
@@ -1008,7 +926,7 @@ class _SuggestedPersonCard extends StatelessWidget {
           Row(
             children: [
               InkWell(
-                onTap: () => context.go(RouteNames.profile),
+                onTap: onOpenProfile,
                 borderRadius: BorderRadius.circular(24),
                 child: CircleAvatar(
                   radius: 20,
@@ -1029,7 +947,7 @@ class _SuggestedPersonCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     InkWell(
-                      onTap: () => context.go(RouteNames.profile),
+                      onTap: onOpenProfile,
                       child: Text(
                         person.name,
                         maxLines: 1,
@@ -1241,66 +1159,16 @@ class _DiscoverCollectionsFeedState extends State<_DiscoverCollectionsFeed> {
             style: _bodyStyle(fontSize: 13, color: AppColors.homeSecondaryText),
           ),
           const SizedBox(height: 14),
-          Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: AppColors.homeSurface,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.homeBorder),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.search_rounded,
-                  size: 19,
-                  color: AppColors.homeSecondaryText,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('discover-collections-search'),
-                    controller: _searchController,
-                    onChanged: (value) => setState(() => _query = value),
-                    textInputAction: TextInputAction.search,
-                    style: _bodyStyle(
-                      fontSize: 13,
-                      color: AppColors.homePrimaryText,
-                    ),
-                    cursorColor: AppColors.homeAccent,
-                    decoration: InputDecoration(
-                      hintText: 'Cari koleksi publik',
-                      hintStyle: _bodyStyle(
-                        fontSize: 13,
-                        color: AppColors.homeSecondaryText,
-                      ),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                ),
-                if (_query.isNotEmpty)
-                  IconButton(
-                    tooltip: 'Hapus pencarian koleksi',
-                    onPressed: () {
-                      _searchController.clear();
-                      setState(() => _query = '');
-                    },
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 30,
-                      height: 30,
-                    ),
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      size: 17,
-                      color: AppColors.homeSecondaryText,
-                    ),
-                  ),
-              ],
-            ),
+          AppSearchField(
+            inputKey: const ValueKey('discover-collections-search'),
+            controller: _searchController,
+            hintText: 'Cari koleksi publik',
+            onChanged: (value) => setState(() => _query = value),
+            onClear: () {
+              _searchController.clear();
+              setState(() => _query = '');
+            },
+            clearTooltip: 'Hapus pencarian koleksi',
           ),
           const SizedBox(height: 12),
           Row(
@@ -1564,7 +1432,6 @@ class _DiscoverSearchField extends StatelessWidget {
   const _DiscoverSearchField({
     required this.controller,
     required this.focusNode,
-    required this.focused,
     required this.onChanged,
     required this.onSubmitted,
     required this.onClear,
@@ -1573,7 +1440,6 @@ class _DiscoverSearchField extends StatelessWidget {
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final bool focused;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmitted;
   final VoidCallback onClear;
@@ -1584,71 +1450,14 @@ class _DiscoverSearchField extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: AnimatedContainer(
-            duration: AppMotion.stateDuration,
-            curve: AppMotion.easeOut,
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: AppColors.homeSurface,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: focused ? AppColors.homeAccent : AppColors.homeBorder,
-              ),
-            ),
-            child: Row(
-              children: [
-                SvgPicture.asset(
-                  'assets/icons/search.svg',
-                  width: 18,
-                  height: 18,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('discover-search'),
-                    controller: controller,
-                    focusNode: focusNode,
-                    textInputAction: TextInputAction.search,
-                    onChanged: onChanged,
-                    onSubmitted: onSubmitted,
-                    style: _bodyStyle(
-                      fontSize: 13,
-                      color: AppColors.homePrimaryText,
-                    ),
-                    cursorColor: AppColors.homeAccent,
-                    decoration: InputDecoration(
-                      hintText: 'Artis, lagu, atau suasana...',
-                      hintStyle: _bodyStyle(
-                        fontSize: 13,
-                        color: AppColors.homeSecondaryText,
-                      ),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                ),
-                if (controller.text.isNotEmpty)
-                  AppPressScale(
-                    child: IconButton(
-                      tooltip: 'Hapus pencarian',
-                      onPressed: onClear,
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 30,
-                        height: 30,
-                      ),
-                      padding: EdgeInsets.zero,
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        size: 17,
-                        color: AppColors.homeSecondaryText,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          child: AppSearchField(
+            inputKey: const ValueKey('discover-search'),
+            controller: controller,
+            focusNode: focusNode,
+            hintText: 'Artis, lagu, atau suasana',
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            onClear: onClear,
           ),
         ),
         const SizedBox(width: 10),
@@ -1660,11 +1469,11 @@ class _DiscoverSearchField extends StatelessWidget {
               customBorder: const CircleBorder(),
               onTap: onFilter,
               child: Container(
-                width: 44,
-                height: 44,
+                width: 54,
+                height: 54,
                 decoration: BoxDecoration(
                   color: AppColors.homeSurface,
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(7),
                   border: Border.all(color: AppColors.homeBorder),
                 ),
                 alignment: Alignment.center,
@@ -1896,9 +1705,9 @@ class _ArtistRecommendationCard extends StatelessWidget {
                           end: Alignment.bottomCenter,
                           stops: [0, 0.4, 1],
                           colors: [
-                            Color(0x00F3EAE3),
-                            Color(0x00F3EAE3),
-                            Color(0xEDF3EAE3),
+                            Color(0x00000000),
+                            Color(0x00000000),
+                            Color(0xD1000000),
                           ],
                         ),
                       ),
@@ -1920,7 +1729,7 @@ class _ArtistRecommendationCard extends StatelessWidget {
                           style: _bodyStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.warm100,
+                            color: AppColors.ink950,
                           ),
                         ),
                       ),
@@ -1937,14 +1746,14 @@ class _ArtistRecommendationCard extends StatelessWidget {
                               fontSize: 33,
                               height: 38 / 33,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.homePrimaryText,
+                              color: const Color(0xFFFFFAF6),
                             ),
                           ),
                           Text(
                             'SEATTLE, WA  /  PSYCH ROCK',
                             style: _bodyStyle(
                               fontSize: 11,
-                              color: AppColors.homePrimaryText,
+                              color: const Color(0xFFFFFAF6),
                             ),
                           ),
                         ],
@@ -2118,7 +1927,7 @@ class _DiscoverArtistCard extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0x00F3EAE3), Color(0xD9F3EAE3)],
+                        colors: [Color(0x00000000), Color(0xD1000000)],
                       ),
                     ),
                   ),
@@ -2136,7 +1945,7 @@ class _DiscoverArtistCard extends StatelessWidget {
                           style: _bodyStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.homePrimaryText,
+                            color: const Color(0xFFFFFAF6),
                           ),
                         ),
                         Text(
@@ -2145,7 +1954,7 @@ class _DiscoverArtistCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: _bodyStyle(
                             fontSize: 10,
-                            color: AppColors.homePrimaryText,
+                            color: const Color(0xFFFFFAF6),
                           ),
                         ),
                       ],
@@ -2324,13 +2133,7 @@ class _DiscoverArtist {
 }
 
 class _CuratedDiscoveriesSection extends StatelessWidget {
-  const _CuratedDiscoveriesSection({
-    required this.selectedFilter,
-    required this.onFilterChanged,
-  });
-
-  final CuratedStoryFilter selectedFilter;
-  final ValueChanged<CuratedStoryFilter> onFilterChanged;
+  const _CuratedDiscoveriesSection();
 
   @override
   Widget build(BuildContext context) {
@@ -2345,77 +2148,6 @@ class _CuratedDiscoveriesSection extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: _sectionHeadingStyle(fontSize: 21),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            PopupMenuButton<CuratedStoryFilter>(
-              tooltip: 'Urutkan temuan',
-              initialValue: selectedFilter,
-              onSelected: onFilterChanged,
-              color: AppColors.homeSurface,
-              itemBuilder: (context) => [
-                for (final filter in CuratedStoryFilter.values)
-                  PopupMenuItem<CuratedStoryFilter>(
-                    value: filter,
-                    enabled: filter.isAvailable,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                filter.label,
-                                style: _bodyStyle(
-                                  fontSize: 12,
-                                  color: filter.isAvailable
-                                      ? AppColors.homePrimaryText
-                                      : AppColors.homeSecondaryText,
-                                ),
-                              ),
-                              if (!filter.isAvailable)
-                                Text(
-                                  'belum tersedia',
-                                  style: _bodyStyle(
-                                    fontSize: 9,
-                                    color: AppColors.homeSecondaryText,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (filter == selectedFilter)
-                          const Icon(
-                            Icons.check_rounded,
-                            size: 16,
-                            color: AppColors.homeAccent,
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      selectedFilter.label.toUpperCase(),
-                      style: _bodyStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.homeAccent,
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    const Icon(
-                      Icons.arrow_drop_down_rounded,
-                      size: 18,
-                      color: AppColors.homeAccent,
-                    ),
-                  ],
-                ),
               ),
             ),
           ],

@@ -4,7 +4,7 @@
 
 | Component | Flutter baseline | Interaction/state | Figma comparison |
 |---|---|---|---|
-| Bottom navigation | `AppBottomNav`; height 74 px; top radii 36 px, bottom radii 14 px; four equal tabs | Current tab uses lime icon/text and a 56×32 px low-opacity lime pill; tab press switches branch | `NEEDS CONFIRMATION` |
+| Bottom navigation | `AppBottomNav`; height 74 px; top radii 36 px, bottom radii 14 px; five equal tabs (`Beranda`, `Komunitas`, `Jelajah`, `Konser`, `Profil`) | Current tab uses accent icon/text and a 56×32 px low-opacity pill; tab press switches branch *(resolved: 5 tabs replace older 4-tab Figma frames)* | `NEEDS CONFIRMATION` |
 | Filled button | Shared theme minimum height 48 px, lime background, dark foreground, 12 px radius | Disabled uses raised surface/secondary text; individual screens may override | `NEEDS CONFIRMATION` |
 | Form field | Shared dark surface fill; 12 px radius; neutral border, lime focused border, red error border | Validation uses feature-level `Form` validators | `NEEDS CONFIRMATION` |
 | Home artist card | Image-first; 124 px image area; dark bottom overlay; name/genre over image | Whole card opens Artist Detail with press-scale feedback | `NEEDS CONFIRMATION` |

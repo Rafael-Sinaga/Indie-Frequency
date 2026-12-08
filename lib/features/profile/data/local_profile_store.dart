@@ -1,18 +1,22 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LocalProfileStore {
   static const _key = 'demo_profile';
+  static const _avatarKey = 'demo_profile_avatar_b64';
   static const followedArtistsKey = 'followed_demo_artists';
   static const savedCollectionsKey = 'saved_demo_collections';
   static const journalKey = 'demo_music_journal';
+  static final ValueNotifier<int> revision = ValueNotifier<int>(0);
   static const defaults = <String, Object>{
     'name': 'Indie Listener',
     'username': '@listener',
     'bio': 'Menemukan frekuensi baru setiap hari.',
     'location': '',
     'genres': ['Psych Rock', 'Dream Pop'],
+    'favoriteArtists': ['Low Hums', 'Soren'],
   };
 
   Future<Map<String, dynamic>> load() async {
@@ -30,6 +34,24 @@ class LocalProfileStore {
     final preferences = await SharedPreferences.getInstance();
     final current = await load();
     await preferences.setString(_key, jsonEncode({...current, ...profile}));
+    revision.value++;
+  }
+
+  Future<Uint8List?> loadAvatarBytes() async {
+    final preferences = await SharedPreferences.getInstance();
+    final raw = preferences.getString(_avatarKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return base64Decode(raw);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> saveAvatarBytes(Uint8List bytes) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_avatarKey, base64Encode(bytes));
+    revision.value++;
   }
 
   Future<List<String>> loadFollowedArtistNames() async {

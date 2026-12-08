@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../../shared/widgets/app_loading_image.dart';
 import 'local_auth_store.dart';
 
 class AuthEntryScreen extends StatefulWidget {
@@ -65,9 +66,15 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
         foregroundColor: AppColors.homePrimaryText,
         leading: AppPressScale(
           child: IconButton(
-            onPressed: () => context.go(RouteNames.welcome),
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(RouteNames.home);
+              }
+            },
             icon: const Icon(Icons.arrow_back),
-            tooltip: 'Kembali ke Welcome',
+            tooltip: 'Kembali',
           ),
         ),
       ),
@@ -75,6 +82,42 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
+            SizedBox(
+              height: 178,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppLoadingImage(
+                    path: 'assets/images/onboarding-musician.png',
+                    fit: BoxFit.cover,
+                  ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Color(0xE6101012)],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 14,
+                    right: 14,
+                    bottom: 12,
+                    child: Text(
+                      'INDIE FREQUENCY',
+                      style: GoogleFonts.oswald(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: .5,
+                        color: AppColors.warm100,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
             Text(
               title,
               style: GoogleFonts.oswald(

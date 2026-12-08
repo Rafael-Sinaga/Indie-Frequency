@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../app/router/router_names.dart';
 import '../../../app/theme/app_colors.dart';
@@ -43,20 +45,93 @@ class TicketDetailScreen extends StatelessWidget {
                 ),
               )
             : ListView(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  16,
+                  20,
+                  MediaQuery.of(context).padding.bottom + 96,
+                ),
                 children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: AppColors.homeSurface,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: AppColors.homeBorder),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          'KODE QR TIKET',
+                          style: GoogleFonts.oswald(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.0,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFFFF),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.homeBorder),
+                          ),
+                          child: QrImageView(
+                            key: const ValueKey('ticket-qr-code'),
+                            data: '${booking.id}|${event.id}|${booking.ticketType}|${booking.quantity}',
+                            version: QrVersions.auto,
+                            size: 176,
+                            backgroundColor: const Color(0xFFFFFFFF),
+                            eyeStyle: const QrEyeStyle(
+                              eyeShape: QrEyeShape.square,
+                              color: Color(0xFF17171D),
+                            ),
+                            dataModuleStyle: const QrDataModuleStyle(
+                              dataModuleShape: QrDataModuleShape.square,
+                              color: Color(0xFF17171D),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          booking.id,
+                          style: GoogleFonts.oswald(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: .8,
+                            color: AppColors.homePrimaryText,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${event.title} · ${booking.ticketType == 'regular' ? 'Reguler' : booking.ticketType}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.homeSecondaryText,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   Text(
                     event.title,
-                    style: const TextStyle(
+                    style: GoogleFonts.oswald(
                       color: AppColors.homePrimaryText,
-                      fontSize: 26,
+                      fontSize: 28,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     event.artist,
-                    style: const TextStyle(color: AppColors.homeAccent),
+                    style: const TextStyle(
+                      color: AppColors.homeAccent,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   _DetailRow(label: 'Venue', value: event.venue),
@@ -102,11 +177,18 @@ class TicketDetailScreen extends StatelessWidget {
                     value: 'Belum terverifikasi',
                   ),
                   const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        context.push(RouteNames.invoicePath(booking.id)),
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: const Text('LIHAT INVOICE DEMO'),
+                  ),
+                  const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: AppColors.homeSurface,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: AppColors.homeBorder),
                     ),
                     child: const Text(

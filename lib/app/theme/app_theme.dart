@@ -10,13 +10,13 @@ abstract final class AppTheme {
     brightness: Brightness.light,
     colorScheme: const ColorScheme.light(
       primary: AppColors.primary,
-      onPrimary: AppColors.warm100,
+      onPrimary: Color(0xFFFFFAF6),
       secondary: AppColors.secondaryAccent,
-      onSecondary: AppColors.ink950,
+      onSecondary: Color(0xFFFFFAF6),
       surface: AppColors.surface,
       onSurface: AppColors.primaryText,
       error: AppColors.error,
-      onError: AppColors.warm100,
+      onError: Color(0xFFFFFAF6),
     ),
     scaffoldBackgroundColor: AppColors.background,
     textTheme: AppTypography.textTheme,
@@ -73,12 +73,12 @@ abstract final class AppTheme {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.warm100,
+        foregroundColor: const Color(0xFFFFFAF6),
         disabledBackgroundColor: AppColors.elevated,
         disabledForegroundColor: AppColors.disabledText,
         minimumSize: const Size(48, 48),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.medium),
+          borderRadius: BorderRadius.circular(AppRadii.full),
         ),
       ),
     ),
@@ -88,7 +88,7 @@ abstract final class AppTheme {
         minimumSize: const Size(48, 48),
         side: const BorderSide(color: AppColors.border),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadii.medium),
+          borderRadius: BorderRadius.circular(AppRadii.full),
         ),
       ),
     ),
@@ -106,8 +106,8 @@ abstract final class AppTheme {
     ),
     dividerTheme: const DividerThemeData(color: AppColors.border),
     snackBarTheme: const SnackBarThemeData(
-      backgroundColor: AppColors.elevated,
-      contentTextStyle: TextStyle(color: AppColors.primaryText),
+      backgroundColor: AppColors.ink950,
+      contentTextStyle: TextStyle(color: Color(0xFFFFFAF6)),
       behavior: SnackBarBehavior.floating,
     ),
     dialogTheme: const DialogThemeData(
@@ -121,7 +121,9 @@ abstract final class AppTheme {
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: AppColors.primary,
-      foregroundColor: AppColors.warm100,
+      foregroundColor: Color(0xFFFFFAF6),
     ),
   );
+
+  static ThemeData get dark => light;
 }

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import 'data/demo_artist_data.dart';
 import '../concerts/data/concert_demo_data.dart';
 
 class ArtistDetailScreen extends StatefulWidget {
@@ -35,26 +37,17 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
 
   String get _artistKey => widget.name.trim().toLowerCase();
 
-  _ArtistData get _artist =>
-      _artistData[_artistKey] ??
-      _ArtistData(
+  DemoArtistProfile get _artist =>
+      demoArtistProfiles[_artistKey] ??
+      DemoArtistProfile(
+        name: widget.name,
         image: 'assets/images/radar-hero.png',
         genre: widget.genre,
-        location: 'Lokasi belum tercatat',
-        bio:
-            'Bio artis belum tersedia di katalog lokal. Informasi ini akan dilengkapi saat data artis tersedia.',
-        releases: const [
-          _Release(
-            'Pilihan editor',
-            'Rilisan katalog',
-            'assets/images/velvet-static.png',
-          ),
-        ],
-        gallery: const [
-          'assets/images/radar-hero.png',
-          'assets/images/wild-archive.png',
-        ],
-        similar: const ['Soren', 'Ellis Wren'],
+        location: null,
+        bio: null,
+        releases: const [],
+        gallery: const [],
+        similar: const [],
       );
 
   @override
@@ -67,7 +60,9 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _followed = (prefs.getStringList(_followKey) ?? []).contains(_artistKey);
+      _followed = (prefs.getStringList(_followKey) ?? [])
+          .map((name) => name.trim().toLowerCase())
+          .contains(_artistKey);
       _saved = _collectionOptions.any(
         (collection) =>
             (prefs.getStringList(_artistCollectionKey(collection)) ?? []).any(
@@ -83,7 +78,10 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
 
   Future<void> _toggleFollow() async {
     final prefs = await SharedPreferences.getInstance();
-    final names = (prefs.getStringList(_followKey) ?? []).toSet();
+    final names = (prefs.getStringList(_followKey) ?? [])
+        .map((name) => name.trim().toLowerCase())
+        .where((name) => name.isNotEmpty)
+        .toSet();
     if (!names.add(_artistKey)) names.remove(_artistKey);
     await prefs.setStringList(_followKey, names.toList());
     if (mounted) setState(() => _followed = names.contains(_artistKey));
@@ -177,56 +175,24 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
               child: CircularProgressIndicator(color: AppColors.homeAccent),
             )
           : ListView(
-              padding: EdgeInsets.zero,
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).padding.bottom + 96,
+              ),
               children: [
+                const SizedBox(height: 8),
                 _hero(artist),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _toggleFollow,
-                              icon: Icon(_followed ? Icons.check : Icons.add),
-                              label: Text(_followed ? 'MENGIKUTI' : 'IKUTI'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _showCollections,
-                              icon: Icon(
-                                _saved
-                                    ? Icons.bookmark
-                                    : Icons.bookmark_add_outlined,
-                              ),
-                              label: Text(_saved ? 'TERSIMPAN' : 'SIMPAN'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _section(
-                        'TENTANG',
-                        child: Text(artist.bio, style: _bodyStyle),
-                      ),
-                      _section(
-                        'MUSIK & RILISAN',
-                        child: SizedBox(
-                          height: 174,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: artist.releases.length,
-                            separatorBuilder: (context, index) =>
-                                const SizedBox(width: 12),
-                            itemBuilder: (context, index) =>
-                                _releaseCard(artist.releases[index]),
-                          ),
+                      if (artist.bio?.isNotEmpty ?? false)
+                        _linerNotesSection(artist.bio!),
+                      if (artist.releases.isNotEmpty)
+                        _section(
+                          'MUSIK & RILISAN',
+                          child: _releasesSection(artist.releases),
                         ),
-                      ),
                       _section(
                         'DENGARKAN',
                         child: Wrap(
@@ -253,43 +219,45 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                                 ],
                               ),
                       ),
-                      _section(
-                        'GALERI',
-                        child: SizedBox(
-                          height: 116,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: artist.gallery.length,
-                            separatorBuilder: (context, index) =>
-                                const SizedBox(width: 10),
-                            itemBuilder: (_, index) => ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.asset(
-                                artist.gallery[index],
-                                width: 146,
-                                height: 116,
-                                fit: BoxFit.cover,
+                      if (artist.gallery.isNotEmpty)
+                        _section(
+                          'GALERI',
+                          child: SizedBox(
+                            height: 116,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: artist.gallery.length,
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(width: 10),
+                              itemBuilder: (_, index) => ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.asset(
+                                  artist.gallery[index],
+                                  width: 146,
+                                  height: 116,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      _section(
-                        'ARTIS SERUPA',
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final similar in artist.similar)
-                              ActionChip(
-                                label: Text(similar),
-                                onPressed: () => context.push(
-                                  '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(similar)}&genre=Indie',
+                      if (artist.similar.isNotEmpty)
+                        _section(
+                          'ARTIS SERUPA',
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final similar in artist.similar)
+                                ActionChip(
+                                  label: Text(similar),
+                                  onPressed: () => context.push(
+                                    '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(similar)}&genre=Indie',
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
                       OutlinedButton.icon(
                         onPressed: () => context.go(
                           '${RouteNames.discover}?q=${Uri.encodeQueryComponent(artist.genre)}',
@@ -305,53 +273,231 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     );
   }
 
-  Widget _hero(_ArtistData artist) => SizedBox(
-    height: 370,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.asset(artist.image, fit: BoxFit.cover),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00F3EAE3), Color(0xF2F3EAE3)],
-              stops: [0.35, 1],
-            ),
-          ),
-        ),
-        Positioned(
-          left: 20,
-          right: 20,
-          bottom: 22,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _hero(DemoArtistProfile artist) {
+    final badgeText = [
+      artist.genre,
+      artist.location,
+    ].whereType<String>().map((value) => value.toUpperCase()).join('  ·  ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+          height: 356,
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              Text(
-                widget.name.toUpperCase(),
-                style: const TextStyle(
-                  color: AppColors.homePrimaryText,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w700,
+              Image.asset(artist.image, fit: BoxFit.cover),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x1417171D), Color(0xEA17171D)],
+                    stops: [0.28, 1],
+                  ),
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                '${artist.genre.toUpperCase()}  ·  ${artist.location.toUpperCase()}',
-                style: const TextStyle(
-                  color: AppColors.homeAccent,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .5,
+              Positioned(
+                left: 18,
+                right: 18,
+                bottom: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0x33FFFAF6),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: const Color(0x55FFFAF6)),
+                      ),
+                      child: Text(
+                        badgeText,
+                        style: const TextStyle(
+                          color: Color(0xFFFFFAF6),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: .6,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      widget.name.toUpperCase(),
+                      style: GoogleFonts.oswald(
+                        color: const Color(0xFFFFFAF6),
+                        fontSize: 36,
+                        height: 1.05,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _toggleFollow,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _followed
+                                  ? const Color(0xFFFFFAF6)
+                                  : AppColors.primary,
+                              foregroundColor: _followed
+                                  ? AppColors.ink950
+                                  : const Color(0xFFFFFAF6),
+                              minimumSize: const Size(0, 42),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            icon: Icon(
+                              _followed ? Icons.check : Icons.add,
+                              size: 18,
+                            ),
+                            label: Text(_followed ? 'Mengikuti' : '+ Ikuti'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _showCollections,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFFFFFAF6),
+                              backgroundColor: const Color(0x28FFFAF6),
+                              side: const BorderSide(color: Color(0x88FFFAF6)),
+                              minimumSize: const Size(0, 42),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            icon: Icon(
+                              _saved
+                                  ? Icons.bookmark
+                                  : Icons.bookmark_add_outlined,
+                              size: 18,
+                            ),
+                            label: Text(_saved ? 'Tersimpan' : 'Simpan'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _linerNotesSection(String bio) => Padding(
+    padding: const EdgeInsets.only(bottom: 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('TENTANG', style: _sectionTitle),
+            const Spacer(),
+            const Text(
+              'CATATAN SAMPUL',
+              style: TextStyle(
+                color: AppColors.homeSecondaryText,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: .8,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        const Divider(height: 1, thickness: 1, color: AppColors.border),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Text(
+            bio,
+            style: const TextStyle(
+              color: AppColors.homePrimaryText,
+              fontSize: 13.5,
+              height: 1.65,
+            ),
+          ),
+        ),
+        const Divider(height: 1, thickness: 1, color: AppColors.border),
       ],
     ),
   );
+
+  Widget _releasesSection(List<DemoArtistRelease> releases) {
+    final gridReleases = releases.take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: gridReleases.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 0.68,
+          ),
+          itemBuilder: (context, index) => _releaseCard(
+            gridReleases[index],
+            featured: index == 0,
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Divider(height: 1, thickness: 1, color: AppColors.border),
+        for (var i = 0; i < gridReleases.length; i++) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    '0${i + 1}.',
+                    style: GoogleFonts.oswald(
+                      color: AppColors.primary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    gridReleases[i].title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.homePrimaryText,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  gridReleases[i].subtitle,
+                  style: const TextStyle(
+                    color: AppColors.homeSecondaryText,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: AppColors.border),
+        ],
+      ],
+    );
+  }
 
   Widget _section(String title, {required Widget child}) => Padding(
     padding: const EdgeInsets.only(bottom: 24),
@@ -365,42 +511,73 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     ),
   );
 
-  Widget _releaseCard(_Release release) => SizedBox(
-    width: 132,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Image.asset(
-            release.image,
-            width: 132,
-            height: 124,
-            fit: BoxFit.cover,
+  Widget _releaseCard(DemoArtistRelease release, {bool featured = false}) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset(release.image, fit: BoxFit.cover),
+                ),
+                if (featured)
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    right: 6,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'PILIHAN EDITOR',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Color(0xFFFFFAF6),
+                            fontSize: 8,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: .3,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 7),
-        Text(
-          release.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.homePrimaryText,
-            fontWeight: FontWeight.w600,
+          const SizedBox(height: 6),
+          Text(
+            release.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.homePrimaryText,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-        Text(
-          release.subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.homeSecondaryText,
-            fontSize: 11,
+          Text(
+            release.subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.homeSecondaryText,
+              fontSize: 10.5,
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      );
 
   Widget _listenButton(String service, IconData icon) => OutlinedButton.icon(
     onPressed: () => _openListening(service),
@@ -425,26 +602,6 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   );
 }
 
-class _ArtistData {
-  const _ArtistData({
-    required this.image,
-    required this.genre,
-    required this.location,
-    required this.bio,
-    required this.releases,
-    required this.gallery,
-    required this.similar,
-  });
-  final String image, genre, location, bio;
-  final List<_Release> releases;
-  final List<String> gallery, similar;
-}
-
-class _Release {
-  const _Release(this.title, this.subtitle, this.image);
-  final String title, subtitle, image;
-}
-
 const _sectionTitle = TextStyle(
   color: AppColors.homePrimaryText,
   fontSize: 14,
@@ -456,69 +613,3 @@ const _bodyStyle = TextStyle(
   fontSize: 13,
   height: 1.55,
 );
-
-const _artistData = <String, _ArtistData>{
-  'soren': _ArtistData(
-    image: 'assets/images/artist-soren.png',
-    genre: 'Indie Pop',
-    location: 'Bandung, ID',
-    bio:
-        'Soren merangkai melodi indie pop dengan suasana malam dan tekstur soul. Profil, rilisan, dan detail biografi pada layar ini menggunakan konten lokal demo.',
-    releases: [
-      _Release('After Dark', 'EP · 2026', 'assets/images/artist-soren.png'),
-      _Release('Blue Hour', 'Single · 2025', 'assets/images/velvet-static.png'),
-    ],
-    gallery: [
-      'assets/images/artist-soren.png',
-      'assets/images/concert-ellis-wren.png',
-      'assets/images/radar-hero.png',
-    ],
-    similar: ['Ellis Wren', 'Low Hums'],
-  ),
-  'ellis wren': _ArtistData(
-    image: 'assets/images/artist-ellis-wren.png',
-    genre: 'Alternative Folk',
-    location: 'Jakarta, ID',
-    bio:
-        'Ellis Wren adalah nama dalam katalog demo Indie Frequency. Deskripsi dan rilisan contoh ini bukan metadata backend atau klaim biografi terverifikasi.',
-    releases: [
-      _Release(
-        'Passenger Window',
-        'Album · 2026',
-        'assets/images/artist-ellis-wren.png',
-      ),
-      _Release('Quiet Mile', 'Single · 2025', 'assets/images/wild-archive.png'),
-    ],
-    gallery: [
-      'assets/images/artist-ellis-wren.png',
-      'assets/images/concert-ellis-wren.png',
-      'assets/images/wild-archive.png',
-    ],
-    similar: ['Soren', 'Low Hums'],
-  ),
-  'low hums': _ArtistData(
-    image: 'assets/images/radar-hero.png',
-    genre: 'Psych Rock',
-    location: 'Seattle, WA',
-    bio:
-        'Low Hums ditampilkan di katalog lokal sebagai proyek psych rock. Catatan ini memakai konten rekomendasi demo.',
-    releases: [
-      _Release(
-        'The Midnight Echoes',
-        'Album · 2026',
-        'assets/images/velvet-static.png',
-      ),
-      _Release(
-        'Night Circuit',
-        'Single · 2025',
-        'assets/images/wild-archive.png',
-      ),
-    ],
-    gallery: [
-      'assets/images/radar-hero.png',
-      'assets/images/velvet-static.png',
-      'assets/images/wild-archive.png',
-    ],
-    similar: ['Soren', 'Ellis Wren'],
-  ),
-};

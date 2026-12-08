@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/router_names.dart';
@@ -89,27 +88,10 @@ class DemoPaymentScreen extends StatefulWidget {
 }
 
 class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _cardholder = TextEditingController();
-  final _cardNumber = TextEditingController();
-  final _expiry = TextEditingController();
-  final _cvv = TextEditingController();
   String _paymentMethod = 'ewallet';
   bool _paying = false;
 
-  @override
-  void dispose() {
-    _cardholder.dispose();
-    _cardNumber.dispose();
-    _expiry.dispose();
-    _cvv.dispose();
-    super.dispose();
-  }
-
   Future<void> _pay(ConcertEvent event, int quantity) async {
-    if (_paymentMethod != 'ewallet' && !_formKey.currentState!.validate()) {
-      return;
-    }
     setState(() => _paying = true);
     try {
       final booking = await DemoBookingStore().createLocalBooking(
@@ -140,9 +122,7 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
     final total = event.price * count;
     return _CheckoutFrame(
       title: 'PEMBAYARAN',
-      child: Form(
-        key: _formKey,
-        child: ListView(
+      child: ListView(
           children: [
             Text(event.title, style: _heading),
             const SizedBox(height: 4),
@@ -154,8 +134,6 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
             const Text('METODE PEMBAYARAN', style: _eyebrow),
             const SizedBox(height: 8),
             for (final option in const [
-              ('credit', 'Kartu kredit', Icons.credit_card),
-              ('debit', 'Kartu debit', Icons.payment),
               (
                 'ewallet',
                 'Dompet digital',
@@ -209,63 +187,6 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
                   ),
                 ),
               ),
-            if (_paymentMethod != 'ewallet') ...[
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _cardholder,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Nama pemegang kartu',
-                ),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Nama pemegang kartu wajib diisi.'
-                    : null,
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _cardNumber,
-                keyboardType: TextInputType.number,
-                inputFormatters: [_CardNumberFormatter()],
-                decoration: const InputDecoration(labelText: 'Nomor kartu'),
-                validator: (value) =>
-                    (value?.replaceAll(' ', '').length ?? 0) != 16
-                    ? 'Masukkan 16 digit nomor kartu.'
-                    : null,
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _expiry,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [_ExpiryFormatter()],
-                      decoration: const InputDecoration(
-                        labelText: 'Masa berlaku (MM/YY)',
-                      ),
-                      validator: _validateExpiry,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _cvv,
-                      keyboardType: TextInputType.number,
-                      obscureText: true,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(4),
-                      ],
-                      decoration: const InputDecoration(labelText: 'CVV'),
-                      validator: (value) =>
-                          value == null || !RegExp(r'^\d{3,4}$').hasMatch(value)
-                          ? 'CVV harus 3 atau 4 digit.'
-                          : null,
-                    ),
-                  ),
-                ],
-              ),
-            ],
             const SizedBox(height: 18),
             _SummaryRow(
               label: 'Total pembayaran',
@@ -274,17 +195,18 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Informasi kartu hanya divalidasi di halaman ini, tidak dikirim atau disimpan. Tidak ada transaksi finansial yang diproses; status pesanan dicatat di perangkat ini.',
+              'Pilihan dompet digital ini hanya demo lokal. Tidak ada transaksi finansial yang diproses; pesanan dicatat di perangkat ini dan belum berlaku sebagai tiket.',
               style: _body,
             ),
             const SizedBox(height: 14),
             FilledButton(
               onPressed: _paying ? null : () => _pay(event, count),
-              child: Text(_paying ? 'MENYIMPAN PESANAN...' : 'BAYAR'),
+              child: Text(
+                _paying ? 'MENYIMPAN PESANAN...' : 'SIMPAN PESANAN DEMO',
+              ),
             ),
           ],
         ),
-      ),
     );
   }
 }
@@ -342,6 +264,12 @@ class DemoPaymentResultScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   FilledButton(
+                    onPressed: () =>
+                        context.push(RouteNames.invoicePath(booking.id)),
+                    child: const Text('LIHAT INVOICE DEMO'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
                     onPressed: () =>
                         context.go(RouteNames.ticketDetailPath(booking.id)),
                     child: const Text('LIHAT RINCIAN PESANAN'),
@@ -446,57 +374,6 @@ String _formatDate(DateTime value) {
 
 String _formatTime(DateTime value) =>
     '${value.hour.toString().padLeft(2, '0')}.${value.minute.toString().padLeft(2, '0')}';
-
-String? _validateExpiry(String? value) {
-  final match = RegExp(r'^(\d{2})/(\d{2})$').firstMatch(value ?? '');
-  if (match == null) return 'Gunakan format MM/YY.';
-  final month = int.parse(match.group(1)!);
-  final year = 2000 + int.parse(match.group(2)!);
-  final now = DateTime.now();
-  if (month < 1 ||
-      month > 12 ||
-      year < now.year ||
-      (year == now.year && month < now.month)) {
-    return 'Masa berlaku kartu sudah lewat.';
-  }
-  return null;
-}
-
-class _CardNumberFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    final capped = digits.substring(0, digits.length.clamp(0, 16).toInt());
-    final formatted = capped
-        .replaceAllMapped(RegExp(r'.{1,4}'), (match) => '${match.group(0)} ')
-        .trimRight();
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
-    );
-  }
-}
-
-class _ExpiryFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final rawDigits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    final digits = rawDigits.substring(0, rawDigits.length.clamp(0, 4).toInt());
-    final formatted = digits.length <= 2
-        ? digits
-        : '${digits.substring(0, 2)}/${digits.substring(2)}';
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
-    );
-  }
-}
 
 const _heading = TextStyle(
   color: AppColors.homePrimaryText,

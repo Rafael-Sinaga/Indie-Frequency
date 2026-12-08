@@ -6,7 +6,7 @@
 |---|---|---|
 | Startup/onboarding | `/splash` → `/loading` → `/welcome` or `/app/home` based on local completion | Frame reactions/timings: `NEEDS CONFIRMATION` |
 | Login/Register | `/auth/login`, `/auth/register`; accepts email and stores local marker | Not production authentication; account rules: `NEEDS CONFIRMATION` |
-| App navigation | Four persistent branches `/app/home`, `/app/discover`, `/app/concerts`, `/app/profile` | Bottom navigation visual details in component spec; prototype connections unverified |
+| App navigation | Five persistent branches: `/app/home`, `/app/community`, `/app/discover`, `/app/concerts`, `/app/profile` | Standardized on 5 primary tabs (Home, Community, Discover, Concerts, Profile); resolves 4-tab vs. 5-tab Figma drift |
 | Discovery | Discover query/tabs → local music/people/collection results; artist results → Artist Detail | Follow persistence and public social rules: `NEEDS CONFIRMATION` |
 | Booking | Concert list → details → tickets → order → payment → result → My Tickets → ticket detail | One Reguler type, quantity 1–5; local `unverified_local` booking only; no inventory or valid ticket |
 | Payment | Method selection and card validation in local form → saved local booking/result | No gateway, card persistence, or financial transaction |

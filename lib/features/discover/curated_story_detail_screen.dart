@@ -76,23 +76,7 @@ class CuratedStoryDetailScreen extends StatelessWidget {
                 color: AppColors.homeSecondaryText,
               ),
             ),
-            const SizedBox(height: 26),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(color: AppColors.primary, width: 2),
-                ),
-                color: AppColors.surface,
-              ),
-              child: Text(
-                'Konten lengkap belum tersedia.',
-                style: GoogleFonts.spaceGrotesk(
-                  fontSize: 13,
-                  color: AppColors.homeSecondaryText,
-                ),
-              ),
-            ),
+            const SizedBox(height: 12),
           ],
         ),
       ),

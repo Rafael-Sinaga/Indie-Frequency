@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -33,7 +35,7 @@ Future<void> main() async {
 class IndieFrequencyApp extends StatelessWidget {
   const IndieFrequencyApp({super.key});
 
-  static const double _maxAppWidth = 430;
+  static const double _maxAppWidth = 1024;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +43,13 @@ class IndieFrequencyApp extends StatelessWidget {
       title: 'Indie Frequency',
       theme: AppTheme.light,
       themeMode: ThemeMode.light,
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        dragDevices: const {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.trackpad,
+        },
+      ),
       routerConfig: appRouter,
       debugShowCheckedModeBanner: false,
       builder: (context, child) {

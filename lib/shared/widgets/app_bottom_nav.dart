@@ -20,130 +20,133 @@ class AppBottomNav extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
-    final borderRadius = BorderRadius.only(
-      topLeft: const Radius.circular(36),
-      topRight: const Radius.circular(36),
-      bottomLeft: const Radius.circular(14),
-      bottomRight: const Radius.circular(14),
-    );
-
-    return Scaffold(
-      backgroundColor: AppColors.homeBackground,
-      body: navigationShell,
-      bottomNavigationBar: Container(
-        height: 74,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: AppColors.homeSurface,
-          borderRadius: borderRadius,
-          border: const Border(top: BorderSide(color: AppColors.homeBorder)),
-        ),
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Row(
-              children: List.generate(_items.length, (index) {
-                final item = _items[index];
-                final selected = index == navigationShell.currentIndex;
-
-                return Expanded(
-                  child: Semantics(
-                    container: true,
-                    button: true,
-                    selected: selected,
-                    label: item.label,
-                    child: AppPressScale(
-                      child: InkWell(
-                        onTap: () {
-                          navigationShell.goBranch(
-                            index,
-                            initialLocation:
-                                index == navigationShell.currentIndex,
-                          );
-                        },
-                        child: SizedBox(
-                          height: 74,
-                          child: Stack(
-                            alignment: Alignment.topCenter,
-                            children: [
-                              Positioned(
-                                top: 8,
-                                child: AnimatedContainer(
-                                  duration: AppMotion.stateDuration,
-                                  curve: AppMotion.easeOut,
-                                  width: 56,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? AppColors.homeAccent.withValues(
-                                            alpha: 0.10,
-                                          )
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                top: 10,
-                                child: TweenAnimationBuilder<Color?>(
-                                  tween: ColorTween(
-                                    end: selected
-                                        ? AppColors.primary
-                                        : AppColors.homeSecondaryText,
-                                  ),
-                                  duration: AppMotion.stateDuration,
-                                  curve: AppMotion.easeOut,
-                                  builder: (context, color, child) =>
-                                      item.icon != null
-                                      ? SvgPicture.asset(
-                                          item.icon!,
-                                          colorFilter: ColorFilter.mode(
-                                            color ??
-                                                AppColors.homeSecondaryText,
-                                            BlendMode.srcIn,
-                                          ),
-                                        )
-                                      : Icon(
-                                          item.materialIcon,
-                                          size: 23,
-                                          color:
-                                              color ??
-                                              AppColors.homeSecondaryText,
-                                        ),
-                                ),
-                              ),
-                              Positioned(
-                                top: 36,
-                                child: AnimatedDefaultTextStyle(
-                                  duration: AppMotion.stateDuration,
-                                  curve: AppMotion.easeOut,
-                                  style: GoogleFonts.spaceGrotesk(
-                                    fontSize: 11,
-                                    height: 14 / 11,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
-                                    color: selected
-                                        ? AppColors.homePrimaryText
-                                        : AppColors.homeSecondaryText,
-                                  ),
-                                  child: Text(
-                                    item.label.toUpperCase(),
-                                    maxLines: 1,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final expanded = constraints.maxWidth >= 680;
+      return Scaffold(
+        extendBody: true,
+        backgroundColor: AppColors.homeBackground,
+        body: expanded
+            ? Row(
+                children: [
+                  SafeArea(
+                    right: false,
+                    child: SizedBox(
+                      width: 92,
+                      child: Column(
+                        children: [
+                          const SizedBox(height: 20),
+                          for (var index = 0; index < _items.length; index++)
+                            _destination(index, vertical: true),
+                        ],
                       ),
                     ),
                   ),
-                );
-              }),
+                  const VerticalDivider(width: 1, thickness: 1),
+                  Expanded(child: navigationShell),
+                ],
+              )
+            : navigationShell,
+        bottomNavigationBar: expanded
+            ? null
+            : SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  child: Container(
+                    height: 66,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x1817171D),
+                          blurRadius: 22,
+                          offset: Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: Row(
+                        children: [
+                          for (var index = 0; index < _items.length; index++)
+                            Expanded(child: _destination(index)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+      );
+    },
+  );
+
+  Widget _destination(int index, {bool vertical = false}) {
+    final item = _items[index];
+    final selected = index == navigationShell.currentIndex;
+    final foreground = selected ? AppColors.primary : AppColors.secondaryText;
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: AppPressScale(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: () => navigationShell.goBranch(
+            index,
+            initialLocation: index == navigationShell.currentIndex,
+          ),
+          child: SizedBox(
+            height: vertical ? 72 : 54,
+            child: Center(
+              child: AnimatedContainer(
+                duration: AppMotion.stateDuration,
+                curve: AppMotion.easeOut,
+                padding: EdgeInsets.symmetric(
+                  horizontal: vertical ? 10 : 8,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? const Color(0xFFF3DDE0) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    item.icon != null
+                        ? SvgPicture.asset(
+                            item.icon!,
+                            width: 20,
+                            height: 20,
+                            colorFilter: ColorFilter.mode(
+                              foreground,
+                              BlendMode.srcIn,
+                            ),
+                          )
+                        : Icon(item.materialIcon, size: 21, color: foreground),
+                    const SizedBox(height: 3),
+                    Text(
+                      item.label.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.spaceGrotesk(
+                        fontSize: 9,
+                        height: 1.1,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        letterSpacing: .3,
+                        color: foreground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

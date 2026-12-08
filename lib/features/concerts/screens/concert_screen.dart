@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../app/motion/app_motion.dart';
 import '../../../app/router/router_names.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../shared/widgets/app_search_field.dart';
 import '../data/concert_demo_data.dart';
 
 class ConcertsScreen extends StatefulWidget {
@@ -64,6 +65,20 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
     });
   }
 
+  Future<void> _handleRefresh() async {
+    final today = _dateOnly(DateTime.now());
+    final upcoming = _upcomingConcerts(today)
+      ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
+    if (!mounted) return;
+    setState(() {
+      _selectedDate = upcoming.isEmpty
+          ? null
+          : _dateOnly(upcoming.first.dateTime);
+      final initialDate = _selectedDate ?? today;
+      _visibleMonth = DateTime(initialDate.year, initialDate.month);
+    });
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -84,8 +99,13 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
       backgroundColor: AppColors.homeBackground,
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          slivers: [
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          backgroundColor: AppColors.surface,
+          onRefresh: _handleRefresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
               sliver: SliverList(
@@ -217,8 +237,13 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                 }, childCount: selectedEvents.length),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 8)),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: MediaQuery.of(context).padding.bottom + 96,
+              ),
+            ),
           ],
+        ),
         ),
       ),
     );
@@ -953,47 +978,15 @@ class _ConcertSearch extends StatelessWidget {
   final TextEditingController controller;
   final VoidCallback onChanged;
   @override
-  Widget build(BuildContext context) => Container(
-    height: 48,
-    padding: const EdgeInsets.symmetric(horizontal: 14),
-    decoration: BoxDecoration(
-      color: AppColors.homeSurface,
-      borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: AppColors.homeBorder),
-    ),
-    child: Row(
-      children: [
-        const Icon(Icons.search, color: AppColors.homeSecondaryText),
-        const SizedBox(width: 8),
-        Expanded(
-          child: TextField(
-            key: const ValueKey('concert-search'),
-            controller: controller,
-            onChanged: (_) => onChanged(),
-            style: _body(13, AppColors.homePrimaryText),
-            decoration: InputDecoration(
-              hintText: 'Cari artis, venue, atau genre',
-              hintStyle: _body(12, AppColors.homeSecondaryText),
-              border: InputBorder.none,
-              isDense: true,
-            ),
-          ),
-        ),
-        if (controller.text.isNotEmpty)
-          IconButton(
-            onPressed: () {
-              controller.clear();
-              onChanged();
-            },
-            icon: const Icon(
-              Icons.close,
-              size: 18,
-              color: AppColors.homeSecondaryText,
-            ),
-            tooltip: 'Hapus pencarian',
-          ),
-      ],
-    ),
+  Widget build(BuildContext context) => AppSearchField(
+    inputKey: const ValueKey('concert-search'),
+    controller: controller,
+    hintText: 'Cari artis, venue, atau genre',
+    onChanged: (_) => onChanged(),
+    onClear: () {
+      controller.clear();
+      onChanged();
+    },
   );
 }
 

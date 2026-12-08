@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-02 — Frontend interaction and content refinement
+
+- Added a Home concert date-sort sheet and moved the Profile ticket entry point to Home; Profile now has one edit-profile entry and no journal entries, while journal data/routes remain intact.
+- Grouped community stories by stable local owner ID, added owner-group swiping and sequence progression, and preview/display picked images using in-memory bytes. Share controls copy visible local text to the clipboard; unavailable notification controls were removed.
+- Removed unsupported curated-story sort options and the incomplete-content callout. Unknown artist detail fallbacks no longer show synthetic biography, release, gallery, or similar-artist data.
+- Guest ticket navigation now returns from local login to the intended destination; onboarding Login keeps a back path to Welcome.
+- Profile followed-artist rows resolve against the same demo artist catalog as Artist Detail and open the matching profile; stored follows are normalized and de-duplicated.
+- Removed card fields and card payment options from local checkout. The remaining e-wallet choice is labeled as a demo; added local invoice details and booking timestamps where available. No QR or valid ticket is generated.
+- Verification: `flutter analyze --no-pub` reported no issues; all 40 tests across `test/widget_test.dart` and `test/demo_artist_data_test.dart` passed. Device-rendered visual QA was not run. Dark-mode implementation remains pending approved REDLINE Industrial Red token access because local design documentation conflicts.
+
+## 2026-12-01 — Design direction baseline update (docs only)
+
+- Recorded confirmed product and design decisions across `PRODUCT.md`, `docs/product/PRODUCT_DECISIONS.md`, `docs/design/DESIGN_SYSTEM.md`, `docs/design/DESIGN_SYSTEM_V2.md`, `docs/design/FIGMA_REFERENCE.md`, `docs/FIGMA_DESIGN_SYSTEM.md`, `docs/FIGMA_FLOW_SPECIFICATIONS.md`, `docs/FIGMA_COMPONENT_SPECIFICATIONS.md`, and `docs/PROJECT_OVERVIEW.md`:
+  - Dual first-class theme system: Dark (*Nocturnal Acid-Lime* from Figma) and Light (*Warm Editorial* from implemented palette), supporting system appearance and a user-selectable theme preference.
+  - Standardized 5-tab bottom navigation: Home, Community, Discover, Concerts, Profile.
+  - Indonesia-first music catalog positioning (preserving international capability in product architecture).
+- Documented existing contradictions between confirmed baseline and current Flutter implementation (`AppTheme.light` only, `home*` light aliases, non-Indonesian mock geography) without modifying Flutter source code, UI components, or assets.
+
+## 2026-11-27 — Community stories and photo contrast
+
+- Switched image text overlays to dark bottom scrims with light overlaid labels; kept surface text colors intact and made the Community circle header flexible.
+- Added an in-session story model, full-screen five-second viewer with pause/tap navigation and like control, viewed avatar rings, and a camera/gallery composer with local metadata.
+- Added `image_picker` and `permission_handler`, Android camera permission, and iOS camera usage text. Story data remains local and ephemeral; nothing is sent to Supabase.
+- Verification: `flutter analyze --no-pub` reports no issues; all 36 widget tests pass, including story viewer and 360/393/430 px Community layouts.
+
 ## 2026-11-26 — Warm Editorial light-theme correction
 
 - Replaced the fixed dark appearance with the approved Warm Editorial light palette and `ThemeMode.light`; updated Material controls, artwork scrims, onboarding tint, avatar colors, and navigation/search/share/ticket icons.
