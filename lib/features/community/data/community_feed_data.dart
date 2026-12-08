@@ -2,6 +2,24 @@ import 'dart:typed_data';
 
 enum CommunityPostKind { album, concert, thought, collection }
 
+enum CommunityAttachmentKind { musicTrack, collection }
+
+class CommunityPostAttachment {
+  const CommunityPostAttachment({
+    required this.kind,
+    required this.title,
+    required this.subtitle,
+    required this.meta,
+    required this.coverAsset,
+  });
+
+  final CommunityAttachmentKind kind;
+  final String title;
+  final String subtitle;
+  final String meta;
+  final String coverAsset;
+}
+
 class CommunityStory {
   const CommunityStory({
     required this.id,
@@ -55,6 +73,8 @@ class CommunityPost {
     required this.isFollowed,
     required this.likes,
     required this.comments,
+    this.attachment,
+    this.authorHandle,
   });
 
   final String id;
@@ -68,6 +88,27 @@ class CommunityPost {
   final bool isFollowed;
   final int likes;
   final int comments;
+  final CommunityPostAttachment? attachment;
+  final String? authorHandle;
+
+  String get handle => authorHandle ??
+      '@${author.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '.')}';
+
+  Map<String, dynamic>? toSavedMusicRecord() {
+    final item = attachment;
+    if (item == null) return null;
+    return {
+      'postId': id,
+      'title': item.title,
+      'subtitle': item.subtitle,
+      'meta': item.meta,
+      'coverAsset': item.coverAsset,
+      'attachmentKind': item.kind.name,
+      'sharedBy': author,
+      'sharedByHandle': handle,
+      'caption': caption,
+    };
+  }
 
   String get category => switch (kind) {
     CommunityPostKind.album => 'TEMUAN ALBUM',
@@ -125,6 +166,14 @@ const communityPosts = <CommunityPost>[
     isFollowed: true,
     likes: 24,
     comments: 6,
+    authorHandle: '@mia.tapes',
+    attachment: CommunityPostAttachment(
+      kind: CommunityAttachmentKind.musicTrack,
+      title: 'Wild Archive',
+      subtitle: 'Low Hums',
+      meta: '03:42 • SINGLE',
+      coverAsset: 'assets/images/wild-archive.png',
+    ),
   ),
   CommunityPost(
     id: 'concert-alex',
@@ -139,6 +188,7 @@ const communityPosts = <CommunityPost>[
     isFollowed: false,
     likes: 38,
     comments: 9,
+    authorHandle: '@alex.afterhours',
   ),
   CommunityPost(
     id: 'thought-ellis',
@@ -153,6 +203,7 @@ const communityPosts = <CommunityPost>[
     isFollowed: true,
     likes: 17,
     comments: 4,
+    authorHandle: '@ellis.wren',
   ),
   CommunityPost(
     id: 'collection-soren',
@@ -167,5 +218,13 @@ const communityPosts = <CommunityPost>[
     isFollowed: false,
     likes: 31,
     comments: 8,
+    authorHandle: '@soren.static',
+    attachment: CommunityPostAttachment(
+      kind: CommunityAttachmentKind.collection,
+      title: 'Gitar Fuzz Larut Malam',
+      subtitle: 'Koleksi Soren',
+      meta: '6 RILISAN • KOLEKSI',
+      coverAsset: 'assets/images/velvet-static.png',
+    ),
   ),
 ];

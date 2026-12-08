@@ -11,6 +11,9 @@ import '../../app/theme/app_spacing.dart';
 import '../../app/motion/app_motion.dart';
 import '../../shared/widgets/app_loading_image.dart';
 import '../../shared/widgets/app_search_field.dart';
+import '../../shared/widgets/editorial_refresh_wrapper.dart';
+import '../concerts/data/demo_booking_store.dart';
+import '../profile/data/local_profile_store.dart';
 import 'data/curated_story_data.dart';
 import 'data/discover_people_data.dart';
 
@@ -27,7 +30,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   late final TextEditingController _searchController;
   late final FocusNode _searchFocusNode;
   int _selectedCategory = 0;
-  String _musicGenre = 'Untukmu';
+  Set<String> _selectedGenres = <String>{};
   bool _isRefreshing = false;
   int _peopleRefreshVersion = 0;
 
@@ -107,9 +110,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         _searchController.clear();
                         setState(() {});
                       },
-                      genre: _musicGenre,
-                      onGenreChanged: (value) =>
-                          setState(() => _musicGenre = value),
+                      selectedGenres: _selectedGenres,
+                      onGenresChanged: (genres) =>
+                          setState(() => _selectedGenres = genres),
                     ),
                   ),
                   _categoryLayer(
@@ -144,6 +147,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       if (category == 1) _peopleRefreshVersion++;
     });
 
+    await LocalProfileStore().refresh();
+    await DemoBookingStore().getBookings();
     await Future<void>.delayed(const Duration(milliseconds: 220));
     if (!mounted) return;
     setState(() => _isRefreshing = false);
@@ -220,20 +225,21 @@ class _DiscoverRefreshScrollState extends State<_DiscoverRefreshScroll> {
       _topOverscroll = 0;
       _bottomOverscroll = 0;
       if (_trackingDrag) _refreshTriggeredForGesture = false;
-    } else if (notification is OverscrollNotification &&
+    } else if (notification is ScrollUpdateNotification &&
         _trackingDrag &&
         notification.dragDetails != null &&
         notification.metrics.axisDirection == AxisDirection.down) {
-      if (notification.metrics.extentBefore <= .5 &&
-          notification.overscroll < 0) {
-        _topOverscroll += -notification.overscroll;
+      final metrics = notification.metrics;
+      final dragDelta = notification.dragDetails!.delta.dy;
+      if (metrics.extentBefore <= .5 && dragDelta > 0) {
+        _topOverscroll += dragDelta;
         if (_topOverscroll >= _refreshThreshold) {
           _triggerRefresh(_RefreshEdge.top);
         }
-      } else if (notification.metrics.extentAfter <= .5 &&
-          notification.metrics.extentBefore > 0 &&
-          notification.overscroll > 0) {
-        _bottomOverscroll += notification.overscroll;
+      } else if (metrics.extentAfter <= .5 &&
+          metrics.extentBefore > 0 &&
+          dragDelta < 0) {
+        _bottomOverscroll += -dragDelta;
         if (_bottomOverscroll >= _refreshThreshold) {
           _triggerRefresh(_RefreshEdge.bottom);
         }
@@ -366,9 +372,7 @@ class _DiscoverRefreshScrollState extends State<_DiscoverRefreshScroll> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        RefreshIndicator(
-          color: AppColors.primary,
-          backgroundColor: AppColors.surface,
+        EditorialRefreshWrapper(
           onRefresh: widget.onRefresh,
           child: NotificationListener<ScrollNotification>(
             onNotification: _handleScrollNotification,
@@ -465,8 +469,8 @@ class _MusicDiscoverFeed extends StatelessWidget {
     required this.onChanged,
     required this.onSubmitted,
     required this.onClear,
-    required this.genre,
-    required this.onGenreChanged,
+    required this.selectedGenres,
+    required this.onGenresChanged,
   });
 
   final TextEditingController controller;
@@ -476,8 +480,8 @@ class _MusicDiscoverFeed extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmitted;
   final VoidCallback onClear;
-  final String genre;
-  final ValueChanged<String> onGenreChanged;
+  final Set<String> selectedGenres;
+  final ValueChanged<Set<String>> onGenresChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -488,7 +492,9 @@ class _MusicDiscoverFeed extends StatelessWidget {
       child: ListView(
         key: const PageStorageKey<String>('discover-music-scroll'),
         primary: false,
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
           AppSpacing.md,
@@ -505,47 +511,36 @@ class _MusicDiscoverFeed extends StatelessWidget {
             onSubmitted: onSubmitted,
             onClear: onClear,
             onFilter: () async {
-              final choice = await showModalBottomSheet<String>(
+              final choice = await showModalBottomSheet<Set<String>>(
                 context: context,
-                backgroundColor: AppColors.homeSurface,
-                builder: (context) => SafeArea(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final option in const [
-                        'Untukmu',
-                        'Psych rock',
-                        'Dream pop',
-                        'Post-punk',
-                        'Lo-fi',
-                      ])
-                        ListTile(
-                          title: Text(
-                            option,
-                            style: _bodyStyle(
-                              fontSize: 14,
-                              color: AppColors.homePrimaryText,
-                            ),
-                          ),
-                          trailing: genre == option
-                              ? const Icon(
-                                  Icons.check,
-                                  color: AppColors.homeAccent,
-                                )
-                              : null,
-                          onTap: () => Navigator.pop(context, option),
-                        ),
-                    ],
+                useRootNavigator: true,
+                useSafeArea: true,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                barrierColor: AppColors.ink950.withValues(alpha: .28),
+                builder: (sheetContext) => Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 92),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(sheetContext).height - 112,
+                    ),
+                    child: SingleChildScrollView(
+                      child: _DiscoverFilterSheet(
+                        selectedGenres: selectedGenres,
+                      ),
+                    ),
                   ),
                 ),
               );
-              if (choice != null) onGenreChanged(choice);
+              if (choice != null) onGenresChanged(choice);
             },
+            activeFilterCount: selectedGenres.length,
           ),
           const SizedBox(height: 12),
-          _GenreChips(selected: genre, onSelected: onGenreChanged),
-          const SizedBox(height: 12),
-          _MusicSearchResults(query: controller.text, genre: genre),
+          _MusicSearchResults(
+            query: controller.text,
+            selectedGenres: selectedGenres,
+          ),
           const SizedBox(height: 20),
           const _ArtistRecommendationCard(),
           const SizedBox(height: 20),
@@ -686,7 +681,9 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
       child: ListView(
         key: const PageStorageKey<String>('discover-people-scroll'),
         primary: false,
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
           AppSpacing.md,
@@ -1129,7 +1126,9 @@ class _DiscoverCollectionsFeedState extends State<_DiscoverCollectionsFeed> {
       child: ListView(
         key: const PageStorageKey<String>('discover-collections-scroll'),
         primary: false,
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
           AppSpacing.md,
@@ -1436,6 +1435,7 @@ class _DiscoverSearchField extends StatelessWidget {
     required this.onSubmitted,
     required this.onClear,
     required this.onFilter,
+    required this.activeFilterCount,
   });
 
   final TextEditingController controller;
@@ -1444,6 +1444,7 @@ class _DiscoverSearchField extends StatelessWidget {
   final ValueChanged<String> onSubmitted;
   final VoidCallback onClear;
   final VoidCallback onFilter;
+  final int activeFilterCount;
 
   @override
   Widget build(BuildContext context) {
@@ -1463,28 +1464,81 @@ class _DiscoverSearchField extends StatelessWidget {
         const SizedBox(width: 10),
         Semantics(
           button: true,
-          label: 'Filter',
+          label: activeFilterCount == 0
+              ? 'Filter'
+              : '$activeFilterCount filter aktif',
           child: AppPressScale(
             child: InkWell(
+              key: const ValueKey('discover-filter-trigger'),
               customBorder: const CircleBorder(),
               onTap: onFilter,
               child: Container(
-                width: 54,
-                height: 54,
+                key: const ValueKey('discover-filter-trigger-face'),
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  color: AppColors.homeSurface,
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: AppColors.homeBorder),
-                ),
-                alignment: Alignment.center,
-                child: SvgPicture.asset(
-                  'assets/icons/filter.svg',
-                  width: 18,
-                  height: 18,
-                  colorFilter: const ColorFilter.mode(
-                    AppColors.homeAccent,
-                    BlendMode.srcIn,
+                  color: activeFilterCount > 0
+                      ? const Color(0xFFF3DDE0)
+                      : AppColors.homeSurface,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: activeFilterCount > 0
+                        ? AppColors.primary
+                        : AppColors.homeBorder,
                   ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1217171D),
+                      blurRadius: 12,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SvgPicture.asset(
+                      'assets/icons/filter.svg',
+                      width: 18,
+                      height: 18,
+                      colorFilter: ColorFilter.mode(
+                        activeFilterCount > 0
+                            ? AppColors.primary
+                            : AppColors.crimson,
+                        BlendMode.srcIn,
+                      ),
+                    ),
+                    if (activeFilterCount > 0)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: Container(
+                          key: const ValueKey('discover-filter-count-badge'),
+                          constraints: const BoxConstraints(
+                            minWidth: 16,
+                            minHeight: 16,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.homeSurface,
+                              width: 1.5,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '$activeFilterCount',
+                            style: _bodyStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.homeSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -1495,10 +1549,147 @@ class _DiscoverSearchField extends StatelessWidget {
   }
 }
 
+class _DiscoverFilterSheet extends StatefulWidget {
+  const _DiscoverFilterSheet({required this.selectedGenres});
+
+  final Set<String> selectedGenres;
+
+  @override
+  State<_DiscoverFilterSheet> createState() => _DiscoverFilterSheetState();
+}
+
+class _DiscoverFilterSheetState extends State<_DiscoverFilterSheet> {
+  static const _options = <(String, IconData)>[
+    ('Psych rock', Icons.graphic_eq_rounded),
+    ('Indie pop', Icons.music_note_outlined),
+    ('Alternative folk', Icons.spa_outlined),
+    ('Post-punk', Icons.bolt_outlined),
+    ('Dream pop', Icons.nights_stay_outlined),
+    ('Lo-fi', Icons.album_outlined),
+  ];
+
+  late final Set<String> _selectedGenres = {...widget.selectedGenres};
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('discover-filter-sheet'),
+    padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+    decoration: BoxDecoration(
+      color: AppColors.homeSurface,
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: AppColors.homeBorder),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x1E17171D),
+          blurRadius: 24,
+          offset: Offset(0, 8),
+        ),
+      ],
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Filter musik',
+                style: GoogleFonts.oswald(
+                  fontSize: 23,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.homePrimaryText,
+                ),
+              ),
+            ),
+            TextButton(
+              key: const ValueKey('discover-filter-reset'),
+              onPressed: () => setState(_selectedGenres.clear),
+              child: const Text('Reset'),
+            ),
+          ],
+        ),
+        const Divider(height: 20, color: AppColors.homeBorder),
+        Text(
+          'PILIH SUASANA',
+          style: _bodyStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: AppColors.homeSecondaryText,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (label, icon) in _options)
+              FilterChip(
+                key: ValueKey('discover-filter-option-$label'),
+                selected: _selectedGenres.contains(label),
+                showCheckmark: false,
+                avatar: Icon(
+                  icon,
+                  size: 16,
+                  color: _selectedGenres.contains(label)
+                      ? AppColors.primary
+                      : AppColors.homeSecondaryText,
+                ),
+                label: Text(label),
+                labelStyle: _bodyStyle(
+                  fontSize: 12,
+                  fontWeight: _selectedGenres.contains(label)
+                      ? FontWeight.w700
+                      : FontWeight.w500,
+                  color: _selectedGenres.contains(label)
+                      ? AppColors.primary
+                      : AppColors.homePrimaryText,
+                ),
+                selectedColor: const Color(0xFFF3DDE0),
+                backgroundColor: AppColors.homeSurface,
+                side: BorderSide(
+                  color: _selectedGenres.contains(label)
+                      ? AppColors.primary
+                      : AppColors.homeBorder,
+                ),
+                shape: const StadiumBorder(),
+                onSelected: (selected) => setState(() {
+                  if (selected) {
+                    _selectedGenres.add(label);
+                  } else {
+                    _selectedGenres.remove(label);
+                  }
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            key: const ValueKey('discover-filter-apply'),
+            onPressed: () => Navigator.pop(context, {..._selectedGenres}),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.homeSurface,
+              minimumSize: const Size.fromHeight(48),
+              shape: const StadiumBorder(),
+            ),
+            child: const Text('Terapkan Filter'),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _MusicSearchResults extends StatelessWidget {
-  const _MusicSearchResults({required this.query, required this.genre});
+  const _MusicSearchResults({
+    required this.query,
+    required this.selectedGenres,
+  });
   final String query;
-  final String genre;
+  final Set<String> selectedGenres;
 
   static const _items = <_MusicItem>[
     _MusicItem('Low Hums', 'Artis', 'Psych rock'),
@@ -1513,15 +1704,17 @@ class _MusicSearchResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (query.trim().isEmpty && genre == 'Untukmu') {
+    if (query.trim().isEmpty && selectedGenres.isEmpty) {
       return const SizedBox.shrink();
     }
     final key = query.trim().toLowerCase();
     final results = _items
         .where(
           (item) =>
-              (genre == 'Untukmu' ||
-                  item.genre.toLowerCase() == genre.toLowerCase()) &&
+              (selectedGenres.isEmpty ||
+                  selectedGenres.any(
+                    (genre) => genre.toLowerCase() == item.genre.toLowerCase(),
+                  )) &&
               (key.isEmpty ||
                   item.name.toLowerCase().contains(key) ||
                   item.genre.toLowerCase().contains(key) ||
@@ -1541,12 +1734,15 @@ class _MusicSearchResults extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          key.isEmpty && genre == 'Untukmu' ? 'JELAJAHI MUSIK' : 'HASIL MUSIK',
+          key.isEmpty && selectedGenres.isEmpty
+              ? 'JELAJAHI MUSIK'
+              : 'HASIL MUSIK',
           style: _sectionHeadingStyle(fontSize: 16),
         ),
         const SizedBox(height: 6),
         for (final item in results)
           ListTile(
+            key: ValueKey('discover-music-result-${item.name}'),
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: const Icon(
@@ -1597,75 +1793,6 @@ class _MusicSearchResults extends StatelessWidget {
 class _MusicItem {
   const _MusicItem(this.name, this.type, this.genre);
   final String name, type, genre;
-}
-
-class _GenreChips extends StatelessWidget {
-  const _GenreChips({required this.selected, required this.onSelected});
-  final String selected;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    const genres = ['Untukmu', 'Psych rock', 'Dream pop', 'Post-punk', 'Lo-fi'];
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (var index = 0; index < genres.length; index++) ...[
-            if (index > 0) const SizedBox(width: 8),
-            Semantics(
-              button: true,
-              selected: selected == genres[index],
-              label: genres[index],
-              child: AppPressScale(
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () => onSelected(genres[index]),
-                    child: AnimatedContainer(
-                      duration: AppMotion.stateDuration,
-                      curve: AppMotion.easeOut,
-                      height: 32,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: selected == genres[index]
-                            ? AppColors.homeAccent
-                            : AppColors.homeSurface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: selected == genres[index]
-                              ? AppColors.homeAccent
-                              : AppColors.homeBorder,
-                        ),
-                      ),
-                      child: AnimatedDefaultTextStyle(
-                        duration: AppMotion.stateDuration,
-                        curve: AppMotion.easeOut,
-                        style: _bodyStyle(
-                          fontSize: 12,
-                          fontWeight: selected == genres[index]
-                              ? FontWeight.w700
-                              : FontWeight.w400,
-                          color: selected == genres[index]
-                              ? AppColors.homeBackground
-                              : AppColors.homePrimaryText,
-                        ),
-                        child: Text(genres[index]),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 class _ArtistRecommendationCard extends StatelessWidget {

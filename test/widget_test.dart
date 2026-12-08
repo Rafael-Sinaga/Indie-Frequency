@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -12,8 +14,11 @@ import 'package:indie_frequency/features/onboarding/onboarding_preferences.dart'
 import 'package:indie_frequency/features/community/data/community_feed_data.dart';
 import 'package:indie_frequency/features/community/story_viewer_screen.dart';
 import 'package:indie_frequency/features/concerts/data/concert_demo_data.dart';
+import 'package:indie_frequency/features/profile/data/local_profile_store.dart';
 import 'package:indie_frequency/main.dart';
 import 'package:indie_frequency/shared/widgets/app_skeleton.dart';
+import 'package:indie_frequency/shared/widgets/editorial_refresh_wrapper.dart';
+import 'package:indie_frequency/shared/widgets/spinning_vinyl_loader.dart';
 
 String _testCalendarDateKey(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -354,12 +359,14 @@ void main() {
     await tester.drag(find.byType(BottomSheet), const Offset(0, 700));
     await tester.pumpAndSettle();
     final feedScroll = find.byKey(const ValueKey('community-feed-scroll'));
-    await tester.drag(feedScroll, const Offset(0, -900));
-    await tester.pumpAndSettle();
-    expect(
+    await tester.scrollUntilVisible(
       find.byKey(const ValueKey('community-post-collection-soren')),
-      findsOneWidget,
+      500,
+      scrollable: find
+          .descendant(of: feedScroll, matching: find.byType(Scrollable))
+          .first,
     );
+    expect(find.byKey(const ValueKey('community-post-collection-soren')), findsOneWidget);
 
     await tester.tap(find.text('JELAJAH'));
     await tester.pumpAndSettle();
@@ -1523,6 +1530,503 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
     expect(find.text('MENYEGARKAN'), findsOneWidget);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Discover filter is themed, multi-select, and filters any genre', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    appRouter.go(RouteNames.discover);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+
+    final trigger = find.byKey(const ValueKey('discover-filter-trigger'));
+    expect(tester.getSize(trigger), const Size(48, 48));
+    final feed = find.byKey(
+      const PageStorageKey<String>('discover-music-scroll'),
+    );
+    expect(
+      find.descendant(of: feed, matching: find.text('Untukmu')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: feed, matching: find.byType(FilterChip)),
+      findsNothing,
+    );
+    final buttonFace = find.byKey(
+      const ValueKey('discover-filter-trigger-face'),
+    );
+    final defaultDecoration =
+        tester.widget<Container>(buttonFace).decoration! as BoxDecoration;
+    expect(defaultDecoration.color, AppColors.homeSurface);
+    expect(defaultDecoration.shape, BoxShape.circle);
+    expect(defaultDecoration.border!.top.color, AppColors.homeBorder);
+    expect(
+      tester.widget<SvgPicture>(find.descendant(
+        of: buttonFace,
+        matching: find.byType(SvgPicture),
+      )).colorFilter,
+      const ColorFilter.mode(AppColors.crimson, BlendMode.srcIn),
+    );
+
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+
+    final panel = find.byKey(const ValueKey('discover-filter-sheet'));
+    expect(panel, findsOneWidget);
+    expect(tester.getRect(panel).bottom, lessThanOrEqualTo(760));
+    expect(find.text('Filter musik'), findsOneWidget);
+    expect(find.byKey(const ValueKey('discover-filter-reset')), findsOneWidget);
+    final psychRock =
+        find.byKey(const ValueKey('discover-filter-option-Psych rock'));
+    final dreamPop = find.byKey(
+      const ValueKey('discover-filter-option-Dream pop'),
+    );
+    expect(psychRock, findsOneWidget);
+    expect(dreamPop, findsOneWidget);
+    expect(find.text('Terapkan Filter'), findsOneWidget);
+
+    await tester.tap(psychRock);
+    await tester.pump();
+    await tester.tap(dreamPop);
+    await tester.pump();
+    expect(tester.widget<FilterChip>(psychRock).selected, isTrue);
+    expect(tester.widget<FilterChip>(dreamPop).selected, isTrue);
+    await tester.tap(find.byKey(const ValueKey('discover-filter-apply')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('discover-filter-count-badge')), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    final activeDecoration =
+        tester.widget<Container>(buttonFace).decoration! as BoxDecoration;
+    expect(activeDecoration.color, const Color(0xFFF3DDE0));
+    expect(activeDecoration.border!.top.color, AppColors.primary);
+    expect(
+      tester.widget<SvgPicture>(find.descendant(
+        of: buttonFace,
+        matching: find.byType(SvgPicture),
+      )).colorFilter,
+      const ColorFilter.mode(AppColors.crimson, BlendMode.srcIn),
+    );
+    expect(find.byKey(const ValueKey('discover-music-result-Low Hums')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('discover-music-result-The Midnight Echoes')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('discover-music-result-Gitar Fuzz Larut Malam')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('discover-music-result-Mara Vane')), findsOneWidget);
+    expect(find.byKey(const ValueKey('discover-music-result-Soren')), findsNothing);
+    expect(find.byKey(const ValueKey('discover-music-result-Ellis Wren')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Profile shows every followed artist once and removes preferences section', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    final store = LocalProfileStore();
+    for (final name in const ['Low Hums', 'Soren', 'Ellis Wren']) {
+      await store.setArtistFollowed(name, followed: true);
+    }
+    appRouter.go(RouteNames.profile);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    for (final name in const ['Low Hums', 'Soren', 'Ellis Wren']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(find.text('AKUN & PREFERENSI'), findsNothing);
+
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setStringList(
+      LocalProfileStore.followedArtistsKey,
+      ['Low Hums', 'LOW HUMS', 'Soren', 'Ellis Wren', 'ELLIS WREN'],
+    );
+    final profileScroll = find.byType(ListView).first;
+    await tester.drag(profileScroll, const Offset(0, 240));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Low Hums'), findsOneWidget);
+    expect(find.text('Soren'), findsOneWidget);
+    expect(find.text('Ellis Wren'), findsOneWidget);
+    expect(
+      preferences.getStringList(LocalProfileStore.followedArtistsKey),
+      ['low hums', 'soren', 'ellis wren'],
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('All primary screens refresh from their top boundary', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    await tester.pumpWidget(const IndieFrequencyApp());
+
+    for (final route in const [
+      RouteNames.home,
+      RouteNames.community,
+      RouteNames.discover,
+      RouteNames.concerts,
+      RouteNames.profile,
+    ]) {
+      appRouter.go(route);
+      await tester.pumpAndSettle();
+      final scrollable = switch (route) {
+        RouteNames.home || RouteNames.community || RouteNames.profile =>
+          find.byType(ListView).first,
+        RouteNames.discover =>
+          find.byKey(const PageStorageKey<String>('discover-music-scroll')),
+        _ => find.byType(CustomScrollView).first,
+      };
+      final previousRevision = LocalProfileStore.revision.value;
+      await tester.drag(scrollable, const Offset(0, 260));
+      await tester.pumpAndSettle();
+      expect(
+        LocalProfileStore.revision.value,
+        greaterThan(previousRevision),
+        reason: '$route should publish a refreshed local data revision',
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Profile mouse pull refresh reloads a changed bio', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    appRouter.go(RouteNames.profile);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Menemukan frekuensi baru setiap hari.'), findsOneWidget);
+
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(
+      'demo_profile',
+      jsonEncode({'bio': 'Bio diperbarui dari tab lain.'}),
+    );
+    final previousRevision = LocalProfileStore.revision.value;
+    await tester.drag(
+      find.byType(ListView).first,
+      const Offset(0, 260),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bio diperbarui dari tab lain.'), findsOneWidget);
+    expect(
+      LocalProfileStore.revision.value,
+      greaterThan(previousRevision),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Editorial refresh shows the scrim and spinning vinyl', (
+    tester,
+  ) async {
+    final refreshCompleter = Completer<void>();
+    var refreshStarted = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EditorialRefreshWrapper(
+            onRefresh: () {
+              refreshStarted = true;
+              return refreshCompleter.future;
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              children: const [SizedBox(height: 1000)],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.drag(find.byType(ListView), const Offset(0, 280));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(refreshStarted, isTrue);
+    expect(find.byKey(const ValueKey('editorial-refresh-overlay')), findsOneWidget);
+    expect(
+      tester.widget<AnimatedOpacity>(
+        find.byKey(const ValueKey('editorial-refresh-overlay')),
+      ).opacity,
+      greaterThan(0),
+    );
+    expect(
+      tester.widget<ColoredBox>(
+        find.descendant(
+          of: find.byKey(const ValueKey('editorial-refresh-overlay')),
+          matching: find.byType(ColoredBox),
+        ),
+      ).color,
+      const Color(0x6617171D),
+    );
+    expect(find.byKey(const ValueKey('editorial-refresh-vinyl')), findsOneWidget);
+    expect(find.text('MEMUAT ULANG FREKUENSI...'), findsOneWidget);
+    expect(tester.widget<SpinningVinylLoader>(
+      find.byKey(const ValueKey('editorial-refresh-vinyl')),
+    ).isSpinning, isTrue);
+
+    expect(
+      tester.widget<AnimatedOpacity>(
+        find.byKey(const ValueKey('editorial-refresh-overlay')),
+      ).opacity,
+      1,
+    );
+
+    refreshCompleter.complete();
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.byKey(const ValueKey('editorial-refresh-vinyl')), findsOneWidget);
+    expect(tester.widget<SpinningVinylLoader>(
+      find.byKey(const ValueKey('editorial-refresh-vinyl')),
+    ).isSpinning, isTrue);
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<AnimatedOpacity>(
+        find.byKey(const ValueKey('editorial-refresh-overlay')),
+      ).opacity,
+      0,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Community music and collection posts use interactive vinyl cards', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    appRouter.go(RouteNames.community);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+
+    final trackCard = find.byKey(
+      const ValueKey('community-vinyl-card-album-mia'),
+    );
+    expect(trackCard, findsOneWidget);
+    expect(find.text('SINGLE • 03:42'), findsOneWidget);
+    for (final viewport in const [
+      Size(360, 852),
+      Size(393, 852),
+      Size(430, 852),
+    ]) {
+      tester.view.physicalSize = viewport;
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(trackCard);
+      await tester.pumpAndSettle();
+      final cardSize = tester.getSize(trackCard);
+      expect(cardSize.width / cardSize.height, closeTo(1.08, .02));
+      expect(tester.takeException(), isNull, reason: 'Viewport $viewport');
+    }
+
+    final trackLoader = find.byKey(
+      const ValueKey('community-vinyl-loader-album-mia'),
+    );
+    expect(tester.widget<SpinningVinylLoader>(trackLoader).isSpinning, isFalse);
+    final visualizer = find.byKey(
+      const ValueKey('community-frequency-visualizer-album-mia'),
+    );
+    expect(
+      tester.widget<Semantics>(visualizer).properties.label,
+      'Visualizer diam',
+    );
+    final waveform = find.descendant(
+      of: visualizer,
+      matching: find.byType(CustomPaint),
+    );
+    final restingPainter = tester.widget<CustomPaint>(waveform).painter;
+    await tester.tap(
+      find.byKey(const ValueKey('community-vinyl-preview-album-mia')),
+    );
+    await tester.pump();
+    expect(tester.widget<SpinningVinylLoader>(trackLoader).isSpinning, isTrue);
+    expect(
+      tester.widget<Semantics>(visualizer).properties.label,
+      'Visualizer frekuensi aktif',
+    );
+    await tester.pump(const Duration(milliseconds: 240));
+    expect(tester.widget<CustomPaint>(waveform).painter, isNot(same(restingPainter)));
+    await tester.tap(
+      find.byKey(const ValueKey('community-vinyl-preview-album-mia')),
+    );
+    await tester.pump();
+    expect(tester.widget<SpinningVinylLoader>(trackLoader).isSpinning, isFalse);
+    expect(
+      tester.widget<Semantics>(visualizer).properties.label,
+      'Visualizer diam',
+    );
+
+    final collectionCard = find.byKey(
+      const ValueKey('community-vinyl-card-collection-soren'),
+    );
+    await tester.scrollUntilVisible(
+      collectionCard,
+      380,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(collectionCard, findsOneWidget);
+    expect(find.text('KOLEKSI • 6 RILISAN'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Community composer publishes a collection attachment', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    appRouter.go(RouteNames.community);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tag Lagu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('community-attach-collection')));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('community-quick-post-input')),
+      'Temuan malam ini',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('community-quick-track-input')),
+      'Pilihan Gitar',
+    );
+    await tester.tap(find.byKey(const ValueKey('community-quick-post-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilihan Gitar'), findsOneWidget);
+    expect(find.text('KOLEKSI • 6 RILISAN'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Community music bookmarks appear once in Profile', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    appRouter.go(RouteNames.community);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+
+    final bookmark = find.byKey(
+      const ValueKey('community-save-post-album-mia'),
+    );
+    await tester.ensureVisible(bookmark);
+    await tester.pumpAndSettle();
+    await tester.tap(bookmark);
+    await tester.pumpAndSettle();
+    expect(find.text('Disimpan ke Profil'), findsOneWidget);
+    expect(LocalProfileStore.savedCommunityMusicPosts.value, hasLength(1));
+
+    final record = LocalProfileStore.savedCommunityMusicPosts.value.single;
+    await LocalProfileStore().setCommunityMusicPostSaved(record, saved: true);
+    expect(LocalProfileStore.savedCommunityMusicPosts.value, hasLength(1));
+
+    appRouter.go(RouteNames.profile);
+    await tester.pumpAndSettle();
+    expect(find.text('MUSIK & POSTINGAN TERSIMPAN'), findsOneWidget);
+    expect(find.text('Wild Archive'), findsOneWidget);
+    expect(find.textContaining('@mia.tapes'), findsOneWidget);
+    final savedTile = find.byKey(
+      const ValueKey('profile-saved-music-album-mia'),
+    );
+    expect(savedTile, findsOneWidget);
+    final remove = find.byKey(
+      const ValueKey('profile-unsave-music-album-mia'),
+    );
+    await tester.ensureVisible(remove);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(savedTile, findsNothing);
+    expect(LocalProfileStore.savedCommunityMusicPosts.value, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Community affinity suggestions follow and open public profiles', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    final store = LocalProfileStore();
+    await store.save({
+      'genres': ['Psych Rock', 'Dream Pop'],
+      'favoriteArtists': ['Low Hums', 'Soren'],
+    });
+    await store.setArtistFollowed('Low Hums', followed: true);
+    await store.setArtistFollowed('Soren', followed: true);
+    appRouter.go(RouteNames.community);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+
+    final feed = find.byKey(const ValueKey('community-feed-scroll'));
+    for (final viewport in const [
+      Size(360, 852),
+      Size(393, 852),
+      Size(430, 852),
+    ]) {
+      tester.view.physicalSize = viewport;
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('SARAN TEMAN SEFREKUENSI'),
+        240,
+        scrollable: find
+            .descendant(of: feed, matching: find.byType(Scrollable))
+            .first,
+      );
+      expect(find.text('SARAN TEMAN SEFREKUENSI'), findsOneWidget);
+      expect(find.text('94% SEFREKUENSI'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Viewport $viewport');
+    }
+
+    final follow = find.byKey(
+      const ValueKey('community-suggestion-follow-@jules.onrepeat'),
+    );
+    await tester.ensureVisible(follow);
+    await tester.tap(follow);
+    await tester.pumpAndSettle();
+    expect(LocalProfileStore.followedCommunityPeople.value, contains('@jules.onrepeat'));
+    expect(find.text('Mengikuti'), findsOneWidget);
+
+    final profileCard = find.byKey(
+      const ValueKey('community-suggestion-profile-@jules.onrepeat'),
+    );
+    await tester.ensureVisible(profileCard);
+    await tester.drag(feed, const Offset(0, 180));
+    await tester.pumpAndSettle();
+    await tester.tap(profileCard);
+    await tester.pumpAndSettle();
+    expect(find.text('PROFIL PENGGUNA'), findsOneWidget);
+    expect(find.text('Jules Park'), findsOneWidget);
+    expect(find.text('@jules.onrepeat'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../profile/data/local_profile_store.dart';
+
 class ConcertBooking {
   const ConcertBooking({
     required this.id,
@@ -123,6 +125,7 @@ class DemoBookingStore {
       _key,
       jsonEncode(existing.map((value) => value.toJson()).toList()),
     );
+    LocalProfileStore.notifyChanged();
     return booking;
   }
 }

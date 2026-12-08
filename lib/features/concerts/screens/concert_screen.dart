@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/motion/app_motion.dart';
 import '../../../app/router/router_names.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../shared/widgets/editorial_refresh_wrapper.dart';
+import '../../profile/data/local_profile_store.dart';
 import '../../../shared/widgets/app_search_field.dart';
 import '../data/concert_demo_data.dart';
+import '../data/demo_booking_store.dart';
 
 class ConcertsScreen extends StatefulWidget {
   const ConcertsScreen({super.key});
@@ -66,6 +68,8 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
   }
 
   Future<void> _handleRefresh() async {
+    await LocalProfileStore().refresh();
+    await DemoBookingStore().getBookings();
     final today = _dateOnly(DateTime.now());
     final upcoming = _upcomingConcerts(today)
       ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
@@ -99,12 +103,12 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
       backgroundColor: AppColors.homeBackground,
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          backgroundColor: AppColors.surface,
+        child: EditorialRefreshWrapper(
           onRefresh: _handleRefresh,
           child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
             slivers: [
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
@@ -488,7 +492,6 @@ class ConcertDetailsScreen extends StatefulWidget {
 }
 
 class _ConcertDetailsScreenState extends State<ConcertDetailsScreen> {
-  static const _followKey = 'followed_demo_artists';
   bool _followed = false;
 
   @override
@@ -500,23 +503,21 @@ class _ConcertDetailsScreenState extends State<ConcertDetailsScreen> {
   Future<void> _loadFollowed() async {
     final event = concertById(widget.concertId);
     if (event == null) return;
-    final prefs = await SharedPreferences.getInstance();
+    final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
     if (!mounted) return;
     setState(() {
-      _followed = (prefs.getStringList(_followKey) ?? []).contains(
-        event.artist.trim().toLowerCase(),
-      );
+      _followed = followedArtists.contains(event.artist.trim().toLowerCase());
     });
   }
 
   Future<void> _toggleFollow(ConcertEvent event) async {
-    final prefs = await SharedPreferences.getInstance();
-    final followedArtists = (prefs.getStringList(_followKey) ?? []).toSet();
-    final artistKey = event.artist.trim().toLowerCase();
-    if (!followedArtists.add(artistKey)) followedArtists.remove(artistKey);
-    await prefs.setStringList(_followKey, followedArtists.toList());
+    final nextFollowed = !_followed;
+    await LocalProfileStore().setArtistFollowed(
+      event.artist,
+      followed: nextFollowed,
+    );
     if (mounted) {
-      setState(() => _followed = followedArtists.contains(artistKey));
+      setState(() => _followed = nextFollowed);
     }
   }
 

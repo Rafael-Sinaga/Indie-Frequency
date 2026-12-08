@@ -6,6 +6,7 @@ abstract final class AppColors {
   static const red900 = Color(0xFF7D1B26);
   static const red800 = Color(0xFFA32331);
   static const red600 = Color(0xFFC52E3E);
+  static const crimson = red600;
   static const red500 = Color(0xFFC52E3E);
   static const blue800 = Color(0xFF5D6E82);
   static const blue600 = Color(0xFF78899D);

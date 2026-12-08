@@ -12,6 +12,17 @@ const _supabasePublishableKey = String.fromEnvironment(
   'SUPABASE_PUBLISHABLE_KEY',
 );
 
+class _IndieFrequencyScrollBehavior extends MaterialScrollBehavior {
+  const _IndieFrequencyScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+  };
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -43,13 +54,7 @@ class IndieFrequencyApp extends StatelessWidget {
       title: 'Indie Frequency',
       theme: AppTheme.light,
       themeMode: ThemeMode.light,
-      scrollBehavior: const MaterialScrollBehavior().copyWith(
-        dragDevices: const {
-          PointerDeviceKind.touch,
-          PointerDeviceKind.mouse,
-          PointerDeviceKind.trackpad,
-        },
-      ),
+      scrollBehavior: const _IndieFrequencyScrollBehavior(),
       routerConfig: appRouter,
       debugShowCheckedModeBanner: false,
       builder: (context, child) {

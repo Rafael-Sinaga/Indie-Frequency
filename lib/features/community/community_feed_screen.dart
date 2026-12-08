@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,8 @@ import '../../app/theme/app_radii.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../shared/widgets/app_components.dart';
 import '../../shared/widgets/app_search_field.dart';
+import '../../shared/widgets/editorial_refresh_wrapper.dart';
+import '../../shared/widgets/spinning_vinyl_loader.dart';
 import '../profile/data/local_profile_store.dart';
 import 'data/community_feed_data.dart';
 import '../discover/data/discover_people_data.dart';
@@ -34,13 +37,17 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   final _quickPostController = TextEditingController();
   final _quickTrackController = TextEditingController();
   bool _showTrackTagInput = false;
+  CommunityAttachmentKind _quickAttachmentKind =
+      CommunityAttachmentKind.musicTrack;
   final Set<String> _liked = {};
-  final Set<String> _followedPeople = {};
   final Map<String, List<String>> _sessionComments = {};
   String _query = '';
   bool _searching = false;
   _CommunitySearchScope _searchScope = _CommunitySearchScope.all;
   String _currentUserName = 'Kamu';
+  String _currentUserHandle = '@listener';
+  List<String> _favoriteGenres = const [];
+  List<String> _followedArtists = const [];
   Uint8List? _currentUserAvatarBytes;
   late List<CommunityPost> _posts = List.of(communityPosts);
   late List<CommunityStory> _stories = communityMembers
@@ -70,20 +77,34 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   Future<void> _loadCurrentUser() async {
     final profile = await LocalProfileStore().load();
     final avatarBytes = await LocalProfileStore().loadAvatarBytes();
+    final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
+    await LocalProfileStore().loadSavedCommunityMusicPosts();
+    await LocalProfileStore().loadFollowedCommunityPeople();
     if (!mounted) return;
     setState(() {
       _currentUserName = (profile['name'] as String?)?.trim().isNotEmpty == true
           ? (profile['name'] as String).trim()
           : 'Kamu';
+      _currentUserHandle = (profile['username'] as String?)?.trim().isNotEmpty ==
+              true
+          ? (profile['username'] as String).trim()
+          : '@listener';
+      _favoriteGenres = (profile['genres'] as List?)
+              ?.whereType<String>()
+              .toList(growable: false) ??
+          const [];
+      _followedArtists = followedArtists;
       _currentUserAvatarBytes = avatarBytes;
     });
   }
 
   Future<void> _handleRefresh() async {
+    await LocalProfileStore().refresh();
     await _loadCurrentUser();
     if (!mounted) return;
     setState(() {
       _posts = List.of(_posts);
+      _stories = List.of(_stories);
     });
   }
 
@@ -121,6 +142,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
         CommunityPost(
           id: 'post-${DateTime.now().microsecondsSinceEpoch}',
           author: _currentUserName,
+          authorHandle: _currentUserHandle,
           avatarAsset: 'assets/images/profile-avatar.png',
           timestamp: 'Baru saja',
           kind: CommunityPostKind.thought,
@@ -130,13 +152,33 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
           likes: 0,
           comments: 0,
           isFollowed: true,
+          attachment: trackTag.isEmpty
+              ? null
+              : CommunityPostAttachment(
+                  kind: _quickAttachmentKind,
+                  title: trackTag,
+                  subtitle: _quickAttachmentKind ==
+                          CommunityAttachmentKind.musicTrack
+                      ? 'Kamu membagikan temuan musik'
+                      : 'Koleksi dari Kamu',
+                  meta: _quickAttachmentKind ==
+                          CommunityAttachmentKind.musicTrack
+                      ? '03:42 • SINGLE'
+                      : '6 RILISAN • KOLEKSI',
+                  coverAsset: _quickAttachmentKind ==
+                          CommunityAttachmentKind.musicTrack
+                      ? 'assets/images/wild-archive.png'
+                      : 'assets/images/velvet-static.png',
+                ),
         ),
       );
       _quickPostController.clear();
       _quickTrackController.clear();
       _showTrackTagInput = false;
+      _quickAttachmentKind = CommunityAttachmentKind.musicTrack;
     });
     FocusScope.of(context).unfocus();
+    LocalProfileStore.notifyChanged();
   }
 
   @override
@@ -149,15 +191,15 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
           _buildHeader(),
           if (_searching) _inlineSearch(),
           Expanded(
-            child: RefreshIndicator(
-              color: AppColors.primary,
-              backgroundColor: AppColors.surface,
+            child: EditorialRefreshWrapper(
               onRefresh: _handleRefresh,
               child: ListView(
                 key: ValueKey(
                   _searching ? 'community-search-results' : 'community-feed-scroll',
                 ),
-                physics: const AlwaysScrollableScrollPhysics(),
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
                 padding: EdgeInsets.fromLTRB(
                   20,
                   12,
@@ -332,6 +374,30 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
         ),
         if (_showTrackTagInput) ...[
           const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                key: const ValueKey('community-attach-track'),
+                selected: _quickAttachmentKind ==
+                    CommunityAttachmentKind.musicTrack,
+                label: const Text('Lagu'),
+                avatar: const Icon(Icons.music_note_rounded, size: 16),
+                onSelected: (_) => setState(() => _quickAttachmentKind =
+                    CommunityAttachmentKind.musicTrack),
+              ),
+              ChoiceChip(
+                key: const ValueKey('community-attach-collection'),
+                selected: _quickAttachmentKind ==
+                    CommunityAttachmentKind.collection,
+                label: const Text('Koleksi'),
+                avatar: const Icon(Icons.album_outlined, size: 16),
+                onSelected: (_) => setState(() => _quickAttachmentKind =
+                    CommunityAttachmentKind.collection),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
@@ -344,7 +410,10 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
               controller: _quickTrackController,
               style: _text(12.5, AppColors.homePrimaryText),
               decoration: InputDecoration(
-                hintText: 'Tag lagu atau artis (opsional)',
+                hintText: _quickAttachmentKind ==
+                        CommunityAttachmentKind.musicTrack
+                    ? 'Judul lagu (opsional)'
+                    : 'Nama koleksi (opsional)',
                 hintStyle: _text(12, AppColors.homeSecondaryText),
                 prefixIcon: const Icon(
                   Icons.music_note_outlined,
@@ -436,7 +505,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
             ),
           ),
           Text(
-            'SELERA SERUPA',
+            'MUSIK MATCH',
             style: _text(
               10,
               AppColors.primary,
@@ -448,156 +517,84 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
       ),
       const SizedBox(height: 10),
       SizedBox(
-        height: 164,
+        key: const ValueKey('community-affinity-section'),
+        height: 216,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          itemCount: discoverPeople.length,
+          key: const ValueKey('community-affinity-carousel'),
+          itemCount: buildMusicAffinitySuggestions(
+            favoriteGenres: _favoriteGenres.isEmpty
+                ? (LocalProfileStore.defaults['genres'] as List<String>)
+                : _favoriteGenres,
+            followedArtists: _followedArtists,
+          ).length,
           separatorBuilder: (_, _) => const SizedBox(width: 10),
           itemBuilder: (context, index) {
-            final person = discoverPeople[index];
-            final followed = _followedPeople.contains(person.username);
-            return InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () {
-                final location = Uri(
-                  path: RouteNames.publicUserProfile,
-                  queryParameters: {'username': person.username},
-                );
-                context.push(
-                  location.toString(),
-                  extra: {
-                    'followed': followed,
-                    'onFollowChanged': (bool value) {
-                      if (!mounted) return;
-                      setState(() {
-                        if (value) {
-                          _followedPeople.add(person.username);
-                        } else {
-                          _followedPeople.remove(person.username);
-                        }
-                      });
-                    },
-                  },
-                );
-              },
-              child: Container(
-                width: 168,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.homeSurface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.homeBorder),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundColor: person.avatarColor,
-                          child: Text(
-                            person.initials,
-                            style: _text(
-                              11,
-                              AppColors.ink950,
-                              weight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                person.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: _text(
-                                  13,
-                                  AppColors.homePrimaryText,
-                                  weight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                person.username,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: _text(10.5, AppColors.homeSecondaryText),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.subtle,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        person.genres.first,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _text(
-                          10,
-                          AppColors.primary,
-                          weight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 32,
-                      child: OutlinedButton(
-                        onPressed: () => setState(() {
-                          if (!_followedPeople.add(person.username)) {
-                            _followedPeople.remove(person.username);
-                          }
-                        }),
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: followed
-                              ? AppColors.homeSurface
-                              : AppColors.primary,
-                          foregroundColor: followed
-                              ? AppColors.homePrimaryText
-                              : const Color(0xFFFFFAF6),
-                          side: BorderSide(
-                            color: followed
-                                ? AppColors.homeBorder
-                                : AppColors.primary,
-                          ),
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size(0, 32),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                        child: Text(
-                          followed ? 'Mengikuti' : 'Ikuti',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            final matches = buildMusicAffinitySuggestions(
+              favoriteGenres: _favoriteGenres.isEmpty
+                  ? (LocalProfileStore.defaults['genres'] as List<String>)
+                  : _favoriteGenres,
+              followedArtists: _followedArtists,
+            );
+            final match = matches[index];
+            return _CommunityAffinityCard(
+              match: match,
+              onFollow: (followed) => _setSuggestedFollow(
+                match.person.username,
+                followed,
               ),
+              onOpen: () => _openSuggestedProfile(match.person),
             );
           },
         ),
       ),
     ],
   );
+
+  Future<void> _setSuggestedFollow(String username, bool followed) async {
+    await LocalProfileStore().setCommunityPersonFollowed(
+      username,
+      followed: followed,
+    );
+  }
+
+  void _openSuggestedProfile(DiscoverPerson person) {
+    final followed = LocalProfileStore.followedCommunityPeople.value.contains(
+      person.username.toLowerCase(),
+    );
+    final location = Uri(
+      path: RouteNames.publicUserProfile,
+      queryParameters: {'username': person.username},
+    );
+    context.push(
+      location.toString(),
+      extra: {
+        'followed': followed,
+        'onFollowChanged': (bool value) =>
+            _setSuggestedFollow(person.username, value),
+      },
+    );
+  }
+
+  Future<void> _toggleSavedMusicPost(CommunityPost post) async {
+    final record = post.toSavedMusicRecord();
+    if (record == null) return;
+    final current = await LocalProfileStore().loadSavedCommunityMusicPosts();
+    final isSaved = current.any((item) => item['postId'] == post.id);
+    final saved = await LocalProfileStore().setCommunityMusicPostSaved(
+      record,
+      saved: !isSaved,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(saved ? 'Disimpan ke Profil' : 'Dihapus dari Simpanan'),
+        ),
+      );
+  }
 
   Widget _buildEmptyState() => Padding(
     padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
@@ -779,6 +776,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     onLike: () => setState(() { if (!_liked.add(post.id)) _liked.remove(post.id); }),
     onComment: () => _showComments(post),
     onShare: () => _share(post),
+    onSave: () => _toggleSavedMusicPost(post),
   );
 
   Widget _inlineSearch() => Padding(
@@ -830,7 +828,10 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
       backgroundColor: AppColors.homeSurface,
       builder: (_) => const CreateStorySheet(),
     );
-    if (story != null && mounted) setState(() => _stories.insert(0, story));
+    if (story != null && mounted) {
+      setState(() => _stories.insert(0, story));
+      LocalProfileStore.notifyChanged();
+    }
   }
 
   void _showComments(CommunityPost post) => showModalBottomSheet<void>(
@@ -1249,7 +1250,7 @@ class _FeedTabButton extends StatelessWidget {
   );
 }
 
-class _CommunityPostCard extends StatelessWidget {
+class _CommunityPostCard extends StatefulWidget {
   const _CommunityPostCard({
     super.key,
     required this.post,
@@ -1258,6 +1259,7 @@ class _CommunityPostCard extends StatelessWidget {
     required this.onLike,
     required this.onComment,
     required this.onShare,
+    required this.onSave,
   });
   final CommunityPost post;
   final bool liked;
@@ -1265,9 +1267,19 @@ class _CommunityPostCard extends StatelessWidget {
   final VoidCallback onLike;
   final VoidCallback onComment;
   final VoidCallback onShare;
+  final Future<void> Function() onSave;
 
   @override
-  Widget build(BuildContext context) => AppSurfaceCard(
+  State<_CommunityPostCard> createState() => _CommunityPostCardState();
+}
+
+class _CommunityPostCardState extends State<_CommunityPostCard> {
+  bool _previewing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final post = widget.post;
+    return AppSurfaceCard(
     padding: EdgeInsets.zero,
     radius: AppRadii.extraLarge,
     child: Column(
@@ -1324,7 +1336,15 @@ class _CommunityPostCard extends StatelessWidget {
             ],
           ),
         ),
-        if (post.mediaAsset != null)
+        if (post.attachment != null)
+          _CommunityVinylCard(
+            postId: post.id,
+            attachment: post.attachment!,
+            spinning: _previewing,
+            onToggle: () => setState(() => _previewing = !_previewing),
+            onToggleSave: widget.onSave,
+          )
+        else if (post.mediaAsset != null)
           ClipRRect(
             child: AspectRatio(
               aspectRatio: switch (post.kind) {
@@ -1375,19 +1395,19 @@ class _CommunityPostCard extends StatelessWidget {
             children: [
               TextButton.icon(
                 key: ValueKey('community-like-${post.id}'),
-                onPressed: onLike,
+                onPressed: widget.onLike,
                 icon: Icon(
-                  liked ? Icons.favorite : Icons.favorite_border,
+                  widget.liked ? Icons.favorite : Icons.favorite_border,
                   size: 18,
-                  color: liked
+                  color: widget.liked
                       ? AppColors.primary
                       : AppColors.homeSecondaryText,
                 ),
                 label: Text(
-                  '${post.likes + (liked ? 1 : 0)}',
+                  '${post.likes + (widget.liked ? 1 : 0)}',
                   style: _text(
                     11,
-                    liked
+                    widget.liked
                         ? AppColors.homePrimaryText
                         : AppColors.homeSecondaryText,
                   ),
@@ -1395,15 +1415,15 @@ class _CommunityPostCard extends StatelessWidget {
               ),
               TextButton.icon(
                 key: ValueKey('community-comment-${post.id}'),
-                onPressed: onComment,
+                onPressed: widget.onComment,
                 icon: const Icon(Icons.chat_bubble_outline, size: 17),
-                label: Text('$commentCount'),
+                label: Text('${widget.commentCount}'),
               ),
               const Spacer(),
               IconButton(
                 key: ValueKey('community-share-${post.id}'),
                 tooltip: 'Salin untuk dibagikan',
-                onPressed: onShare,
+                onPressed: widget.onShare,
                 icon: const Icon(Icons.ios_share_outlined, size: 18),
               ),
             ],
@@ -1411,7 +1431,539 @@ class _CommunityPostCard extends StatelessWidget {
         ),
       ],
     ),
+    );
+  }
+}
+
+class _CommunityVinylCard extends StatelessWidget {
+  const _CommunityVinylCard({
+    required this.postId,
+    required this.attachment,
+    required this.spinning,
+    required this.onToggle,
+    required this.onToggleSave,
+  });
+
+  final String postId;
+  final CommunityPostAttachment attachment;
+  final bool spinning;
+  final VoidCallback onToggle;
+  final Future<void> Function() onToggleSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = attachment.meta.split('•').map((part) => part.trim()).toList();
+    final category = meta.length > 1 ? meta.last : '';
+    final detail = meta.isNotEmpty ? meta.first : attachment.meta;
+    final badge = '$category • $detail';
+
+    return Container(
+    key: ValueKey('community-vinyl-card-$postId'),
+    decoration: BoxDecoration(
+      color: AppColors.homeSurface,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: AppColors.homeBorder),
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: AspectRatio(
+        aspectRatio: 1.08,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(attachment.coverAsset, fit: BoxFit.cover),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, .46, .7, 1],
+                  colors: [
+                    Colors.transparent,
+                    Colors.transparent,
+                    Color(0xE617171D),
+                    Color(0xE617171D),
+                  ],
+                ),
+              ),
+            ),
+            Column(
+              children: [
+                Expanded(
+                  flex: 7,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 7,
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.only(
+                            topLeft: Radius.circular(22),
+                          ),
+                          child: Image.asset(
+                            attachment.coverAsset,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: double.infinity,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 4,
+                        child: ColoredBox(
+                          color: AppColors.ink950,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SpinningVinylLoader(
+                                key: ValueKey('community-vinyl-loader-$postId'),
+                                size: 88,
+                                isSpinning: spinning,
+                              ),
+                              const SizedBox(height: 3),
+                              ValueListenableBuilder<List<Map<String, dynamic>>>(
+                                valueListenable:
+                                    LocalProfileStore.savedCommunityMusicPosts,
+                                builder: (context, savedPosts, _) {
+                                  final saved = savedPosts.any(
+                                    (item) => item['postId'] == postId,
+                                  );
+                                  return IconButton(
+                                    key: ValueKey(
+                                      'community-save-post-$postId',
+                                    ),
+                                    tooltip: saved
+                                        ? 'Hapus dari Profil'
+                                        : 'Simpan ke Profil',
+                                    onPressed: onToggleSave,
+                                    visualDensity: VisualDensity.compact,
+                                    style: IconButton.styleFrom(
+                                      minimumSize: const Size(44, 40),
+                                      foregroundColor: saved
+                                          ? AppColors.crimson
+                                          : AppColors.homeSurface,
+                                      backgroundColor: saved
+                                          ? AppColors.subtle
+                                          : const Color(0x3317171D),
+                                    ),
+                                    icon: Icon(
+                                      saved
+                                          ? Icons.bookmark_rounded
+                                          : Icons.bookmark_border_rounded,
+                                      size: 22,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  flex: 4,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          attachment.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _editorial(21, AppColors.homeSurface),
+                        ),
+                        Text(
+                          attachment.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _text(12, AppColors.homeBorder),
+                        ),
+                        const Spacer(),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 132,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.red800,
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                                child: Text(
+                                  badge,
+                                  key: ValueKey(
+                                    'community-vinyl-meta-$postId',
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: _text(
+                                    9,
+                                    AppColors.homeSurface,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _FrequencyVisualizer(
+                                key: ValueKey('community-frequency-$postId'),
+                                postId: postId,
+                                isActive: spinning,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton.icon(
+                              key: ValueKey(
+                                'community-vinyl-preview-$postId',
+                              ),
+                              onPressed: onToggle,
+                              icon: Icon(
+                                spinning
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                spinning ? 'JEDA' : 'PREVIEW',
+                                style: _text(
+                                  9,
+                                  AppColors.homeSurface,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.crimson,
+                                foregroundColor: AppColors.homeSurface,
+                                minimumSize: const Size(0, 44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
   );
+  }
+}
+
+class _FrequencyVisualizer extends StatefulWidget {
+  const _FrequencyVisualizer({
+    super.key,
+    required this.postId,
+    required this.isActive,
+  });
+
+  final String postId;
+  final bool isActive;
+
+  @override
+  State<_FrequencyVisualizer> createState() => _FrequencyVisualizerState();
+}
+
+class _FrequencyVisualizerState extends State<_FrequencyVisualizer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isActive) _controller.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _FrequencyVisualizer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive == oldWidget.isActive) return;
+    if (widget.isActive) {
+      _controller.repeat();
+    } else {
+      _controller.stop();
+      _controller.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    key: ValueKey('community-frequency-visualizer-${widget.postId}'),
+    label: widget.isActive ? 'Visualizer frekuensi aktif' : 'Visualizer diam',
+    child: SizedBox(
+      height: 36,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) => CustomPaint(
+          painter: _FrequencyPainter(
+            progress: _controller.value,
+            isActive: widget.isActive,
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    ),
+  );
+}
+
+class _FrequencyPainter extends CustomPainter {
+  const _FrequencyPainter({required this.progress, required this.isActive});
+
+  final double progress;
+  final bool isActive;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const gap = 2.0;
+    final count = math.max(5, (size.width / 4).floor()).toInt();
+    final barWidth = (size.width - gap * (count - 1)) / count;
+    for (var index = 0; index < count; index++) {
+      final phase = progress * math.pi * 2 + index * .72;
+      final motion = isActive
+          ? (math.sin(phase) + 1) / 2
+          : .16 + (index % 3) * .04;
+      final height = 4 + motion * (size.height - 5);
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          index.toDouble() * (barWidth + gap),
+          (size.height - height) / 2,
+          barWidth,
+          height,
+        ),
+        const Radius.circular(2),
+      );
+      final color = index % 4 == 0 ? AppColors.crimson : AppColors.homeSurface;
+      canvas.drawRRect(rect, Paint()..color = color.withValues(alpha: .92));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FrequencyPainter oldDelegate) =>
+      progress != oldDelegate.progress || isActive != oldDelegate.isActive;
+}
+
+class _CommunityAffinityCard extends StatelessWidget {
+  const _CommunityAffinityCard({
+    required this.match,
+    required this.onFollow,
+    required this.onOpen,
+  });
+
+  final MusicAffinityMatch match;
+  final Future<void> Function(bool followed) onFollow;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 244,
+    child: Container(
+      key: ValueKey('community-affinity-card-${match.person.username}'),
+      decoration: BoxDecoration(
+        color: AppColors.homeSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.homeBorder),
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: InkWell(
+              key: ValueKey('community-suggestion-profile-${match.person.username}'),
+              onTap: onOpen,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 7),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 19,
+                          backgroundColor: match.person.avatarColor,
+                          child: Text(
+                            match.person.initials,
+                            style: _text(
+                              11,
+                              AppColors.ink950,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                match.person.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _text(
+                                  13,
+                                  AppColors.homePrimaryText,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                match.person.username,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _text(10, AppColors.homeSecondaryText),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.subtle,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${match.score}% SEFREKUENSI',
+                        key: ValueKey(
+                          'community-affinity-score-${match.person.username}',
+                        ),
+                        style: _text(
+                          9,
+                          AppColors.crimson,
+                          weight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      match.reason,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _text(
+                        10,
+                        AppColors.homeSecondaryText,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    const Spacer(),
+                    SizedBox(
+                      height: 24,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final tag in _tags)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF3EAE3),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    tag,
+                                    maxLines: 1,
+                                    style: _text(
+                                      9,
+                                      AppColors.homePrimaryText,
+                                      weight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: ValueListenableBuilder<List<String>>(
+              valueListenable: LocalProfileStore.followedCommunityPeople,
+              builder: (context, followedPeople, _) {
+                final isFollowed = followedPeople.contains(
+                  match.person.username.toLowerCase(),
+                );
+                return SizedBox(
+                  width: double.infinity,
+                  height: 36,
+                  child: isFollowed
+                      ? OutlinedButton(
+                          key: ValueKey(
+                            'community-suggestion-follow-${match.person.username}',
+                          ),
+                          onPressed: () => onFollow(false),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.homePrimaryText,
+                            side: const BorderSide(color: AppColors.homeBorder),
+                            padding: EdgeInsets.zero,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: const Text('Mengikuti'),
+                        )
+                      : FilledButton(
+                          key: ValueKey(
+                            'community-suggestion-follow-${match.person.username}',
+                          ),
+                          onPressed: () => onFollow(true),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.crimson,
+                            foregroundColor: AppColors.homeSurface,
+                            padding: EdgeInsets.zero,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: const Text('Ikuti'),
+                        ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  List<String> get _tags {
+    final tags = <String>[...match.sharedGenres, ...match.sharedArtists];
+    return tags.isEmpty ? [match.person.listeningVibe] : tags;
+  }
 }
 
 TextStyle _text(

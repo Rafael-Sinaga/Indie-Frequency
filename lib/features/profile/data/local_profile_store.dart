@@ -8,8 +8,14 @@ class LocalProfileStore {
   static const _avatarKey = 'demo_profile_avatar_b64';
   static const followedArtistsKey = 'followed_demo_artists';
   static const savedCollectionsKey = 'saved_demo_collections';
+  static const savedCommunityMusicPostsKey = 'saved_community_music_posts';
+  static const followedCommunityPeopleKey = 'followed_community_people';
   static const journalKey = 'demo_music_journal';
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+  static final ValueNotifier<List<Map<String, dynamic>>>
+  savedCommunityMusicPosts = ValueNotifier(const []);
+  static final ValueNotifier<List<String>> followedCommunityPeople =
+      ValueNotifier(const []);
   static const defaults = <String, Object>{
     'name': 'Indie Listener',
     'username': '@listener',
@@ -18,6 +24,19 @@ class LocalProfileStore {
     'genres': ['Psych Rock', 'Dream Pop'],
     'favoriteArtists': ['Low Hums', 'Soren'],
   };
+
+  static void notifyChanged() => revision.value++;
+
+  Future<void> refresh() async {
+    await load();
+    await loadAvatarBytes();
+    await loadFollowedArtistNames();
+    await loadSavedCollectionNames();
+    await loadSavedCommunityMusicPosts();
+    await loadFollowedCommunityPeople();
+    await loadJournalEntries();
+    notifyChanged();
+  }
 
   Future<Map<String, dynamic>> load() async {
     final preferences = await SharedPreferences.getInstance();
@@ -34,7 +53,7 @@ class LocalProfileStore {
     final preferences = await SharedPreferences.getInstance();
     final current = await load();
     await preferences.setString(_key, jsonEncode({...current, ...profile}));
-    revision.value++;
+    notifyChanged();
   }
 
   Future<Uint8List?> loadAvatarBytes() async {
@@ -51,17 +70,138 @@ class LocalProfileStore {
   Future<void> saveAvatarBytes(Uint8List bytes) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_avatarKey, base64Encode(bytes));
-    revision.value++;
+    notifyChanged();
   }
 
   Future<List<String>> loadFollowedArtistNames() async {
     final preferences = await SharedPreferences.getInstance();
-    return preferences.getStringList(followedArtistsKey) ?? const [];
+    final current = preferences.getStringList(followedArtistsKey) ?? const [];
+    final names = <String>{};
+    for (final name in current) {
+      final normalized = name.trim().toLowerCase();
+      if (normalized.isNotEmpty) names.add(normalized);
+    }
+    final result = names.toList(growable: false);
+    if (!listEquals(current, result)) {
+      await preferences.setStringList(followedArtistsKey, result);
+      notifyChanged();
+    }
+    return result;
+  }
+
+  Future<bool> setArtistFollowed(String name, {required bool followed}) async {
+    final normalized = name.trim().toLowerCase();
+    if (normalized.isEmpty) return false;
+
+    final preferences = await SharedPreferences.getInstance();
+    final current = preferences.getStringList(followedArtistsKey) ?? const [];
+    final names = <String>{
+      for (final value in current)
+        if (value.trim().isNotEmpty) value.trim().toLowerCase(),
+    };
+    final wasFollowed = names.contains(normalized);
+    if (followed) {
+      names.add(normalized);
+    } else {
+      names.remove(normalized);
+    }
+    final result = names.toList(growable: false);
+    if (wasFollowed != followed || !listEquals(current, result)) {
+      await preferences.setStringList(followedArtistsKey, result);
+      notifyChanged();
+    }
+    return followed;
   }
 
   Future<List<String>> loadSavedCollectionNames() async {
     final preferences = await SharedPreferences.getInstance();
     return preferences.getStringList(savedCollectionsKey) ?? const [];
+  }
+
+  Future<List<Map<String, dynamic>>> loadSavedCommunityMusicPosts() async {
+    final preferences = await SharedPreferences.getInstance();
+    final raw = preferences.getString(savedCommunityMusicPostsKey);
+    if (raw == null || raw.isEmpty) {
+      savedCommunityMusicPosts.value = const [];
+      return const [];
+    }
+
+    try {
+      final seen = <String>{};
+      final items = (jsonDecode(raw) as List)
+          .whereType<Map>()
+          .map((entry) => Map<String, dynamic>.from(entry))
+          .where((entry) {
+            final id = (entry['postId'] as String? ?? '').trim();
+            return id.isNotEmpty && seen.add(id);
+          })
+          .toList(growable: false);
+      savedCommunityMusicPosts.value = List.unmodifiable(items);
+      if (items.length != (jsonDecode(raw) as List).length) {
+        await preferences.setString(savedCommunityMusicPostsKey, jsonEncode(items));
+      }
+      return items;
+    } on FormatException {
+      savedCommunityMusicPosts.value = const [];
+      return const [];
+    } on TypeError {
+      savedCommunityMusicPosts.value = const [];
+      return const [];
+    }
+  }
+
+  Future<bool> setCommunityMusicPostSaved(
+    Map<String, dynamic> post, {
+    required bool saved,
+  }) async {
+    final id = (post['postId'] as String? ?? '').trim();
+    if (id.isEmpty) return false;
+
+    final preferences = await SharedPreferences.getInstance();
+    final current = await loadSavedCommunityMusicPosts();
+    final next = current.where((item) => item['postId'] != id).toList();
+    if (saved) next.insert(0, Map<String, dynamic>.from(post));
+    await preferences.setString(savedCommunityMusicPostsKey, jsonEncode(next));
+    savedCommunityMusicPosts.value = List.unmodifiable(next);
+    notifyChanged();
+    return saved;
+  }
+
+  Future<List<String>> loadFollowedCommunityPeople() async {
+    final preferences = await SharedPreferences.getInstance();
+    final current = preferences.getStringList(followedCommunityPeopleKey) ??
+        const <String>[];
+    final seen = <String>{};
+    final people = current
+        .map((username) => username.trim().toLowerCase())
+        .where((username) => username.isNotEmpty && seen.add(username))
+        .toList(growable: false);
+    followedCommunityPeople.value = List.unmodifiable(people);
+    if (!listEquals(current, people)) {
+      await preferences.setStringList(followedCommunityPeopleKey, people);
+    }
+    return people;
+  }
+
+  Future<bool> setCommunityPersonFollowed(
+    String username, {
+    required bool followed,
+  }) async {
+    final normalized = username.trim().toLowerCase();
+    if (normalized.isEmpty) return false;
+    final preferences = await SharedPreferences.getInstance();
+    final current = await loadFollowedCommunityPeople();
+    final people = current.toSet();
+    if (followed) {
+      people.add(normalized);
+    } else {
+      people.remove(normalized);
+    }
+    final next = people.toList(growable: false);
+    await preferences.setStringList(followedCommunityPeopleKey, next);
+    followedCommunityPeople.value = List.unmodifiable(next);
+    notifyChanged();
+    return followed;
   }
 
   Future<List<Map<String, dynamic>>> loadJournalEntries() async {

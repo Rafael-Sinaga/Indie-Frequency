@@ -9,8 +9,10 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/motion/app_motion.dart';
 import '../../../shared/widgets/app_loading_image.dart';
+import '../../../shared/widgets/editorial_refresh_wrapper.dart';
 import '../../profile/ticket_navigation.dart';
 import '../../concerts/data/concert_demo_data.dart';
+import '../../concerts/data/demo_booking_store.dart';
 import '../../profile/data/local_profile_store.dart';
 
 enum _HomeConcertSort { soonest }
@@ -27,7 +29,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _refreshTick = 0;
 
   Future<void> _handleRefresh() async {
-    await LocalProfileStore().load();
+    await LocalProfileStore().refresh();
+    await DemoBookingStore().getBookings();
     if (!mounted) return;
     setState(() => _refreshTick++);
   }
@@ -38,13 +41,13 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: AppColors.homeBackground,
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          backgroundColor: AppColors.surface,
+        child: EditorialRefreshWrapper(
           onRefresh: _handleRefresh,
           child: ListView(
             key: ValueKey('home-feed-$_refreshTick'),
-            physics: const AlwaysScrollableScrollPhysics(),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
             padding: EdgeInsets.fromLTRB(
               20,
               24,

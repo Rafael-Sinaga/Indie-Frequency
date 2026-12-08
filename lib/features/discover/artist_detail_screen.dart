@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../profile/data/local_profile_store.dart';
 import 'data/demo_artist_data.dart';
 import '../concerts/data/concert_demo_data.dart';
 
@@ -24,7 +25,6 @@ class ArtistDetailScreen extends StatefulWidget {
 }
 
 class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
-  static const _followKey = 'followed_demo_artists';
   static const _collectionOptions = <String>[
     'The Midnight Echoes',
     'Gitar Fuzz Larut Malam',
@@ -57,12 +57,11 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   }
 
   Future<void> _loadState() async {
+    final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _followed = (prefs.getStringList(_followKey) ?? [])
-          .map((name) => name.trim().toLowerCase())
-          .contains(_artistKey);
+      _followed = followedArtists.contains(_artistKey);
       _saved = _collectionOptions.any(
         (collection) =>
             (prefs.getStringList(_artistCollectionKey(collection)) ?? []).any(
@@ -77,14 +76,12 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
       'demo_artist_collection_${Uri.encodeComponent(collection)}';
 
   Future<void> _toggleFollow() async {
-    final prefs = await SharedPreferences.getInstance();
-    final names = (prefs.getStringList(_followKey) ?? [])
-        .map((name) => name.trim().toLowerCase())
-        .where((name) => name.isNotEmpty)
-        .toSet();
-    if (!names.add(_artistKey)) names.remove(_artistKey);
-    await prefs.setStringList(_followKey, names.toList());
-    if (mounted) setState(() => _followed = names.contains(_artistKey));
+    final nextFollowed = !_followed;
+    await LocalProfileStore().setArtistFollowed(
+      widget.name,
+      followed: nextFollowed,
+    );
+    if (mounted) setState(() => _followed = nextFollowed);
   }
 
   Future<void> _saveToCollection(String collection) async {

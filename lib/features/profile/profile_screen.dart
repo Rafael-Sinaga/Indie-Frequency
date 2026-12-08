@@ -13,6 +13,7 @@ import '../concerts/data/concert_demo_data.dart';
 import '../concerts/data/demo_booking_store.dart';
 import 'data/local_profile_store.dart';
 import 'data/local_collection_data.dart';
+import '../../shared/widgets/editorial_refresh_wrapper.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -30,6 +31,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _profile = _store.load();
     _loadAvatar();
+    _store.loadSavedCommunityMusicPosts();
   }
 
   Future<void> _loadAvatar() async {
@@ -39,12 +41,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _handleRefresh() async {
-    final nextProfile = _store.load();
+    await _store.refresh();
+    final nextProfile = await _store.load();
     final bytes = await _store.loadAvatarBytes();
-    await nextProfile;
+    await DemoBookingStore().getBookings();
     if (!mounted) return;
     setState(() {
-      _profile = nextProfile;
+      _profile = Future.value(nextProfile);
       _avatarBytes = bytes;
     });
   }
@@ -73,12 +76,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   .where((genre) => genre.trim().isNotEmpty)
                   .toList() ??
               const <String>[];
-          return RefreshIndicator(
-            color: AppColors.primary,
-            backgroundColor: AppColors.surface,
+          return EditorialRefreshWrapper(
             onRefresh: _handleRefresh,
             child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
               padding: EdgeInsets.fromLTRB(
                 20,
                 22,
@@ -180,61 +183,153 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              FutureBuilder<List<String>>(
-                future: _store.loadFollowedArtistNames(),
-                builder: (context, state) {
-                  final artists = resolveFollowedDemoArtists(
-                    state.data ?? const <String>[],
-                  );
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 18),
-                      _sectionTitle('ARTIS DIIKUTI'),
-                      const SizedBox(height: 8),
-                      if (artists.isEmpty)
-                        Text(
-                          'Artis yang diikuti akan muncul di sini.',
-                          style: _body(12, AppColors.homeSecondaryText),
-                        )
-                      else
-                        Column(
-                          children: artists
-                              .map(
-                                (artist) => ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: CircleAvatar(
-                                    backgroundImage: AssetImage(artist.image),
+              ValueListenableBuilder<int>(
+                valueListenable: LocalProfileStore.revision,
+                builder: (context, _, _) => FutureBuilder<List<String>>(
+                  future: _store.loadFollowedArtistNames(),
+                  builder: (context, state) {
+                    final seen = <String>{};
+                    final artists = (state.data ?? const <String>[])
+                        .where((name) {
+                          final normalized = name.trim().toLowerCase();
+                          return normalized.isNotEmpty &&
+                              seen.add(normalized);
+                        })
+                        .toList(growable: false);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 18),
+                        _sectionTitle('ARTIS DIIKUTI'),
+                        const SizedBox(height: 8),
+                        if (artists.isEmpty)
+                          Text(
+                            'Artis yang diikuti akan muncul di sini.',
+                            style: _body(12, AppColors.homeSecondaryText),
+                          )
+                        else
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: artists.map((name) {
+                              final artist =
+                                  demoArtistProfiles[name.trim().toLowerCase()];
+                              final displayName =
+                                  artist?.name ?? _formatArtistName(name);
+                              final genre = artist?.genre ?? 'Artis indie';
+                              return InkWell(
+                                key: ValueKey(
+                                  'profile-followed-artist-${name.trim().toLowerCase()}',
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () => context.push(
+                                  '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(displayName)}&genre=${Uri.encodeQueryComponent(genre)}',
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    7,
+                                    6,
+                                    12,
+                                    6,
                                   ),
-                                  title: Text(
-                                    artist.name,
-                                    style: _body(
-                                      13,
-                                      AppColors.homePrimaryText,
-                                      weight: FontWeight.w700,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.homeSurface,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: AppColors.homeBorder,
                                     ),
                                   ),
-                                  subtitle: Text(
-                                    artist.genre,
-                                    style: _body(
-                                      11,
-                                      AppColors.homeSecondaryText,
-                                    ),
-                                  ),
-                                  trailing: const Icon(
-                                    Icons.chevron_right,
-                                    color: AppColors.homeAccent,
-                                  ),
-                                  onTap: () => context.push(
-                                    '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(artist.name)}&genre=${Uri.encodeQueryComponent(artist.genre)}',
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 14,
+                                        backgroundColor:
+                                            AppColors.brandSubtleLight,
+                                        backgroundImage: artist == null
+                                            ? null
+                                            : AssetImage(artist.image),
+                                        child: artist == null
+                                            ? Text(
+                                                _artistInitials(displayName),
+                                                style: _body(
+                                                  9,
+                                                  AppColors.primary,
+                                                  weight: FontWeight.w700,
+                                                ),
+                                              )
+                                            : null,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 180,
+                                        ),
+                                        child: Text(
+                                          displayName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: _body(
+                                            12,
+                                            AppColors.homePrimaryText,
+                                            weight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 16,
+                                        color: AppColors.homeAccent,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              )
-                              .toList(growable: false),
+                              );
+                            }).toList(growable: false),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              ValueListenableBuilder<List<Map<String, dynamic>>>(
+                valueListenable: LocalProfileStore.savedCommunityMusicPosts,
+                builder: (context, savedPosts, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 18),
+                    _sectionTitle('MUSIK & POSTINGAN TERSIMPAN'),
+                    const SizedBox(height: 8),
+                    if (savedPosts.isEmpty)
+                      Text(
+                        'Musik dan postingan yang disimpan akan muncul di sini.',
+                        style: _body(12, AppColors.homeSecondaryText),
+                      )
+                    else
+                      for (final post in savedPosts)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _SavedCommunityPostTile(
+                            post: post,
+                            onRemove: () async {
+                              await _store.setCommunityMusicPostSaved(
+                                post,
+                                saved: false,
+                              );
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Dihapus dari Simpanan'),
+                                  ),
+                                );
+                            },
+                          ),
                         ),
-                    ],
-                  );
-                },
+                  ],
+                ),
               ),
               FutureBuilder<List<String>>(
                 future: _store.loadSavedCollectionNames(),
@@ -287,19 +382,88 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 subtitle: 'Lihat dan simpan koleksi publik',
                 onTap: () => _open(RouteNames.savedCollections),
               ),
-              const SizedBox(height: 22),
-              _sectionTitle('AKUN & PREFERENSI'),
-              const SizedBox(height: 9),
-              _MenuTile(
-                icon: Icons.tune_rounded,
-                title: 'Preferensi musik',
-                subtitle: 'Atur genre yang kamu sukai',
-                onTap: () => _open(RouteNames.musicPreferences),
-              ),
             ],
           ),
         );
         },
+      ),
+    ),
+  );
+}
+
+class _SavedCommunityPostTile extends StatelessWidget {
+  const _SavedCommunityPostTile({
+    required this.post,
+    required this.onRemove,
+  });
+
+  final Map<String, dynamic> post;
+  final VoidCallback onRemove;
+
+  String _textValue(String key) => post[key] as String? ?? '';
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: AppColors.homeSurface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.homeBorder),
+    ),
+    child: ListTile(
+      key: ValueKey('profile-saved-music-${_textValue('postId')}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.asset(
+          _textValue('coverAsset'),
+          width: 54,
+          height: 54,
+          fit: BoxFit.cover,
+        ),
+      ),
+      title: Text(
+        _textValue('title'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: _body(13, AppColors.homePrimaryText, weight: FontWeight.w700),
+      ),
+      subtitle: Text(
+        '${_textValue('subtitle')} • ${_textValue('sharedByHandle')}\n${_textValue('meta')}',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: _body(10, AppColors.homeSecondaryText),
+      ),
+      trailing: IconButton(
+        key: ValueKey('profile-unsave-music-${_textValue('postId')}'),
+        tooltip: 'Hapus dari simpanan',
+        onPressed: onRemove,
+        icon: const Icon(Icons.bookmark_rounded, color: AppColors.crimson),
+      ),
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: AppColors.homeSurface,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_textValue('title'), style: _display(24)),
+                const SizedBox(height: 4),
+                Text(
+                  '${_textValue('subtitle')} • ${_textValue('sharedByHandle')}',
+                  style: _body(12, AppColors.homeSecondaryText),
+                ),
+                const SizedBox(height: 10),
+                Text(_textValue('caption'), style: _body(13, AppColors.homePrimaryText)),
+                const SizedBox(height: 8),
+                Text(_textValue('meta'), style: _eyebrow()),
+              ],
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -1179,5 +1343,23 @@ TextStyle _body(
   FontWeight weight = FontWeight.w400,
 }) =>
     GoogleFonts.spaceGrotesk(fontSize: size, color: color, fontWeight: weight);
+String _formatArtistName(String name) => name
+    .trim()
+    .split(RegExp(r'\s+'))
+    .map(
+      (part) => part.isEmpty
+          ? part
+          : '${part[0].toUpperCase()}${part.substring(1)}',
+    )
+    .join(' ');
+
+String _artistInitials(String name) => name
+    .trim()
+    .split(RegExp(r'\s+'))
+    .where((part) => part.isNotEmpty)
+    .take(2)
+    .map((part) => part[0].toUpperCase())
+    .join();
+
 TextStyle _eyebrow() =>
     _body(10, AppColors.homeAccent, weight: FontWeight.w700);
