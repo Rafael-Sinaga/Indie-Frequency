@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../../core/supabase/supabase_service.dart';
 import '../../features/onboarding/onboarding_preferences.dart';
 
 class AppLoadingScreen extends StatefulWidget {
@@ -38,15 +39,22 @@ class _AppLoadingScreenState extends State<AppLoadingScreen>
   Future<void> _finishStartup() async {
     if (!mounted) return;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    final destination = _destination;
     if (reducedMotion) {
       _progress.value = 1;
     } else {
       await _progress.forward();
     }
-    final onboardingComplete = await destination;
+    await widget.preferences
+        .clearLegacyPersistentChoice()
+        .catchError((Object _) {});
+    final hasAuthenticatedSession = SupabaseService.currentUser != null;
+    final guestEnteredThisSession = await _destination;
     if (!mounted) return;
-    context.go(onboardingComplete ? RouteNames.home : RouteNames.welcome);
+    context.go(
+      hasAuthenticatedSession || guestEnteredThisSession
+          ? RouteNames.home
+          : RouteNames.welcome,
+    );
   }
 
   @override

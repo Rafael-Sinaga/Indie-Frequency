@@ -9,6 +9,7 @@ import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/supabase/supabase_service.dart';
+import '../onboarding/onboarding_preferences.dart';
 import '../discover/data/demo_artist_data.dart';
 import '../concerts/data/concert_demo_data.dart';
 import '../concerts/data/demo_booking_store.dart';
@@ -145,7 +146,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                               const SizedBox(height: 7),
                               Text(
-                                'Profil tersimpan di perangkat ini.',
+                                SupabaseService.currentUser != null
+                                    ? 'Profil tersinkron dengan akunmu.'
+                                    : LocalProfileStore.isGuestSessionActive
+                                    ? 'Mode tamu · tersimpan di perangkat ini.'
+                                    : 'Profil lokal di perangkat ini.',
                                 style: _eyebrow(),
                               ),
                             ],
@@ -184,6 +189,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ],
                           ),
                         ),
+                      ),
+                    if (SupabaseService.currentUser != null)
+                      TextButton.icon(
+                        onPressed: () async {
+                          await SupabaseService.client!.auth.signOut();
+                          await LocalAuthStore().signOut();
+                          await _store.clearGuestMode();
+                          OnboardingPreferences.resetForNewSession();
+                          if (context.mounted) {
+                            context.go(RouteNames.welcome);
+                          }
+                        },
+                        icon: const Icon(Icons.logout),
+                        label: const Text('Keluar dari akun'),
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: () async {
+                          await _store.clearGuestMode();
+                          await LocalAuthStore().signOut();
+                          OnboardingPreferences.resetForNewSession();
+                          if (context.mounted) {
+                            context.go(RouteNames.loginPath(RouteNames.home));
+                          }
+                        },
+                        icon: const Icon(Icons.login),
+                        label: const Text('Login / Daftar'),
                       ),
                   ],
                 ),
@@ -387,16 +419,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 subtitle: 'Lihat dan simpan koleksi publik',
                 onTap: () => _open(RouteNames.savedCollections),
               ),
-              if (SupabaseService.currentUser != null)
-                TextButton.icon(
-                  onPressed: () async {
-                    await SupabaseService.client!.auth.signOut();
-                    await LocalAuthStore().signOut();
-                    if (context.mounted) context.go(RouteNames.home);
-                  },
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Keluar dari akun'),
-                ),
             ],
           ),
         );

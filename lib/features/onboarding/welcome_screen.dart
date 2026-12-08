@@ -5,6 +5,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../../core/supabase/supabase_service.dart';
+import '../profile/data/local_profile_store.dart';
+import 'local_auth_store.dart';
 import '../../shared/widgets/app_loading_image.dart';
 import 'onboarding_preferences.dart';
 
@@ -45,7 +48,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await widget.preferences.markComplete();
+      if (!login && SupabaseService.currentUser == null) {
+        await widget.preferences.markComplete();
+        await LocalProfileStore().enterGuestMode();
+        await LocalAuthStore().signOut();
+      }
       if (!mounted) return;
       if (login) {
         context.push(RouteNames.login);
@@ -242,12 +249,14 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'Mulai Jelajah',
-                                  style: GoogleFonts.spaceGrotesk(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.ink950,
+                                Expanded(
+                                  child: Text(
+                                    'Lanjut sebagai Guest',
+                                    style: GoogleFonts.spaceGrotesk(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.ink950,
+                                    ),
                                   ),
                                 ),
                                 const Icon(
@@ -273,7 +282,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                             padding: const EdgeInsets.symmetric(vertical: 3),
                           ),
                           child: Text(
-                            'Sudah punya akun? Masuk',
+                            'Login / Daftar',
                             style: GoogleFonts.spaceGrotesk(fontSize: 16),
                           ),
                         ),

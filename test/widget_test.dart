@@ -15,6 +15,7 @@ import 'package:indie_frequency/features/community/data/community_feed_data.dart
 import 'package:indie_frequency/features/community/story_viewer_screen.dart';
 import 'package:indie_frequency/features/concerts/data/concert_demo_data.dart';
 import 'package:indie_frequency/features/profile/data/local_profile_store.dart';
+import 'package:indie_frequency/core/supabase/supabase_service.dart';
 import 'package:indie_frequency/main.dart';
 import 'package:indie_frequency/shared/widgets/app_skeleton.dart';
 import 'package:indie_frequency/shared/widgets/editorial_refresh_wrapper.dart';
@@ -26,6 +27,8 @@ String _testCalendarDateKey(DateTime date) =>
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    OnboardingPreferences.resetForNewSession();
+    LocalProfileStore.resetSessionForTesting();
     appRouter.go(RouteNames.splash);
   });
 
@@ -36,22 +39,46 @@ void main() {
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'onboarding_completed': true,
+      'demo_profile': jsonEncode({
+        'name': 'Indie Listener',
+        'username': '@listener',
+        'bio': 'Profil demo lama',
+      }),
+      LocalProfileStore.followedArtistsKey: ['low hums'],
+      LocalProfileStore.savedCollectionsKey: ['The Midnight Echoes'],
+      LocalProfileStore.journalKey: jsonEncode([
+        {'title': 'Catatan lama'},
+      ]),
+    });
 
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
+    expect(SupabaseService.currentUser, isNull);
     expect(find.text('Favorit\nbarumu ada\ndi luar sana.'), findsOneWidget);
-    expect(find.text('Mulai Jelajah'), findsOneWidget);
+    expect(find.text('Lanjut sebagai Guest'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('onboarding-guest')));
     await tester.pumpAndSettle();
     expect(find.text('INDIE FREQUENCY'), findsOneWidget);
     expect(await const OnboardingPreferences().isComplete(), isTrue);
+    final guestProfile = await LocalProfileStore().load();
+    expect(guestProfile['name'], 'Tamu Indie');
+    expect(guestProfile['username'], '@guest');
+    expect(guestProfile['bio'], '');
+    expect(guestProfile['genres'], isEmpty);
+    expect(await LocalProfileStore().loadFollowedArtistNames(), isEmpty);
+    expect(await LocalProfileStore().loadSavedCollectionNames(), isEmpty);
+    expect(await LocalProfileStore().loadJournalEntries(), isEmpty);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.containsKey('onboarding_completed'), isFalse);
 
     // Re-entering the app after the guest choice routes straight to Home.
     appRouter.go(RouteNames.splash);
     await tester.pumpAndSettle();
     expect(find.text('INDIE FREQUENCY'), findsOneWidget);
-    expect(find.text('Mulai Jelajah'), findsNothing);
+    expect(find.text('Lanjut sebagai Guest'), findsNothing);
   });
 
   testWidgets('cold launch displays splash before its onboarding destination', (
@@ -75,7 +102,7 @@ void main() {
     expect(find.text('MENYIAPKAN FREKUENSI'), findsOneWidget);
 
     await tester.pumpAndSettle();
-    expect(find.text('Mulai Jelajah'), findsOneWidget);
+    expect(find.text('Lanjut sebagai Guest'), findsOneWidget);
   });
 
   testWidgets('dedicated loading screen resolves local startup state', (
@@ -86,7 +113,7 @@ void main() {
     await tester.pump();
     expect(find.text('MENYIAPKAN FREKUENSI'), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.text('Mulai Jelajah'), findsOneWidget);
+    expect(find.text('Lanjut sebagai Guest'), findsOneWidget);
   });
 
   testWidgets('skeleton shimmer animates and respects reduced motion', (
@@ -179,6 +206,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('onboarding-login')));
     await tester.pumpAndSettle();
+    expect(await const OnboardingPreferences().isComplete(), isFalse);
     expect(find.text('Masuk'), findsOneWidget);
     await tester.tap(find.text('Buat akun'));
     await tester.pumpAndSettle();
@@ -186,7 +214,7 @@ void main() {
     expect(find.text('Buat akun'), findsOneWidget);
   });
 
-  testWidgets('guest ticket shortcut redirects through local login', (
+  testWidgets('guest ticket shortcut requires a Supabase session', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -217,21 +245,67 @@ void main() {
     await tester.enterText(fields.at(1), 'password123');
     await tester.tap(find.text('MASUK'));
     await tester.pumpAndSettle();
-    expect(find.text('TIKET SAYA'), findsOneWidget);
+    expect(find.text('INDIE FREQUENCY'), findsOneWidget);
+    expect(find.text('TIKET SAYA'), findsNothing);
+    expect(
+      find.text(
+        'Login / Daftar belum tersedia saat offline. Lanjutkan sebagai Guest.',
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('returning user skips onboarding after splash', (tester) async {
+  testWidgets('persisted guest flag does not skip onboarding after restart', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    OnboardingPreferences.resetForNewSession();
+    LocalProfileStore.resetSessionForTesting();
     appRouter.go(RouteNames.splash);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
-    expect(find.text('INDIE FREQUENCY'), findsOneWidget);
-    expect(find.text('Mulai Jelajah'), findsNothing);
+    expect(find.text('Lanjut sebagai Guest'), findsOneWidget);
+    expect(find.text('Login / Daftar'), findsOneWidget);
+  });
+
+  testWidgets('guest profile shows guest identity and can open Login', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onboarding-guest')));
+    await tester.pumpAndSettle();
+
+    appRouter.go(RouteNames.profile);
+    await tester.pumpAndSettle();
+    expect(find.text('Tamu Indie'), findsOneWidget);
+    expect(find.text('@guest'), findsOneWidget);
+    expect(find.text('Menemukan frekuensi baru setiap hari.'), findsNothing);
+    expect(LocalProfileStore.isGuestSessionActive, isTrue);
+
+    final loginButton = find.text('Login / Daftar').last;
+    expect(loginButton, findsOneWidget);
+    await tester.tap(loginButton);
+    await tester.pumpAndSettle();
+    expect(LocalProfileStore.isGuestSessionActive, isFalse);
+    expect(find.text('Masuk'), findsOneWidget);
+    expect(
+      appRouter.routeInformationProvider.value.uri.path,
+      RouteNames.login,
+    );
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lanjut sebagai Guest'), findsOneWidget);
+    expect(
+      appRouter.routeInformationProvider.value.uri.path,
+      RouteNames.welcome,
+    );
   });
 
   testWidgets('IndieFrequencyApp renders all primary routes', (tester) async {
-    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    SharedPreferences.setMockInitialValues({});
+    OnboardingPreferences.markGuestForTesting();
     appRouter.go(RouteNames.splash);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
@@ -1801,6 +1875,48 @@ void main() {
     ).isSpinning, isTrue);
     await tester.pump(const Duration(milliseconds: 120));
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<AnimatedOpacity>(
+        find.byKey(const ValueKey('editorial-refresh-overlay')),
+      ).opacity,
+      0,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reading down does not trigger pull-to-refresh', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    var refreshCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EditorialRefreshWrapper(
+            onRefresh: () async {
+              refreshCount++;
+            },
+            child: ListView(
+              controller: controller,
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              children: [
+                for (var index = 0; index < 12; index++)
+                  SizedBox(height: 120, child: Text('Item $index')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final list = find.byType(ListView);
+    await tester.drag(list, const Offset(0, -240));
+    await tester.pumpAndSettle();
+    expect(controller.position.pixels, greaterThan(0));
+    expect(refreshCount, 0);
     expect(
       tester.widget<AnimatedOpacity>(
         find.byKey(const ValueKey('editorial-refresh-overlay')),

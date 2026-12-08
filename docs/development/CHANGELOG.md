@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-08 — Session-only guest mode and clean profile identity
+
+- Guest entry is now in-memory only; startup clears the legacy persisted bypass and requires either an active Supabase session or a guest choice from the current process.
+- Guest entry clears stale local profile/saved state and shows `Tamu Indie` / `@guest`. Profile login and sign-out return to the auth flow; local demo credentials no longer grant Ticket access or route offline users into Home.
+- Verification: `flutter analyze --no-pub` clean; all 51 tests pass.
+
+## 2026-12-08 — Onboarding routing and refresh gesture guard
+
+- Welcome now persists onboarding completion only when the user enters guest mode; startup still bypasses Welcome for a live Supabase session or an existing guest choice.
+- Pull-to-refresh now tracks a vertical drag from the top, resets when the gesture scrolls into content, and requires a 72 px downward pull before showing the drag state. Kept the existing overlay and minimum display duration.
+- Verification: `flutter analyze --no-pub` clean; all 50 widget and data tests pass, including unauthenticated Welcome and normal content-scroll cases.
+
 ## 2026-12-08 — Supabase auth and profile sync
 
 - Added guarded Supabase initialization with support for `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_ANON_KEY`; guest/local mode remains available when config is absent or initialization fails.

@@ -24,9 +24,69 @@ class EditorialRefreshWrapper extends StatefulWidget {
 
 class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper> {
   bool _showOverlay = false;
+  bool _trackingTopPull = false;
+  double _topPullDistance = 0;
+
+  bool _acceptRefreshNotification(ScrollNotification notification) {
+    final customPredicate = widget.notificationPredicate;
+    if (customPredicate != null && !customPredicate(notification)) return false;
+    if (customPredicate == null && notification.depth > 1) return false;
+    if (notification.metrics.axis != Axis.vertical) return false;
+
+    if (notification is ScrollStartNotification) {
+      _trackingTopPull = notification.dragDetails != null &&
+          notification.metrics.pixels <= notification.metrics.minScrollExtent;
+      _topPullDistance = 0;
+      return _trackingTopPull;
+    }
+
+    if (notification is ScrollEndNotification) {
+      _resetTopPull();
+      return true;
+    }
+    if (!_trackingTopPull) return false;
+    if (notification.metrics.pixels > notification.metrics.minScrollExtent) {
+      final isReadingScroll = notification is ScrollUpdateNotification &&
+          notification.dragDetails != null &&
+          (notification.scrollDelta ?? 0) > 0;
+      _resetTopPull();
+      // Forward the reversing delta so RefreshIndicator can unwind its own
+      // drag progress before the end notification cancels the gesture.
+      return isReadingScroll;
+    }
+
+    if (notification is ScrollUpdateNotification) {
+      final delta = notification.scrollDelta ?? 0;
+      if (notification.dragDetails != null && delta > 0) {
+        _resetTopPull();
+        return true;
+      }
+      if (notification.dragDetails != null && delta < 0) {
+        _topPullDistance += -delta;
+      }
+      return true;
+    }
+
+    if (notification is OverscrollNotification) {
+      if (notification.overscroll >= 0) {
+        _resetTopPull();
+        return false;
+      }
+      _topPullDistance += -notification.overscroll;
+      return true;
+    }
+
+    return true;
+  }
+
+  void _resetTopPull() {
+    _trackingTopPull = false;
+    _topPullDistance = 0;
+  }
 
   void _handleStatus(RefreshIndicatorStatus? status) {
-    final show = status == RefreshIndicatorStatus.drag ||
+    final show = (status == RefreshIndicatorStatus.drag &&
+            _topPullDistance >= 72) ||
         status == RefreshIndicatorStatus.armed ||
         status == RefreshIndicatorStatus.snap ||
         status == RefreshIndicatorStatus.refresh;
@@ -47,11 +107,10 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper> {
     fit: StackFit.expand,
     children: [
       RefreshIndicator.noSpinner(
+        triggerMode: RefreshIndicatorTriggerMode.onEdge,
         onRefresh: _refreshWithMinimumDuration,
         onStatusChange: _handleStatus,
-        notificationPredicate:
-            widget.notificationPredicate ??
-            (notification) => notification.depth <= 1,
+        notificationPredicate: _acceptRefreshNotification,
         child: widget.child,
       ),
       IgnorePointer(

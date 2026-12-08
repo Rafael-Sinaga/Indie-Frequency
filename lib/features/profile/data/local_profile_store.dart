@@ -13,6 +13,8 @@ class LocalProfileStore {
   static const savedCommunityMusicPostsKey = 'saved_community_music_posts';
   static const followedCommunityPeopleKey = 'followed_community_people';
   static const journalKey = 'demo_music_journal';
+  static bool _guestSessionActive = false;
+  static bool get isGuestSessionActive => _guestSessionActive;
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
   static final ValueNotifier<List<Map<String, dynamic>>>
   savedCommunityMusicPosts = ValueNotifier(const []);
@@ -26,6 +28,45 @@ class LocalProfileStore {
     'genres': ['Psych Rock', 'Dream Pop'],
     'favoriteArtists': ['Low Hums', 'Soren'],
   };
+  static const guestDefaults = <String, Object>{
+    'name': 'Tamu Indie',
+    'username': '@guest',
+    'bio': '',
+    'location': '',
+    'genres': <String>[],
+    'favoriteArtists': <String>[],
+  };
+
+  Future<void> enterGuestMode() async {
+    if (SupabaseService.currentUser != null) return;
+    _guestSessionActive = true;
+    await _resetToGuestIdentity();
+  }
+
+  Future<void> clearGuestMode() async {
+    _guestSessionActive = false;
+    await _resetToGuestIdentity();
+  }
+
+  Future<void> _resetToGuestIdentity() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_key, jsonEncode(guestDefaults));
+    for (final key in const [
+      _avatarKey,
+      followedArtistsKey,
+      savedCollectionsKey,
+      savedCommunityMusicPostsKey,
+      followedCommunityPeopleKey,
+      journalKey,
+    ]) {
+      await preferences.remove(key);
+    }
+    savedCommunityMusicPosts.value = const [];
+    followedCommunityPeople.value = const [];
+    notifyChanged();
+  }
+
+  static void resetSessionForTesting() => _guestSessionActive = false;
 
   static void notifyChanged() => revision.value++;
 

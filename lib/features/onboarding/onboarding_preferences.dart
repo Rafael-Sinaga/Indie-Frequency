@@ -1,19 +1,22 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Stores the one-time onboarding choice on the current device.
+/// Keeps the guest choice for the active process only.
 class OnboardingPreferences {
-  const OnboardingPreferences({this.preferences});
+  const OnboardingPreferences();
 
-  static const _completedKey = 'onboarding_completed';
-  final SharedPreferences? preferences;
+  static const _legacyPersistentChoiceKey = 'onboarding_completed';
+  static bool _guestEnteredThisSession = false;
 
-  Future<bool> isComplete() async {
-    final store = preferences ?? await SharedPreferences.getInstance();
-    return store.getBool(_completedKey) ?? false;
+  Future<bool> isComplete() async => _guestEnteredThisSession;
+
+  Future<void> markComplete() async => _guestEnteredThisSession = true;
+
+  Future<void> clearLegacyPersistentChoice() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_legacyPersistentChoiceKey);
   }
 
-  Future<void> markComplete() async {
-    final store = preferences ?? await SharedPreferences.getInstance();
-    await store.setBool(_completedKey, true);
-  }
+  static void markGuestForTesting() => _guestEnteredThisSession = true;
+
+  static void resetForNewSession() => _guestEnteredThisSession = false;
 }

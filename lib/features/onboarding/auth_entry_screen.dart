@@ -7,8 +7,9 @@ import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/supabase/supabase_service.dart';
+import '../profile/data/local_profile_store.dart';
+import 'onboarding_preferences.dart';
 import '../../shared/widgets/app_loading_image.dart';
-import 'local_auth_store.dart';
 
 class AuthEntryScreen extends StatefulWidget {
   const AuthEntryScreen({super.key, required this.isRegister, this.redirectTo});
@@ -38,23 +39,44 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
+    if (!SupabaseService.isAvailable) {
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Login / Daftar belum tersedia saat offline. Lanjutkan sebagai Guest.',
+          ),
+        ),
+      );
+      return;
+    }
     try {
-      if (SupabaseService.isAvailable) {
-        final client = SupabaseService.client!;
-        if (widget.isRegister) {
-          await client.auth.signUp(
-            email: _email.text.trim(),
-            password: _password.text,
-            data: {'display_name': _name.text.trim()},
-          );
-        } else {
-          await client.auth.signInWithPassword(
-            email: _email.text.trim(),
-            password: _password.text,
-          );
-        }
+      if (LocalProfileStore.isGuestSessionActive) {
+        await LocalProfileStore().clearGuestMode();
+        OnboardingPreferences.resetForNewSession();
+      }
+      final client = SupabaseService.client!;
+      if (widget.isRegister) {
+        await client.auth.signUp(
+          email: _email.text.trim(),
+          password: _password.text,
+          data: {'display_name': _name.text.trim()},
+        );
       } else {
-        await LocalAuthStore().signIn(_email.text);
+        await client.auth.signInWithPassword(
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+      }
+      if (SupabaseService.currentUser == null) {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Belum ada sesi akun aktif. Silakan masuk kembali.'),
+          ),
+        );
+        return;
       }
       if (!mounted) return;
       final destination = widget.redirectTo;
@@ -109,7 +131,7 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
               if (context.canPop()) {
                 context.pop();
               } else {
-                context.go(RouteNames.home);
+                context.go(RouteNames.welcome);
               }
             },
             icon: const Icon(Icons.arrow_back),
