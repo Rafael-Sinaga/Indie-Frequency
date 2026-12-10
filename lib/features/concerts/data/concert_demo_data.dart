@@ -1,3 +1,4 @@
+/// Normalized public concert event from MusicBrainz or the Supabase catalog.
 class ConcertEvent {
   const ConcertEvent({
     required this.id,
@@ -8,8 +9,8 @@ class ConcertEvent {
     required this.dateTime,
     required this.venue,
     required this.location,
-    required this.price,
-    required this.artwork,
+    this.price = 0,
+    this.posterUrl,
     this.doorsOpen,
     this.ageLimit,
     this.description,
@@ -24,55 +25,22 @@ class ConcertEvent {
   final DateTime dateTime;
   final String venue;
   final String location;
+  /// Zero means the source did not provide verified ticket pricing.
   final int price;
-  final String artwork;
+  final String? posterUrl;
   final String? doorsOpen;
   final String? ageLimit;
   final String? description;
   final String? artistDescription;
+
+  bool get hasTicketPrice => price > 0;
 }
 
-final demoConcerts = <ConcertEvent>[
-  ConcertEvent(
-    id: 'midnight-echoes',
-    title: 'The Midnight Echoes',
-    artist: 'The Midnight Echoes',
-    genre: 'Psych Rock',
-    dateLabel: '24 MAR 2027 \u00B7 20.00',
-    dateTime: DateTime(2027, 3, 24, 20),
-    venue: 'The Basement',
-    location: 'Jakarta Selatan',
-    price: 180000,
-    artwork: 'assets/images/concert-midnight-echoes.png',
-  ),
-  ConcertEvent(
-    id: 'ellis-wren',
-    title: 'Ellis Wren: Intimate Set',
-    artist: 'Ellis Wren',
-    genre: 'Alternative Folk',
-    dateLabel: '02 APR 2027 \u00B7 19.30',
-    dateTime: DateTime(2027, 4, 2, 19, 30),
-    venue: 'Neon Club',
-    location: 'Jakarta Pusat',
-    price: 150000,
-    artwork: 'assets/images/concert-ellis-wren.png',
-  ),
-  ConcertEvent(
-    id: 'soren',
-    title: 'Soren After Dark',
-    artist: 'Soren',
-    genre: 'Indie Pop',
-    dateLabel: '17 APR 2027 \u00B7 20.00',
-    dateTime: DateTime(2027, 4, 17, 20),
-    venue: 'Ruang Rilis',
-    location: 'Bandung',
-    price: 125000,
-    artwork: 'assets/images/concert-ellis-wren.png',
-  ),
-];
+/// Live events are populated by [IndieConcertService] at runtime.
+final liveConcerts = <ConcertEvent>[];
 
 ConcertEvent? concertById(String id) {
-  for (final concert in demoConcerts) {
+  for (final concert in liveConcerts) {
     if (concert.id == id) return concert;
   }
   return null;

@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
-import '../../app/theme/app_colors.dart';
 import '../../core/supabase/supabase_service.dart';
 import '../profile/data/local_profile_store.dart';
 import 'onboarding_preferences.dart';
@@ -27,6 +26,7 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
   final _password = TextEditingController();
   final _name = TextEditingController();
   bool _saving = false;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -57,16 +57,49 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
       }
       final client = SupabaseService.client!;
       if (widget.isRegister) {
-        await client.auth.signUp(
-          email: _email.text.trim(),
+        final email = _email.text.trim();
+        final displayName = _name.text.trim();
+        final username = email.split('@').first;
+        final response = await client.auth.signUp(
+          email: email,
           password: _password.text,
-          data: {'display_name': _name.text.trim()},
+          data: {'display_name': displayName},
         );
+        final user = response.user;
+        if (user != null) {
+          await LocalProfileStore().initializeAccountProfile(
+            displayName: displayName,
+            username: username,
+          );
+          try {
+            await SupabaseService.initializeProfile(
+              userId: user.id,
+              username: username,
+              displayName: displayName,
+            ).timeout(const Duration(seconds: 5));
+          } catch (_) {
+            // The trigger or a later authenticated sync can complete this write.
+          }
+        }
       } else {
+        await LocalProfileStore().initializeAccountProfile(
+          displayName: 'Tamu Indie',
+          username: '@guest',
+        );
         await client.auth.signInWithPassword(
           email: _email.text.trim(),
           password: _password.text,
         );
+        final user = SupabaseService.currentUser;
+        if (user != null) {
+          final emailPrefix = user.email?.split('@').first ?? 'listener';
+          await LocalProfileStore().initializeAccountProfile(
+            displayName:
+                user.userMetadata?['display_name'] as String? ?? 'Indie Listener',
+            username: user.userMetadata?['username'] as String? ?? emailPrefix,
+          );
+          await LocalProfileStore().syncFromRemote();
+        }
       }
       if (SupabaseService.currentUser == null) {
         if (!mounted) return;
@@ -120,11 +153,19 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
   @override
   Widget build(BuildContext context) {
     final title = widget.isRegister ? 'Buat akun' : 'Masuk';
+    const paper = Color(0xFFF7F3EB);
+    const ink = Color(0xFF181615);
+    const crimson = Color(0xFFC42537);
+    const inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(14)),
+      borderSide: BorderSide(color: Color(0x33231D19)),
+    );
     return Scaffold(
-      backgroundColor: AppColors.homeBackground,
+      backgroundColor: paper,
       appBar: AppBar(
-        backgroundColor: AppColors.homeBackground,
-        foregroundColor: AppColors.homePrimaryText,
+        backgroundColor: paper,
+        foregroundColor: ink,
+        elevation: 0,
         leading: AppPressScale(
           child: IconButton(
             onPressed: () {
@@ -141,58 +182,108 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
           children: [
-            SizedBox(
-              height: 178,
-              child: Stack(
-                fit: StackFit.expand,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: SizedBox(
+                width: double.infinity,
+                height: 190,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    AppLoadingImage(
+                      path: 'assets/images/onboarding-musician.png',
+                      fit: BoxFit.cover,
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [Color(0xC7000000), Color(0x26000000)],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 20,
+                      right: 20,
+                      bottom: 18,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'ARSIP MUSIK INDEPENDEN',
+                            style: GoogleFonts.spaceGrotesk(
+                              color: paper.withValues(alpha: .9),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'INDIE FREQUENCY',
+                            style: GoogleFonts.oswald(
+                              fontSize: 32,
+                              height: 1.1,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: .7,
+                              color: paper,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFDFBF7),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0x33231D19)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  AppLoadingImage(
-                    path: 'assets/images/onboarding-musician.png',
-                    fit: BoxFit.cover,
-                  ),
-                  const DecoratedBox(
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Color(0xE6101012)],
-                      ),
+                      color: crimson.withValues(alpha: .08),
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                  ),
-                  Positioned(
-                    left: 14,
-                    right: 14,
-                    bottom: 12,
                     child: Text(
-                      'INDIE FREQUENCY',
-                      style: GoogleFonts.oswald(
-                        fontSize: 28,
+                      widget.isRegister ? 'EDISI PENDENGAR' : 'AKSES KOMUNITAS',
+                      style: GoogleFonts.spaceGrotesk(
+                        color: crimson,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: .5,
-                        color: AppColors.warm100,
+                        letterSpacing: 1.1,
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
-            Text(
-              title,
-              style: GoogleFonts.oswald(
-                fontSize: 36,
-                color: AppColors.homePrimaryText,
-              ),
-            ),
+                  const SizedBox(height: 12),
+                  Text(
+                    title,
+                    style: GoogleFonts.oswald(
+                      fontSize: 32,
+                      height: 1.08,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
             const SizedBox(height: 8),
             Text(
               SupabaseService.isAvailable
                   ? 'Masuk atau buat akun Indie Frequency dengan email dan kata sandi.'
                   : 'Lanjutkan sebagai tamu atau gunakan akun lokal di perangkat ini; fitur server autentikasi tidak tersedia.',
               style: const TextStyle(
-                color: AppColors.homeSecondaryText,
+                color: Color(0xFF665D56),
                 height: 1.45,
               ),
             ),
@@ -205,7 +296,17 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
                     TextFormField(
                       controller: _name,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(labelText: 'Nama'),
+                      decoration: _authInputDecoration(
+                        label: 'Nama',
+                        icon: Icons.person_outline_rounded,
+                        border: inputBorder,
+                        focusedBorder: inputBorder.copyWith(
+                          borderSide: const BorderSide(
+                            color: crimson,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
                       validator: (value) =>
                           value == null || value.trim().isEmpty
                           ? 'Nama wajib diisi.'
@@ -217,7 +318,17 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Email'),
+                    decoration: _authInputDecoration(
+                      label: 'Email',
+                      icon: Icons.mail_outline_rounded,
+                      border: inputBorder,
+                      focusedBorder: inputBorder.copyWith(
+                        borderSide: const BorderSide(
+                          color: crimson,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
                     validator: (value) =>
                         value == null ||
                             !RegExp(
@@ -229,9 +340,34 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _password,
-                    obscureText: true,
+                    obscureText: _obscurePassword,
                     textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(labelText: 'Kata sandi'),
+                    decoration: _authInputDecoration(
+                      label: 'Kata sandi',
+                      icon: Icons.lock_outline_rounded,
+                      border: inputBorder,
+                      focusedBorder: inputBorder.copyWith(
+                        borderSide: const BorderSide(
+                          color: crimson,
+                          width: 1.5,
+                        ),
+                      ),
+                    ).copyWith(
+                      suffixIcon: IconButton(
+                        tooltip: _obscurePassword
+                            ? 'Tampilkan kata sandi'
+                            : 'Sembunyikan kata sandi',
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          color: const Color(0xFF746B64),
+                        ),
+                      ),
+                    ),
                     validator: (value) => value == null || value.length < 6
                         ? 'Gunakan minimal 6 karakter.'
                         : null,
@@ -240,9 +376,21 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
                   const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
+                    height: 52,
                     child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: crimson,
+                        foregroundColor: paper,
+                        shape: const StadiumBorder(),
+                        textStyle: GoogleFonts.spaceGrotesk(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: .8,
+                        ),
+                      ),
                       onPressed: _saving ? null : _submit,
-                      child: Text(
+                      child: _saving
+                          ? const CircularProgressIndicator(color: paper)
+                          : Text(
                         _saving ? 'MENYIMPANâ€¦' : title.toUpperCase(),
                       ),
                     ),
@@ -250,7 +398,12 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
                 ],
               ),
             ),
-            TextButton(
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton(
               onPressed: () => context.go(
                 widget.isRegister
                     ? RouteNames.loginPath(widget.redirectTo ?? RouteNames.home)
@@ -258,17 +411,78 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
                         widget.redirectTo ?? RouteNames.home,
                       ),
               ),
-              child: Text(
-                widget.isRegister ? 'Sudah punya akun? Masuk' : 'Buat akun',
+                child: Text(
+                  widget.isRegister ? 'Sudah punya akun? Masuk' : 'Buat akun',
+                  style: GoogleFonts.spaceGrotesk(
+                    color: ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
-            TextButton(
-              onPressed: () => context.go(RouteNames.home),
-              child: const Text('Lanjut sebagai tamu'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  const Expanded(child: Divider(color: Color(0x33231D19))),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      'atau',
+                      style: GoogleFonts.spaceGrotesk(
+                        color: const Color(0xFF756C65),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const Expanded(child: Divider(color: Color(0x33231D19))),
+                ],
+              ),
+            ),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ink,
+                  side: const BorderSide(color: Color(0x55332923)),
+                  shape: const StadiumBorder(),
+                  textStyle: GoogleFonts.spaceGrotesk(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onPressed: () async {
+                  await LocalProfileStore().enterGuestMode();
+                  if (context.mounted) context.go(RouteNames.home);
+                },
+                child: const Text('Lanjut sebagai tamu'),
+              ),
             ),
           ],
         ),
       ),
     );
   }
+
+  InputDecoration _authInputDecoration({
+    required String label,
+    required IconData icon,
+    required OutlineInputBorder border,
+    required OutlineInputBorder focusedBorder,
+  }) => InputDecoration(
+    labelText: label,
+    prefixIcon: Icon(icon, color: const Color(0xFF756C65), size: 20),
+    filled: true,
+    fillColor: const Color(0xFFFFFFFF).withValues(alpha: .68),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+    border: border,
+    enabledBorder: border,
+    focusedBorder: focusedBorder,
+    errorBorder: border.copyWith(
+      borderSide: const BorderSide(color: Color(0xFFC42537)),
+    ),
+    focusedErrorBorder: border.copyWith(
+      borderSide: const BorderSide(color: Color(0xFFC42537), width: 1.5),
+    ),
+  );
 }

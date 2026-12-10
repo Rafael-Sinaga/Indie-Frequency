@@ -246,9 +246,11 @@ class _DetailRow extends StatelessWidget {
 }
 
 String _paymentLabel(String method) => switch (method) {
+  'qris' => 'QRIS Instan · demo lokal',
+  'virtual_account' => 'Virtual Account · demo lokal',
+  'ewallet' => 'E-Wallet · demo lokal',
   'credit' => 'Kartu kredit',
   'debit' => 'Kartu debit',
-  'ewallet' => 'Dompet digital',
   _ => 'Tidak dipilih',
 };
 

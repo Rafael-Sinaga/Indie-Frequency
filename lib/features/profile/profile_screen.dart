@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../../core/auth/auth_gate.dart';
 import '../../core/supabase/supabase_service.dart';
 import '../onboarding/onboarding_preferences.dart';
 import '../discover/data/demo_artist_data.dart';
@@ -73,9 +74,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: FutureBuilder<Map<String, dynamic>>(
         future: _profile,
         builder: (context, snapshot) {
-          final profile = snapshot.data ?? LocalProfileStore.defaults;
-          final name = profile['name'] as String? ?? 'Indie Listener';
-          final username = profile['username'] as String? ?? '@listener';
+          final isGuest =
+              SupabaseService.currentUser == null &&
+              LocalProfileStore.isGuestSessionActive;
+          final profile = snapshot.data ??
+              (isGuest
+                  ? LocalProfileStore.guestDefaults
+                  : LocalProfileStore.defaults);
+          final name = profile['name'] as String? ??
+              (isGuest ? 'Tamu Indie' : 'Indie Listener');
+          final username = profile['username'] as String? ??
+              (isGuest ? '@guest' : '@listener');
+          final bio = isGuest ? '' : profile['bio'] as String? ?? '';
           final genres =
               (profile['genres'] as List?)
                   ?.whereType<String>()
@@ -101,7 +111,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Expanded(child: Text('PROFIL', style: _display(38))),
                     IconButton(
                       tooltip: 'Edit profil',
-                      onPressed: () => _open(RouteNames.profileEdit),
+                      onPressed: () {
+                        if (!requireAuthPrompt(
+                          context,
+                          redirectTo: RouteNames.profileEdit,
+                        )) {
+                          return;
+                        }
+                        _open(RouteNames.profileEdit);
+                      },
                       icon: const Icon(
                         Icons.edit_outlined,
                         color: AppColors.homeAccent,
@@ -120,15 +138,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(20),
-                            child: _avatarBytes != null
-                                ? Image.memory(
-                                    _avatarBytes!,
+                            child: isGuest || _avatarBytes == null
+                                ? Container(
+                                    key: const ValueKey('profile-guest-avatar'),
                                     width: 76,
                                     height: 76,
-                                    fit: BoxFit.cover,
+                                    color: AppColors.lightElevated,
+                                    alignment: Alignment.center,
+                                    child: Icon(
+                                      Icons.person_outline_rounded,
+                                      size: 34,
+                                      color: AppColors.warm900,
+                                    ),
                                   )
-                                : Image.asset(
-                                    'assets/images/profile-avatar.png',
+                                : Image.memory(
+                                    _avatarBytes!,
                                     width: 76,
                                     height: 76,
                                     fit: BoxFit.cover,
@@ -159,11 +183,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    Text(
-                      profile['bio'] as String? ?? '',
-                      style: _body(13, AppColors.homeSecondaryText),
-                    ),
-                    const SizedBox(height: 9),
+                    if (bio.trim().isNotEmpty) ...[
+                      Text(
+                        bio,
+                        style: _body(13, AppColors.homeSecondaryText),
+                      ),
+                      const SizedBox(height: 9),
+                    ],
                     if (genres.isEmpty)
                       Text(
                         'Belum ada preferensi genre.',
@@ -283,19 +309,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         radius: 14,
                                         backgroundColor:
                                             AppColors.brandSubtleLight,
-                                        backgroundImage: artist == null
+                                        backgroundImage: artist?.imageUrl?.trim().isNotEmpty ?? false
+                                            ? NetworkImage(artist!.imageUrl!)
+                                            : null,
+                                        child: artist?.imageUrl?.trim().isNotEmpty ?? false
                                             ? null
-                                            : AssetImage(artist.image),
-                                        child: artist == null
-                                            ? Text(
+                                            : Text(
                                                 _artistInitials(displayName),
                                                 style: _body(
                                                   9,
                                                   AppColors.primary,
                                                   weight: FontWeight.w700,
                                                 ),
-                                              )
-                                            : null,
+                                              ),
                                       ),
                                       const SizedBox(width: 8),
                                       ConstrainedBox(
@@ -350,6 +376,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: _SavedCommunityPostTile(
                             post: post,
                             onRemove: () async {
+                              if (!requireAuthPrompt(context)) return;
                               await _store.setCommunityMusicPostSaved(
                                 post,
                                 saved: false,
@@ -547,13 +574,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (SupabaseService.currentUser == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        requireAuthPrompt(context, redirectTo: RouteNames.profileEdit);
+        context.go(RouteNames.profile);
+      });
+    } else {
+      _load();
+    }
   }
 
   Future<void> _load() async {
-    final value = await _store.syncFromRemote();
+    final value = await _store.load();
     final avatarBytes = await _store.loadAvatarBytes();
     if (!mounted) return;
+    _applyProfile(value);
+    setState(() {
+      _avatarBytes = avatarBytes;
+      _loading = false;
+    });
+    _refreshProfileInBackground();
+  }
+
+  void _applyProfile(Map<String, dynamic> value) {
     _profile = value;
     _name.text = value['name'] as String;
     _username.text = value['username'] as String;
@@ -567,10 +611,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ..addAll(
         (value['favoriteArtists'] as List?)?.whereType<String>() ?? const [],
       );
-    setState(() {
-      _avatarBytes = avatarBytes;
-      _loading = false;
-    });
+  }
+
+  Future<void> _refreshProfileInBackground() async {
+    if (!SupabaseService.isAvailable || SupabaseService.currentUser == null) {
+      return;
+    }
+    try {
+      final value = await _store.syncFromRemote().timeout(
+        const Duration(seconds: 5),
+      );
+      if (!mounted || _saving) return;
+      setState(() => _applyProfile(value));
+    } catch (_) {
+      // Local profile remains available when the network is slow or unavailable.
+    }
   }
 
   Future<void> _pickAvatar(ImageSource source) async {
@@ -645,6 +700,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _save() async {
+    if (!requireAuthPrompt(context, redirectTo: RouteNames.profileEdit)) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     _profile['name'] = _name.text.trim();
@@ -655,32 +711,51 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _profile['location'] = _location.text.trim();
     _profile['genres'] = _selectedGenres.toList();
     _profile['favoriteArtists'] = _selectedArtists.toList();
+    var localSaved = false;
+    var cloudSyncFailed = false;
     try {
       await _store.save(_profile);
-      if (SupabaseService.isAvailable && SupabaseService.currentUser != null) {
-        await SupabaseService.saveProfile(_profile);
-      }
+      localSaved = true;
       if (_avatarBytes != null) {
         await _store.saveAvatarBytes(_avatarBytes!);
       }
-      if (!mounted) return;
-      _showProfileToast(
-        context,
-        SupabaseService.currentUser == null
-            ? 'Profil tersimpan di perangkat ini.'
-            : 'Profil tersimpan dan disinkronkan.',
-      );
-      context.pop();
+      if (SupabaseService.isAvailable && SupabaseService.currentUser != null) {
+        try {
+          await SupabaseService.saveProfile(_profile).timeout(
+            const Duration(seconds: 6),
+          );
+        } catch (_) {
+          cloudSyncFailed = true;
+        }
+      }
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _saving = false);
+      if (mounted) {
+        _showProfileToast(
+          context,
+          'Profil belum berhasil disimpan. Coba lagi.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (!mounted || !localSaved) return;
+    if (cloudSyncFailed) {
       _showProfileToast(
         context,
-        SupabaseService.currentUser == null
-            ? 'Profil belum berhasil disimpan. Coba lagi.'
-            : 'Profil tersimpan di perangkat, tetapi sinkronisasi gagal.',
+        'Profil tersimpan di perangkat, tetapi sinkronisasi cloud gagal.',
         isError: true,
       );
+      return;
+    }
+    _showProfileToast(
+      context,
+      SupabaseService.currentUser == null
+          ? 'Profil tersimpan di perangkat ini.'
+          : 'Profil tersimpan dan disinkronkan.',
+    );
+    if (mounted) {
+      context.pop();
     }
   }
 
@@ -705,12 +780,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     children: [
                       CircleAvatar(
                         radius: 46,
-                        backgroundImage: _avatarBytes != null
-                            ? MemoryImage(_avatarBytes!)
-                            : const AssetImage(
-                                    'assets/images/profile-avatar.png',
-                                  )
-                                  as ImageProvider,
+                        backgroundColor: AppColors.homeSurface,
+                        child:
+                            SupabaseService.currentUser != null &&
+                                _avatarBytes != null
+                            ? ClipOval(
+                                child: Image.memory(
+                                  _avatarBytes!,
+                                  width: 92,
+                                  height: 92,
+                                  fit: BoxFit.cover,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.person_outline_rounded,
+                                color: AppColors.homeSecondaryText,
+                                size: 38,
+                              ),
                       ),
                       Material(
                         color: AppColors.primary,
@@ -967,7 +1053,16 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
   @override
   void initState() {
     super.initState();
-    _bookings = DemoBookingStore().getBookings();
+    if (SupabaseService.currentUser == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        requireAuthPrompt(context, redirectTo: RouteNames.myTickets);
+        context.go(RouteNames.home);
+      });
+      _bookings = Future.value(const <ConcertBooking>[]);
+    } else {
+      _bookings = DemoBookingStore().getBookings();
+    }
   }
 
   @override
@@ -1096,6 +1191,7 @@ class _SavedCollectionsScreenState extends State<SavedCollectionsScreen> {
   }
 
   Future<void> _toggle(String name) async {
+    if (!requireAuthPrompt(context)) return;
     final next = {..._saved};
     if (!next.add(name)) next.remove(name);
     final prefs = await SharedPreferences.getInstance();
@@ -1124,7 +1220,10 @@ class _SavedCollectionsScreenState extends State<SavedCollectionsScreen> {
                 style: _body(12, AppColors.homeSecondaryText),
               ),
               const SizedBox(height: 14),
-              if (_saved.isEmpty)
+              if (_saved.isEmpty ||
+                  !localMusicCollections.any(
+                    (item) => _saved.contains(item.name),
+                  ))
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Text(

@@ -11,10 +11,17 @@ import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_radii.dart';
 import '../../app/theme/app_spacing.dart';
+import '../../core/auth/auth_gate.dart';
+import '../../core/services/indie_community_service.dart';
+import '../../core/services/indie_catalog_api_service.dart';
+import '../../core/services/taste_recommendation_service.dart';
+import '../../core/supabase/supabase_service.dart';
 import '../../shared/widgets/app_components.dart';
 import '../../shared/widgets/app_search_field.dart';
 import '../../shared/widgets/editorial_refresh_wrapper.dart';
 import '../../shared/widgets/spinning_vinyl_loader.dart';
+import '../../shared/widgets/catalog_empty_state.dart';
+import '../../shared/widgets/catalog_music_widgets.dart';
 import '../profile/data/local_profile_store.dart';
 import 'data/community_feed_data.dart';
 import '../discover/data/discover_people_data.dart';
@@ -49,29 +56,38 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   List<String> _favoriteGenres = const [];
   List<String> _followedArtists = const [];
   Uint8List? _currentUserAvatarBytes;
-  late List<CommunityPost> _posts = List.of(communityPosts);
-  late List<CommunityStory> _stories = communityMembers
-      .map(
-        (m) => CommunityStory(
-          id: 'story-${m.id}',
-          ownerId: m.id,
-          userName: m.name,
-          avatar: m.avatarAsset,
-          timestamp: 'Baru saja',
-          imageUrl: m.avatarAsset.startsWith('assets/images/artist-')
-              ? m.avatarAsset
-              : 'assets/images/wild-archive.png',
-          trackTitle: 'Blue Hour',
-          artistName: m.name,
-          caption: 'Lagu ini pas untuk malam yang tenang.',
-        ),
-      )
-      .toList();
+  List<CommunityPost> _posts = const [];
+  List<CommunityStory> _stories = const [];
+  List<UserTasteProfile> _profiles = const [];
+  List<IndieCatalogTrack> _catalogTracks = const [];
+  bool _communityLoading = true;
 
   @override
   void initState() {
     super.initState();
     _loadCurrentUser();
+    _loadCommunity();
+    _loadMusicSuggestions();
+  }
+
+  Future<void> _loadCommunity() async {
+    final values = await Future.wait([
+      IndieCommunityService.instance.fetchPosts(),
+      IndieCommunityService.instance.fetchProfiles(),
+    ]);
+    if (!mounted) return;
+    final currentId = SupabaseService.currentUser?.id;
+    setState(() {
+      _posts = values[0] as List<CommunityPost>;
+      _profiles = (values[1] as List<UserTasteProfile>).where((profile) => profile.id != currentId).toList(growable: false);
+      _communityLoading = false;
+    });
+  }
+
+  Future<void> _loadMusicSuggestions() async {
+    final catalog = await IndieCatalogApiService.instance.fetchCatalog();
+    if (!mounted) return;
+    setState(() => _catalogTracks = catalog.tracks);
   }
 
   Future<void> _loadCurrentUser() async {
@@ -99,13 +115,13 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   }
 
   Future<void> _handleRefresh() async {
-    await LocalProfileStore().refresh();
-    await _loadCurrentUser();
+    await Future.wait([
+      LocalProfileStore().refresh(),
+      _loadCurrentUser(),
+      _loadCommunity(),
+      _loadMusicSuggestions(),
+    ]);
     if (!mounted) return;
-    setState(() {
-      _posts = List.of(_posts);
-      _stories = List.of(_stories);
-    });
   }
 
   List<CommunityPost> get _visiblePosts => _posts.where((post) {
@@ -132,55 +148,31 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     super.dispose();
   }
 
-  void _publishQuickPost() {
+  Future<void> _publishQuickPost() async {
+    if (!requireAuthPrompt(context)) return;
     final text = _quickPostController.text.trim();
     if (text.isEmpty) return;
     final trackTag = _quickTrackController.text.trim();
-    setState(() {
-      _posts.insert(
-        0,
-        CommunityPost(
-          id: 'post-${DateTime.now().microsecondsSinceEpoch}',
-          author: _currentUserName,
-          authorHandle: _currentUserHandle,
-          avatarAsset: 'assets/images/profile-avatar.png',
-          timestamp: 'Baru saja',
-          kind: CommunityPostKind.thought,
-          caption: text,
-          mediaAsset: null,
-          mediaTitle: trackTag.isEmpty ? null : trackTag,
-          likes: 0,
-          comments: 0,
-          isFollowed: true,
-          attachment: trackTag.isEmpty
-              ? null
-              : CommunityPostAttachment(
-                  kind: _quickAttachmentKind,
-                  title: trackTag,
-                  subtitle: _quickAttachmentKind ==
-                          CommunityAttachmentKind.musicTrack
-                      ? 'Kamu membagikan temuan musik'
-                      : 'Koleksi dari Kamu',
-                  meta: _quickAttachmentKind ==
-                          CommunityAttachmentKind.musicTrack
-                      ? '03:42 • SINGLE'
-                      : '6 RILISAN • KOLEKSI',
-                  coverAsset: _quickAttachmentKind ==
-                          CommunityAttachmentKind.musicTrack
-                      ? 'assets/images/wild-archive.png'
-                      : 'assets/images/velvet-static.png',
-                ),
-        ),
+    final published = await IndieCommunityService.instance.createPost(
+      text,
+      trackTitle: trackTag.isEmpty ? null : trackTag,
+    );
+    if (!mounted) return;
+    if (!published) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Postingan belum dapat dikirim. Periksa koneksi atau akses akun.')),
       );
+      return;
+    }
+    setState(() {
       _quickPostController.clear();
       _quickTrackController.clear();
       _showTrackTagInput = false;
       _quickAttachmentKind = CommunityAttachmentKind.musicTrack;
     });
     FocusScope.of(context).unfocus();
-    LocalProfileStore.notifyChanged();
+    await _loadCommunity();
   }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.homeBackground,
@@ -345,10 +337,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
                     radius: 20,
                     backgroundImage: MemoryImage(_currentUserAvatarBytes!),
                   )
-                : const AppAvatar(
-                    assetPath: 'assets/images/profile-avatar.png',
-                    size: 40,
-                  ),
+                : _remoteCommunityAvatar(null, _currentUserName, 40),
             const SizedBox(width: 12),
             Expanded(
               child: TextField(
@@ -356,6 +345,11 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
                 controller: _quickPostController,
                 minLines: 1,
                 maxLines: 4,
+                onTap: () {
+                  if (!requireAuthPrompt(context)) {
+                    FocusScope.of(context).unfocus();
+                  }
+                },
                 onChanged: (_) => setState(() {}),
                 style: _text(14, AppColors.homePrimaryText),
                 decoration: InputDecoration(
@@ -493,65 +487,101 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     ),
   );
 
+  List<FriendMatchResult> get _friendMatches {
+    final current = UserTasteProfile(
+      id: SupabaseService.currentUser?.id ?? 'local-current-session',
+      displayName: _currentUserName,
+      username: _currentUserHandle,
+      preferredGenres: _favoriteGenres,
+      followedArtists: _followedArtists,
+      savedTrackIds: const [],
+    );
+    return const TasteRecommendationService().rankFriendSuggestions(
+      currentUser: current,
+      candidates: _profiles,
+    );
+  }
+
+  Map<String, double> get _communityTrackWeights {
+    final weights = <String, double>{};
+    for (final post in _posts) {
+      final id = post.trackId ?? post.attachment?.trackId;
+      if (id != null && id.trim().isNotEmpty) {
+        weights[id] = ((weights[id] ?? 0) + post.likes / 10).clamp(0, 3);
+      }
+    }
+    return weights;
+  }
+
+  List<SuggestedTrackResult> get _suggestedTracks => const TasteRecommendationService().rankSuggestedTracks(
+    candidates: _catalogTracks,
+    followedArtists: _followedArtists,
+    preferredGenres: _favoriteGenres,
+    savedTrackIds: const [],
+    communityInteractionWeights: _communityTrackWeights,
+  );
+
   Widget _buildFriendSuggestions() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              'SARAN TEMAN SEFREKUENSI',
-              style: _editorial(18, AppColors.homePrimaryText),
-            ),
-          ),
-          Text(
-            'MUSIK MATCH',
-            style: _text(
-              10,
-              AppColors.primary,
-              weight: FontWeight.w700,
-              letterSpacing: .8,
-            ),
-          ),
-        ],
-      ),
+      Row(children: [
+        Expanded(child: Text('SARAN TEMAN SEFREKUENSI', style: _editorial(18, AppColors.homePrimaryText))),
+        Text('EQUALS · JACCARD', style: _text(9, AppColors.primary, weight: FontWeight.w700, letterSpacing: .4)),
+      ]),
       const SizedBox(height: 10),
-      SizedBox(
-        key: const ValueKey('community-affinity-section'),
-        height: 216,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          key: const ValueKey('community-affinity-carousel'),
-          itemCount: buildMusicAffinitySuggestions(
-            favoriteGenres: _favoriteGenres.isEmpty
-                ? (LocalProfileStore.defaults['genres'] as List<String>)
-                : _favoriteGenres,
-            followedArtists: _followedArtists,
-          ).length,
-          separatorBuilder: (_, _) => const SizedBox(width: 10),
-          itemBuilder: (context, index) {
-            final matches = buildMusicAffinitySuggestions(
-              favoriteGenres: _favoriteGenres.isEmpty
-                  ? (LocalProfileStore.defaults['genres'] as List<String>)
-                  : _favoriteGenres,
-              followedArtists: _followedArtists,
-            );
-            final match = matches[index];
-            return _CommunityAffinityCard(
-              match: match,
-              onFollow: (followed) => _setSuggestedFollow(
-                match.person.username,
-                followed,
-              ),
-              onOpen: () => _openSuggestedProfile(match.person),
-            );
-          },
+      if (_communityLoading)
+        const CatalogLoadingState()
+      else if (_friendMatches.isEmpty)
+        const CatalogEmptyState(title: 'Belum Ada Rekomendasi Teman')
+      else
+        SizedBox(
+          key: const ValueKey('community-affinity-section'),
+          height: 216,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            key: const ValueKey('community-affinity-carousel'),
+            itemCount: _friendMatches.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final match = _friendMatches[index];
+              final person = DiscoverPerson(profile: match.profile, match: match);
+              return _CommunityAffinityCard(
+                match: match,
+                onFollow: (followed) => _setSuggestedFollow(match.profile.username, followed),
+                onOpen: () => _openSuggestedProfile(person),
+              );
+            },
+          ),
         ),
-      ),
     ],
   );
 
+  Widget _buildTrackSuggestions() {
+    final suggestions = _suggestedTracks.take(4).toList(growable: false);
+    if (suggestions.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('PILIHAN MUSIK UNTUKMU', style: _editorial(18, AppColors.homePrimaryText)),
+        const SizedBox(height: 5),
+        Text('Hybrid: selera musik dan sinyal komunitas', style: _text(11, AppColors.homeSecondaryText)),
+        const SizedBox(height: 8),
+        for (final suggestion in suggestions) ...[
+          CatalogTrackTile(
+            title: suggestion.track.title,
+            artist: suggestion.track.artistName,
+            album: suggestion.track.albumName,
+            artworkUrl: suggestion.track.artworkUrl,
+            audioUrl: suggestion.track.audioUrl,
+            duration: suggestion.track.duration,
+            source: suggestion.reasons.join(' · '),
+          ),
+        ],
+      ],
+    );
+  }
   Future<void> _setSuggestedFollow(String username, bool followed) async {
+    if (!requireAuthPrompt(context)) return;
     await LocalProfileStore().setCommunityPersonFollowed(
       username,
       followed: followed,
@@ -569,6 +599,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     context.push(
       location.toString(),
       extra: {
+        'person': person,
         'followed': followed,
         'onFollowChanged': (bool value) =>
             _setSuggestedFollow(person.username, value),
@@ -577,6 +608,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   }
 
   Future<void> _toggleSavedMusicPost(CommunityPost post) async {
+    if (!requireAuthPrompt(context)) return;
     final record = post.toSavedMusicRecord();
     if (record == null) return;
     final current = await LocalProfileStore().loadSavedCommunityMusicPosts();
@@ -596,21 +628,9 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
       );
   }
 
-  Widget _buildEmptyState() => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-    child: Column(
-      children: [
-        const Icon(Icons.forum_outlined, color: AppColors.homeAccent, size: 32),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          _query.isNotEmpty
-              ? 'Tidak ada post yang cocok.'
-              : 'Belum ada post dari lingkaranmu.',
-          textAlign: TextAlign.center,
-          style: _text(14, AppColors.homePrimaryText, weight: FontWeight.w600),
-        ),
-      ],
-    ),
+  Widget _buildEmptyState() => const CatalogEmptyState(
+    title: 'Belum Ada Diskusi Komunitas',
+    subtitle: 'Bagikan catatan musik pertama setelah masuk ke akunmu.',
   );
 
   void _openSearch() {
@@ -639,7 +659,9 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
       const SizedBox(height: AppSpacing.md),
       _buildComposer(),
       const SizedBox(height: AppSpacing.md),
-      if (posts.isEmpty) ...[
+      if (_communityLoading)
+        const CatalogLoadingState()
+      else if (posts.isEmpty) ...[
         _buildEmptyState(),
         _buildFriendSuggestions(),
       ] else
@@ -651,46 +673,37 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
             const SizedBox(height: AppSpacing.md),
           ],
         ],
+      const SizedBox(height: AppSpacing.md),
+      _buildTrackSuggestions(),
     ];
   }
 
   List<Widget> _searchChildren() {
     final query = _query.trim().toLowerCase();
     final posts = _visiblePosts;
-    final members = communityMembers
-        .where((member) => member.name.toLowerCase().contains(query))
-        .toList();
-    final people = discoverPeople
-        .where(
-          (person) =>
-              person.name.toLowerCase().contains(query) ||
-              person.username.toLowerCase().contains(query),
-        )
-        .toList();
+    final profiles = _profiles.where((profile) =>
+      profile.displayName.toLowerCase().contains(query) ||
+      profile.username.toLowerCase().contains(query),
+    ).toList(growable: false);
     final showPosts = _searchScope != _CommunitySearchScope.people;
     final showPeople = _searchScope != _CommunitySearchScope.posts;
     final visiblePostCount = showPosts ? posts.length : 0;
-    final visiblePeopleCount = showPeople ? members.length + people.length : 0;
+    final visiblePeopleCount = showPeople ? profiles.length : 0;
     return [
       _searchScopeSelector(),
       const SizedBox(height: 16),
       if (query.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 8),
-          child: Text(
-            'Cari nama, @pengguna, cerita, artis, atau jenis postingan.',
-            style: _text(14, AppColors.homeSecondaryText),
-          ),
+          child: Text('Cari nama, @pengguna, cerita, artis, atau jenis postingan.', style: _text(14, AppColors.homeSecondaryText)),
         )
       else if (visiblePostCount == 0 && visiblePeopleCount == 0)
         _searchEmptyState()
       else ...[
         if (visiblePeopleCount > 0) ...[
           _searchSectionTitle('ORANG', visiblePeopleCount),
-          for (final member in members)
-            _communityMemberResult(member),
-          for (final person in people)
-            _discoverPersonResult(person),
+          for (final profile in profiles)
+            _discoverPersonResult(DiscoverPerson(profile: profile)),
           const SizedBox(height: AppSpacing.lg),
         ],
         if (visiblePostCount > 0) ...[
@@ -703,7 +716,6 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
       ],
     ];
   }
-
   Widget _searchSectionTitle(String title, int count) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Row(
@@ -735,25 +747,14 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     ],
   );
 
-  Widget _communityMemberResult(CommunityMember member) => ListTile(
-    key: ValueKey('community-person-${member.id}'),
-    contentPadding: EdgeInsets.zero,
-    leading: AppAvatar(assetPath: member.avatarAsset, size: 44),
-    title: Text(member.name, style: _text(14, AppColors.homePrimaryText, weight: FontWeight.w700)),
-    subtitle: Text('Anggota komunitas', style: _text(12, AppColors.homeSecondaryText)),
-  );
-
   Widget _discoverPersonResult(DiscoverPerson person) => ListTile(
     key: ValueKey('community-person-${person.username}'),
     contentPadding: EdgeInsets.zero,
-    leading: CircleAvatar(
-      backgroundColor: person.avatarColor,
-      child: Text(person.initials, style: _text(12, AppColors.ink950, weight: FontWeight.w700)),
-    ),
+    leading: _remoteCommunityAvatar(person.avatarUrl, person.name, 44),
     title: Text(person.name, style: _text(14, AppColors.homePrimaryText, weight: FontWeight.w700)),
     subtitle: Text('${person.username}  ·  ${person.genres.join(', ')}', style: _text(11, AppColors.homeSecondaryText)),
+    onTap: () => _openSuggestedProfile(person),
   );
-
   Widget _searchEmptyState() => Padding(
     padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 12),
     child: Column(
@@ -822,6 +823,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   }
 
   Future<void> _showComposer() async {
+    if (!requireAuthPrompt(context)) return;
     final story = await showModalBottomSheet<CommunityStory>(
       context: context,
       isScrollControlled: true,
@@ -1004,7 +1006,6 @@ class _CreateStorySheetState extends State<CreateStorySheet> {
   final _title = TextEditingController(),
       _artist = TextEditingController(),
       _caption = TextEditingController();
-  String? _path;
   Uint8List? _imageBytes;
   Future<void> _pick(ImageSource source) async {
     try {
@@ -1033,7 +1034,6 @@ class _CreateStorySheetState extends State<CreateStorySheet> {
         final bytes = await file.readAsBytes();
         if (mounted) {
           setState(() {
-            _path = file.path;
             _imageBytes = bytes;
           });
         }
@@ -1129,9 +1129,9 @@ class _CreateStorySheetState extends State<CreateStorySheet> {
                   id: 'story-${DateTime.now().microsecondsSinceEpoch}',
                   ownerId: 'current-user',
                   userName: 'Kamu',
-                  avatar: 'assets/images/profile-avatar.png',
+                  avatar: null,
                   timestamp: 'Baru saja',
-                  imageUrl: _path ?? 'assets/images/wild-archive.png',
+                  imageUrl: null,
                   trackTitle: _title.text.trim(),
                   artistName: _artist.text.trim(),
                   caption: _caption.text.trim(),
@@ -1197,7 +1197,7 @@ class _CircleItem extends StatelessWidget {
                   width: 2,
                 ),
               ),
-              child: AppAvatar(assetPath: avatar, size: 38),
+              child: _remoteCommunityAvatar(avatar, label, 38),
             ),
           Text(
             label,
@@ -1289,7 +1289,7 @@ class _CommunityPostCardState extends State<_CommunityPostCard> {
           padding: const EdgeInsets.fromLTRB(16, 14, 14, 12),
           child: Row(
             children: [
-              AppAvatar(assetPath: post.avatarAsset, size: 42),
+              _remoteCommunityAvatar(post.avatarAsset, post.author, 42),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
@@ -1356,7 +1356,9 @@ class _CommunityPostCardState extends State<_CommunityPostCard> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(post.mediaAsset!, fit: BoxFit.cover),
+                  Image.network(post.mediaAsset!, fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFFF1EEE8)),
+                  ),
                   if (post.mediaTitle != null)
                     Align(
                       alignment: Alignment.bottomLeft,
@@ -1471,7 +1473,12 @@ class _CommunityVinylCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(attachment.coverAsset, fit: BoxFit.cover),
+            if (attachment.coverAsset?.trim().isNotEmpty == true)
+              Image.network(attachment.coverAsset!, fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _CommunityCoverFallback(title: attachment.title),
+              )
+            else
+              _CommunityCoverFallback(title: attachment.title),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -1499,12 +1506,9 @@ class _CommunityVinylCard extends StatelessWidget {
                           borderRadius: const BorderRadius.only(
                             topLeft: Radius.circular(22),
                           ),
-                          child: Image.asset(
-                            attachment.coverAsset,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            height: double.infinity,
-                          ),
+                          child: attachment.coverAsset?.trim().isNotEmpty == true
+                              ? Image.network(attachment.coverAsset!, fit: BoxFit.cover, width: double.infinity, height: double.infinity, errorBuilder: (_, _, _) => _CommunityCoverFallback(title: attachment.title))
+                              : _CommunityCoverFallback(title: attachment.title),
                         ),
                       ),
                       Expanded(
@@ -1773,7 +1777,7 @@ class _CommunityAffinityCard extends StatelessWidget {
     required this.onOpen,
   });
 
-  final MusicAffinityMatch match;
+  final FriendMatchResult match;
   final Future<void> Function(bool followed) onFollow;
   final VoidCallback onOpen;
 
@@ -1781,7 +1785,7 @@ class _CommunityAffinityCard extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 244,
     child: Container(
-      key: ValueKey('community-affinity-card-${match.person.username}'),
+      key: ValueKey('community-affinity-card-${match.profile.username}'),
       decoration: BoxDecoration(
         color: AppColors.homeSurface,
         borderRadius: BorderRadius.circular(20),
@@ -1791,7 +1795,7 @@ class _CommunityAffinityCard extends StatelessWidget {
         children: [
           Expanded(
             child: InkWell(
-              key: ValueKey('community-suggestion-profile-${match.person.username}'),
+              key: ValueKey('community-suggestion-profile-${match.profile.username}'),
               onTap: onOpen,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(20),
@@ -1803,25 +1807,14 @@ class _CommunityAffinityCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 19,
-                          backgroundColor: match.person.avatarColor,
-                          child: Text(
-                            match.person.initials,
-                            style: _text(
-                              11,
-                              AppColors.ink950,
-                              weight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
+                        _remoteCommunityAvatar(match.profile.avatarUrl, match.profile.displayName, 38),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                match.person.name,
+                                match.profile.displayName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: _text(
@@ -1831,7 +1824,7 @@ class _CommunityAffinityCard extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                match.person.username,
+                                match.profile.username,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: _text(10, AppColors.homeSecondaryText),
@@ -1852,9 +1845,9 @@ class _CommunityAffinityCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        '${match.score}% SEFREKUENSI',
+                        '${match.matchPercentage}% KECOCOKAN',
                         key: ValueKey(
-                          'community-affinity-score-${match.person.username}',
+                          'community-affinity-score-${match.profile.username}',
                         ),
                         style: _text(
                           9,
@@ -1865,7 +1858,7 @@ class _CommunityAffinityCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      match.reason,
+                      match.explanation,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: _text(
@@ -1919,7 +1912,7 @@ class _CommunityAffinityCard extends StatelessWidget {
               valueListenable: LocalProfileStore.followedCommunityPeople,
               builder: (context, followedPeople, _) {
                 final isFollowed = followedPeople.contains(
-                  match.person.username.toLowerCase(),
+                  match.profile.username.toLowerCase(),
                 );
                 return SizedBox(
                   width: double.infinity,
@@ -1927,7 +1920,7 @@ class _CommunityAffinityCard extends StatelessWidget {
                   child: isFollowed
                       ? OutlinedButton(
                           key: ValueKey(
-                            'community-suggestion-follow-${match.person.username}',
+                            'community-suggestion-follow-${match.profile.username}',
                           ),
                           onPressed: () => onFollow(false),
                           style: OutlinedButton.styleFrom(
@@ -1940,7 +1933,7 @@ class _CommunityAffinityCard extends StatelessWidget {
                         )
                       : FilledButton(
                           key: ValueKey(
-                            'community-suggestion-follow-${match.person.username}',
+                            'community-suggestion-follow-${match.profile.username}',
                           ),
                           onPressed: () => onFollow(true),
                           style: FilledButton.styleFrom(
@@ -1962,8 +1955,42 @@ class _CommunityAffinityCard extends StatelessWidget {
 
   List<String> get _tags {
     final tags = <String>[...match.sharedGenres, ...match.sharedArtists];
-    return tags.isEmpty ? [match.person.listeningVibe] : tags;
+    return tags;
   }
+}
+
+String _communityInitials(String value) => value.trim().isEmpty
+    ? '♫'
+    : value.trim().split(RegExp(r'\s+')).take(2).map((part) => part[0]).join().toUpperCase();
+
+Widget _remoteCommunityAvatar(String? url, String name, double size) => CircleAvatar(
+  radius: size / 2,
+  backgroundColor: const Color(0xFFF1EEE8),
+  child: url?.trim().isNotEmpty == true
+      ? ClipOval(
+          child: Image.network(
+            url!,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => Center(child: Text(_communityInitials(name), style: const TextStyle(color: Color(0xFF55504C), fontWeight: FontWeight.w700))),
+          ),
+        )
+      : Text(_communityInitials(name), style: const TextStyle(color: Color(0xFF55504C), fontWeight: FontWeight.w700)),
+);
+
+class _CommunityCoverFallback extends StatelessWidget {
+  const _CommunityCoverFallback({required this.title});
+  final String title;
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: const Color(0xFFF1EEE8),
+    child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.album_outlined, color: Color(0xFF8B8580), size: 30),
+      const SizedBox(height: 5),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF181615), fontWeight: FontWeight.w700))),
+    ])),
+  );
 }
 
 TextStyle _text(

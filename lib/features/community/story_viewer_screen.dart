@@ -204,7 +204,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      CircleAvatar(backgroundImage: AssetImage(story.avatar)),
+                      CircleAvatar(
+                        backgroundColor: const Color(0xfff1eee8),
+                        backgroundImage: story.avatar?.trim().isNotEmpty == true ? NetworkImage(story.avatar!) : null,
+                        child: story.avatar?.trim().isNotEmpty == true
+                            ? null
+                            : Text(story.userName.trim().isEmpty ? '♫' : story.userName.trim().substring(0, 1).toUpperCase()),
+                      ),
                       const SizedBox(width: 9),
                       Expanded(
                         child: Column(
@@ -283,15 +289,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         errorBuilder: (context, error, stackTrace) => fallback,
       );
     }
-    if (path.startsWith('assets/')) {
-      return Image.asset(
-        path,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => fallback,
-      );
-    }
+    if (path?.trim().isNotEmpty != true) return fallback;
     return Image.network(
-      path,
+      path!,
       fit: BoxFit.cover,
       errorBuilder: (context, error, stackTrace) => fallback,
     );

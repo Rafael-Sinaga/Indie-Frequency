@@ -54,4 +54,17 @@ class SupabaseService {
       'favorite_genres': profile['genres'] ?? const <String>[],
     }, onConflict: 'id');
   }
+
+  static Future<void> initializeProfile({
+    required String userId,
+    required String username,
+    required String displayName,
+  }) async {
+    if (!isAvailable) return;
+    await client!.from('profiles').upsert({
+      'id': userId,
+      'username': username.replaceFirst('@', ''),
+      'display_name': displayName,
+    }, onConflict: 'id');
+  }
 }

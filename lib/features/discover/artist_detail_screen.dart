@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,7 +6,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../../core/auth/auth_gate.dart';
+import '../../core/services/indie_catalog_api_service.dart';
+import '../../core/services/in_app_audio_player_service.dart';
 import '../profile/data/local_profile_store.dart';
+import '../../shared/widgets/catalog_empty_state.dart';
 import 'data/demo_artist_data.dart';
 import '../concerts/data/concert_demo_data.dart';
 
@@ -41,7 +45,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
       demoArtistProfiles[_artistKey] ??
       DemoArtistProfile(
         name: widget.name,
-        image: 'assets/images/radar-hero.png',
+        image: null,
         genre: widget.genre,
         location: null,
         bio: null,
@@ -59,6 +63,12 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   Future<void> _loadState() async {
     final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
     final prefs = await SharedPreferences.getInstance();
+    if (DemoArtistData.find(widget.name) == null) {
+      await IndieCatalogApiService.instance.fetchCatalog(
+        query: widget.name,
+        limit: 12,
+      );
+    }
     if (!mounted) return;
     setState(() {
       _followed = followedArtists.contains(_artistKey);
@@ -76,6 +86,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
       'demo_artist_collection_${Uri.encodeComponent(collection)}';
 
   Future<void> _toggleFollow() async {
+    if (!requireAuthPrompt(context)) return;
     final nextFollowed = !_followed;
     await LocalProfileStore().setArtistFollowed(
       widget.name,
@@ -85,6 +96,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   }
 
   Future<void> _saveToCollection(String collection) async {
+    if (!requireAuthPrompt(context)) return;
     final prefs = await SharedPreferences.getInstance();
     final key = _artistCollectionKey(collection);
     final artists = (prefs.getStringList(key) ?? []).toSet()
@@ -99,6 +111,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   }
 
   void _showCollections() {
+    if (!requireAuthPrompt(context)) return;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.homeSurface,
@@ -154,7 +167,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final artist = _artist;
-    final events = demoConcerts
+    final events = liveConcerts
         .where((event) => event.artist.toLowerCase().contains(_artistKey))
         .toList();
     return Scaffold(
@@ -169,7 +182,10 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
       ),
       body: _loading
           ? const Center(
-              child: CircularProgressIndicator(color: AppColors.homeAccent),
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: CatalogLoadingState(),
+              ),
             )
           : ListView(
               padding: EdgeInsets.only(
@@ -189,6 +205,13 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                         _section(
                           'MUSIK & RILISAN',
                           child: _releasesSection(artist.releases),
+                        )
+                      else
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 24),
+                          child: CatalogEmptyState(
+                            title: 'Belum Ada Rilisan Musik',
+                          ),
                         ),
                       _section(
                         'DENGARKAN',
@@ -228,11 +251,17 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                                   const SizedBox(width: 10),
                               itemBuilder: (_, index) => ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
-                                child: Image.asset(
+                                child: Image.network(
                                   artist.gallery[index],
                                   width: 146,
                                   height: 116,
                                   fit: BoxFit.cover,
+                                  loadingBuilder: (_, child, progress) =>
+                                      progress == null
+                                      ? child
+                                      : CatalogImagePlaceholder(label: artist.name),
+                                  errorBuilder: (_, _, _) =>
+                                      CatalogImagePlaceholder(label: artist.name),
                                 ),
                               ),
                             ),
@@ -274,7 +303,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     final badgeText = [
       artist.genre,
       artist.location,
-    ].whereType<String>().map((value) => value.toUpperCase()).join('  ·  ');
+    ].whereType<String>().map((value) => value.toUpperCase()).join('  Â·  ');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: ClipRRect(
@@ -284,7 +313,17 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(artist.image, fit: BoxFit.cover),
+              if (artist.image?.trim().isNotEmpty ?? false)
+                Image.network(
+                  artist.image!,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (_, child, progress) => progress == null
+                      ? child
+                      : CatalogImagePlaceholder(label: artist.name),
+                  errorBuilder: (_, _, _) => CatalogImagePlaceholder(label: artist.name),
+                )
+              else
+                CatalogImagePlaceholder(label: artist.name),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -480,13 +519,34 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  gridReleases[i].subtitle,
-                  style: const TextStyle(
-                    color: AppColors.homeSecondaryText,
-                    fontSize: 11.5,
+                Flexible(
+                  child: Text(
+                    gridReleases[i].subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.homeSecondaryText,
+                      fontSize: 11.5,
+                    ),
                   ),
                 ),
+                if (gridReleases[i].audioUrl?.trim().isNotEmpty ?? false)
+                  IconButton(
+                    tooltip: 'Putar cuplikan ${gridReleases[i].title}',
+                    onPressed: () => InAppAudioPlayerService.instance.playTrack(
+                      TrackItem(
+                        id: '${widget.name}:${gridReleases[i].title}',
+                        title: gridReleases[i].title,
+                        artist: widget.name,
+                        album: gridReleases[i].subtitle,
+                        artworkUrl: gridReleases[i].coverUrl,
+                        audioUrl: gridReleases[i].audioUrl!,
+                        duration: gridReleases[i].duration,
+                      ),
+                    ),
+                    icon: const Icon(Icons.play_circle_outline_rounded),
+                    color: AppColors.homeAccent,
+                  ),
               ],
             ),
           ),
@@ -518,7 +578,17 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(release.image, fit: BoxFit.cover),
+                  child: (release.image?.trim().isNotEmpty ?? false)
+                      ? Image.network(
+                          release.image!,
+                          fit: BoxFit.cover,
+                          loadingBuilder: (_, child, progress) =>
+                              progress == null
+                              ? child
+                              : const CatalogImagePlaceholder(),
+                          errorBuilder: (_, _, _) => const CatalogImagePlaceholder(),
+                        )
+                      : const CatalogImagePlaceholder(),
                 ),
                 if (featured)
                   Positioned(
@@ -591,7 +661,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
         style: const TextStyle(color: AppColors.homePrimaryText),
       ),
       subtitle: Text(
-        '${event.dateLabel} · ${event.venue}, ${event.location}',
+        '${event.dateLabel} Â· ${event.venue}, ${event.location}',
         style: const TextStyle(color: AppColors.homeSecondaryText),
       ),
       trailing: const Icon(Icons.chevron_right, color: AppColors.homeAccent),

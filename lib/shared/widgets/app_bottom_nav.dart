@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../app/motion/app_motion.dart';
 import '../../app/theme/app_colors.dart';
+import 'in_app_mini_player_bar.dart';
 
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({required this.navigationShell, super.key});
@@ -43,7 +44,14 @@ class AppBottomNav extends StatelessWidget {
                     ),
                   ),
                   const VerticalDivider(width: 1, thickness: 1),
-                  Expanded(child: navigationShell),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(child: navigationShell),
+                        const InAppMiniPlayerBar(),
+                      ],
+                    ),
+                  ),
                 ],
               )
             : navigationShell,
@@ -51,9 +59,13 @@ class AppBottomNav extends StatelessWidget {
             ? null
             : SafeArea(
                 top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                  child: Container(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const InAppMiniPlayerBar(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                      child: Container(
                     height: 66,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     decoration: BoxDecoration(
@@ -77,7 +89,9 @@ class AppBottomNav extends StatelessWidget {
                         ],
                       ),
                     ),
-                  ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
       );

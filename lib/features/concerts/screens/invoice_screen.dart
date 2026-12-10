@@ -97,9 +97,7 @@ class InvoiceScreen extends StatelessWidget {
                   ),
                   _InvoiceRow(
                     label: 'Metode pembayaran',
-                    value: booking.paymentMethod == 'ewallet'
-                        ? 'Dompet digital · demo lokal'
-                        : 'Tidak tersedia',
+                    value: _paymentLabel(booking.paymentMethod),
                   ),
                   const _InvoiceRow(
                     label: 'Status',
@@ -133,6 +131,13 @@ class InvoiceScreen extends StatelessWidget {
     },
   );
 }
+
+String _paymentLabel(String method) => switch (method) {
+  'qris' => 'QRIS Instan · demo lokal',
+  'virtual_account' => 'Virtual Account · demo lokal',
+  'ewallet' => 'E-Wallet · demo lokal',
+  _ => 'Tidak tersedia',
+};
 
 class _InvoiceRow extends StatelessWidget {
   const _InvoiceRow({

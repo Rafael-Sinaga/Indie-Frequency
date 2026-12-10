@@ -9,12 +9,19 @@ import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../app/motion/app_motion.dart';
-import '../../shared/widgets/app_loading_image.dart';
+import '../../core/auth/auth_gate.dart';
+import '../../core/services/indie_catalog_api_service.dart';
+import '../../core/services/in_app_audio_player_service.dart';
+import '../../core/services/indie_community_service.dart';
+import '../../core/services/taste_recommendation_service.dart';
+import '../../core/supabase/supabase_service.dart';
 import '../../shared/widgets/app_search_field.dart';
+import '../../shared/widgets/catalog_empty_state.dart';
+import '../../shared/widgets/catalog_music_widgets.dart';
 import '../../shared/widgets/editorial_refresh_wrapper.dart';
 import '../concerts/data/demo_booking_store.dart';
 import '../profile/data/local_profile_store.dart';
-import 'data/curated_story_data.dart';
+import 'data/demo_artist_data.dart';
 import 'data/discover_people_data.dart';
 
 class DiscoverScreen extends StatefulWidget {
@@ -33,12 +40,51 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Set<String> _selectedGenres = <String>{};
   bool _isRefreshing = false;
   int _peopleRefreshVersion = 0;
+  IndieCatalogSnapshot _catalog = const IndieCatalogSnapshot();
+  bool _catalogLoading = true;
+  Timer? _searchDebounce;
+  int _catalogRequestGeneration = 0;
+  List<UserTasteProfile> _peopleProfiles = const [];
+  UserTasteProfile? _currentTaste;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: widget.initialQuery);
     _searchFocusNode = FocusNode();
+    _loadCatalog(query: _queryFor(widget.initialQuery));
+    _loadPeople();
+  }
+
+  Future<void> _loadPeople() async {
+    final values = await Future.wait([
+      IndieCommunityService.instance.fetchProfiles(),
+      LocalProfileStore().load(),
+      LocalProfileStore().loadFollowedArtistNames(),
+      LocalProfileStore().loadSavedCommunityMusicPosts(),
+    ]);
+    if (!mounted) return;
+    final local = values[1] as Map<String, dynamic>;
+    final followed = values[2] as List<String>;
+    final saved = (values[3] as List<Map<String, dynamic>>)
+        .map((row) => row['trackId'])
+        .whereType<String>()
+        .toList(growable: false);
+    final id = SupabaseService.currentUser?.id ?? 'local-current-session';
+    final current = UserTasteProfile(
+      id: id,
+      displayName: local['name'] as String? ?? 'Pengguna',
+      username: local['username'] as String? ?? '@guest',
+      preferredGenres: (local['genres'] as List?)?.whereType<String>().toList() ?? const [],
+      followedArtists: followed,
+      savedTrackIds: saved,
+    );
+    setState(() {
+      _currentTaste = current;
+      _peopleProfiles = (values[0] as List<UserTasteProfile>)
+          .where((profile) => profile.id != id)
+          .toList(growable: false);
+    });
   }
 
   @override
@@ -49,6 +95,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         text: widget.initialQuery,
         selection: TextSelection.collapsed(offset: widget.initialQuery.length),
       );
+      _scheduleSearch(widget.initialQuery);
     }
   }
 
@@ -56,11 +103,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void dispose() {
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _searchDebounce?.cancel();
     super.dispose();
   }
 
   void _submitSearch(String value) {
     final keyword = value.trim();
+    _scheduleSearch(keyword);
     if (keyword.isEmpty) return;
 
     final location = Uri(
@@ -68,6 +117,33 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       queryParameters: {'q': keyword},
     );
     context.go(location.toString());
+  }
+
+  static String _queryFor(String value) =>
+      value.trim().isEmpty ? 'indie indonesia' : value.trim();
+
+  void _scheduleSearch(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      _loadCatalog(query: _queryFor(value));
+    });
+  }
+
+  Future<void> _loadCatalog({
+    String? query,
+    bool forceRefresh = false,
+  }) async {
+    final generation = ++_catalogRequestGeneration;
+    if (mounted) setState(() => _catalogLoading = true);
+    final result = await IndieCatalogApiService.instance.fetchCatalog(
+      query: query ?? _queryFor(_searchController.text),
+      forceRefresh: forceRefresh,
+    );
+    if (!mounted || generation != _catalogRequestGeneration) return;
+    setState(() {
+      _catalog = result;
+      _catalogLoading = false;
+    });
   }
 
   @override
@@ -102,13 +178,22 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     _MusicDiscoverFeed(
                       controller: _searchController,
                       focusNode: _searchFocusNode,
+                      catalog: _catalog,
+                      loading: _catalogLoading,
                       refreshing: _isRefreshing && _selectedCategory == 0,
                       onRefresh: () => _refreshCategory(0),
                       onChanged: (_) => setState(() {}),
+                      onCatalogChanged: _scheduleSearch,
+                      onGenreSelected: (genre) {
+                        _searchController.text = genre;
+                        _selectedGenres.clear();
+                        _loadCatalog(query: genre, forceRefresh: true);
+                      },
                       onSubmitted: _submitSearch,
                       onClear: () {
                         _searchController.clear();
                         setState(() {});
+                        _scheduleSearch('');
                       },
                       selectedGenres: _selectedGenres,
                       onGenresChanged: (genres) =>
@@ -121,6 +206,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       refreshVersion: _peopleRefreshVersion,
                       refreshing: _isRefreshing && _selectedCategory == 1,
                       onRefresh: () => _refreshCategory(1),
+                      profiles: _peopleProfiles,
+                      currentUser: _currentTaste,
                     ),
                   ),
                   _categoryLayer(
@@ -149,6 +236,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
     await LocalProfileStore().refresh();
     await DemoBookingStore().getBookings();
+    if (category == 0) {
+      await _loadCatalog(forceRefresh: true);
+    } else if (category == 1) {
+      await _loadPeople();
+    }
     await Future<void>.delayed(const Duration(milliseconds: 220));
     if (!mounted) return;
     setState(() => _isRefreshing = false);
@@ -464,9 +556,13 @@ class _MusicDiscoverFeed extends StatelessWidget {
   const _MusicDiscoverFeed({
     required this.controller,
     required this.focusNode,
+    required this.catalog,
+    required this.loading,
     required this.refreshing,
     required this.onRefresh,
     required this.onChanged,
+    required this.onCatalogChanged,
+    required this.onGenreSelected,
     required this.onSubmitted,
     required this.onClear,
     required this.selectedGenres,
@@ -475,9 +571,13 @@ class _MusicDiscoverFeed extends StatelessWidget {
 
   final TextEditingController controller;
   final FocusNode focusNode;
+  final IndieCatalogSnapshot catalog;
+  final bool loading;
   final bool refreshing;
   final Future<void> Function() onRefresh;
   final ValueChanged<String> onChanged;
+  final ValueChanged<String> onCatalogChanged;
+  final ValueChanged<String> onGenreSelected;
   final ValueChanged<String> onSubmitted;
   final VoidCallback onClear;
   final Set<String> selectedGenres;
@@ -507,7 +607,10 @@ class _MusicDiscoverFeed extends StatelessWidget {
           _DiscoverSearchField(
             controller: controller,
             focusNode: focusNode,
-            onChanged: onChanged,
+            onChanged: (value) {
+              onChanged(value);
+              onCatalogChanged(value);
+            },
             onSubmitted: onSubmitted,
             onClear: onClear,
             onFilter: () async {
@@ -537,52 +640,18 @@ class _MusicDiscoverFeed extends StatelessWidget {
             activeFilterCount: selectedGenres.length,
           ),
           const SizedBox(height: 12),
+          _GenreSpotlights(
+            tracks: catalog.tracks,
+            onSelected: onGenreSelected,
+          ),
+          const SizedBox(height: 18),
           _MusicSearchResults(
             query: controller.text,
             selectedGenres: selectedGenres,
+            artists: catalog.artists,
+            tracks: catalog.tracks,
+            loading: loading,
           ),
-          const SizedBox(height: 20),
-          const _ArtistRecommendationCard(),
-          const SizedBox(height: 20),
-          const _IndependentArtistsSection(),
-          const SizedBox(height: 20),
-          const _DeepDiveSection(),
-          const SizedBox(height: 20),
-          const _DiscoverArtistShelf(
-            title: 'LAINNYA DARI SKENA',
-            actionLabel: 'Lihat semua >',
-            artists: [
-              _DiscoverArtist(
-                imagePath: 'assets/images/velvet-static.png',
-                name: 'VELVET STATIC',
-                genre: 'Post-punk \u00b7 Melodi ruang gelap',
-              ),
-              _DiscoverArtist(
-                imagePath: 'assets/images/mara-vane.png',
-                name: 'MARA VANE',
-                genre: 'Dream pop \u00b7 Kabut pesisir',
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const _DiscoverArtistShelf(
-            title: 'DI LUAR KEBIASAANMU',
-            actionLabel: 'JELAJAH GENRE',
-            artists: [
-              _DiscoverArtist(
-                imagePath: 'assets/images/kai-noir.png',
-                name: 'KAI NOIR',
-                genre: 'Broken beat \u00b7 Jazz larut malam',
-              ),
-              _DiscoverArtist(
-                imagePath: 'assets/images/wild-archive.png',
-                name: 'THE WILD ARCHIVE',
-                genre: 'Ambient folk \u00b7 Ritual pita',
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const _CuratedDiscoveriesSection(),
         ],
       ),
     );
@@ -594,18 +663,21 @@ class _DiscoverPeopleFeed extends StatefulWidget {
     required this.refreshVersion,
     required this.refreshing,
     required this.onRefresh,
+    required this.profiles,
+    required this.currentUser,
   });
 
   final int refreshVersion;
   final bool refreshing;
   final Future<void> Function() onRefresh;
+  final List<UserTasteProfile> profiles;
+  final UserTasteProfile? currentUser;
 
   @override
   State<_DiscoverPeopleFeed> createState() => _DiscoverPeopleFeedState();
 }
 
 class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
-  static const _genres = ['Semua genre', 'Psych Rock', 'Dream Pop'];
   final Set<String> _followed = {};
   final Set<String> _dismissed = {};
   final TextEditingController _searchController = TextEditingController();
@@ -636,9 +708,10 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
     context.push(
       location.toString(),
       extra: {
+        'person': person,
         'followed': _followed.contains(person.username),
         'onFollowChanged': (bool followed) {
-          if (!mounted) return;
+          if (!mounted || !requireAuthPrompt(context)) return;
           setState(() {
             if (followed) {
               _followed.add(person.username);
@@ -651,23 +724,27 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
     );
   }
 
-  List<DiscoverPerson> _peopleFor(String group) => discoverPeople.where((person) {
+  List<String> get _genres => [
+    'Semua genre',
+    ...widget.profiles.expand((profile) => profile.preferredGenres).toSet(),
+  ];
+
+  List<DiscoverPerson> _peopleFor(String group) {
+    final current = widget.currentUser;
+    if (current == null) return const [];
+    final matches = const TasteRecommendationService().rankFriendSuggestions(
+      currentUser: current,
+      candidates: widget.profiles,
+    );
     final query = _query.trim().toLowerCase();
-    final matchesQuery =
-        query.isEmpty ||
-        person.name.toLowerCase().contains(query) ||
-        person.username.toLowerCase().contains(query);
-    final matchesRecommendation =
-        query.isNotEmpty || !_dismissed.contains(person.username);
-    final genre = _genres[_selectedGenre];
-    final matchesGenre = _selectedGenre == 0 || person.genres.contains(genre);
-    return (query.isEmpty
-            ? person.group == group
-            : group == 'ARTIS YANG SAMA') &&
-        matchesRecommendation &&
-        matchesQuery &&
-        matchesGenre;
-  }).toList();
+    return matches.where((match) {
+      final person = DiscoverPerson(profile: match.profile, match: match);
+      final matchesQuery = query.isEmpty || person.name.toLowerCase().contains(query) || person.username.toLowerCase().contains(query);
+      final matchesRecommendation = query.isNotEmpty || !_dismissed.contains(person.username);
+      final matchesGenre = _selectedGenre == 0 || person.genres.contains(_genres[_selectedGenre]);
+      return person.group == group && matchesQuery && matchesRecommendation && matchesGenre;
+    }).map((match) => DiscoverPerson(profile: match.profile, match: match)).toList(growable: false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -759,11 +836,14 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
                 person: person,
                 followed: _followed.contains(person.username),
                 onOpenProfile: () => _openPublicProfile(person),
-                onFollow: () => setState(() {
-                  if (!_followed.add(person.username)) {
-                    _followed.remove(person.username);
-                  }
-                }),
+                onFollow: () {
+                  if (!requireAuthPrompt(context)) return;
+                  setState(() {
+                    if (!_followed.add(person.username)) {
+                      _followed.remove(person.username);
+                    }
+                  });
+                },
                 onDismiss: () =>
                     setState(() => _dismissed.add(person.username)),
               ),
@@ -779,11 +859,14 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
                 person: person,
                 followed: _followed.contains(person.username),
                 onOpenProfile: () => _openPublicProfile(person),
-                onFollow: () => setState(() {
-                  if (!_followed.add(person.username)) {
-                    _followed.remove(person.username);
-                  }
-                }),
+                onFollow: () {
+                  if (!requireAuthPrompt(context)) return;
+                  setState(() {
+                    if (!_followed.add(person.username)) {
+                      _followed.remove(person.username);
+                    }
+                  });
+                },
                 onDismiss: () =>
                     setState(() => _dismissed.add(person.username)),
               ),
@@ -791,21 +874,7 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
             ],
           ],
           if (sharedArtists.isEmpty && similarTaste.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                'Tidak ada profil contoh yang cocok dengan pencarian ini.',
-                style: _bodyStyle(
-                  fontSize: 12,
-                  color: AppColors.homeSecondaryText,
-                ),
-              ),
-            ),
-          const SizedBox(height: 4),
-          Text(
-            'Saran ilustratif \u00b7 profil contoh',
-            style: _bodyStyle(fontSize: 10, color: AppColors.homeSecondaryText),
-          ),
+            const CatalogEmptyState(title: 'Belum Ada Rekomendasi Teman'),
         ],
       ),
     );
@@ -928,14 +997,15 @@ class _SuggestedPersonCard extends StatelessWidget {
                 child: CircleAvatar(
                   radius: 20,
                   backgroundColor: person.avatarColor,
-                  child: Text(
+                  backgroundImage: person.avatarUrl == null ? null : NetworkImage(person.avatarUrl!),
+                  child: person.avatarUrl == null ? Text(
                     person.initials,
                     style: _bodyStyle(
                       fontSize: 12,
                       color: AppColors.homePrimaryText,
                       fontWeight: FontWeight.w500,
                     ),
-                  ),
+                  ) : null,
                 ),
               ),
               const SizedBox(width: 8),
@@ -1028,6 +1098,13 @@ class _SuggestedPersonCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (person.match != null)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(color: const Color(0xFFF3DDE0), borderRadius: BorderRadius.circular(999)),
+                    child: Text('${person.score}% KECOCOKAN SELERA', style: _bodyStyle(fontSize: 10, color: AppColors.crimson, fontWeight: FontWeight.w700)),
+                  ),
                 Text(
                   person.reasonArtist,
                   style: _bodyStyle(fontSize: 11, color: AppColors.homeAccent),
@@ -1064,36 +1141,7 @@ class _DiscoverCollectionsFeed extends StatefulWidget {
 }
 
 class _DiscoverCollectionsFeedState extends State<_DiscoverCollectionsFeed> {
-  static const _collections = <_DemoCollection>[
-    _DemoCollection(
-      'The Midnight Echoes',
-      'Mia Laurent',
-      'Psych Rock',
-      'Album',
-      18,
-    ),
-    _DemoCollection(
-      'Gitar Fuzz Larut Malam',
-      'Alex Rivera',
-      'Psych Rock',
-      'Lagu',
-      12,
-    ),
-    _DemoCollection(
-      'Dream Pop Tepi Laut',
-      'Noa Reed',
-      'Dream Pop',
-      'Album',
-      15,
-    ),
-    _DemoCollection(
-      'Folk untuk Perjalanan',
-      'Jules Park',
-      'Alternative Folk',
-      'Lagu',
-      9,
-    ),
-  ];
+  static const _collections = <_DemoCollection>[];
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   String _genre = 'Semua genre';
@@ -1199,13 +1247,10 @@ class _DiscoverCollectionsFeedState extends State<_DiscoverCollectionsFeed> {
           const SizedBox(height: 10),
           if (results.isEmpty)
             Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(
-                'Tidak ada koleksi publik yang cocok.',
-                style: _bodyStyle(
-                  fontSize: 12,
-                  color: AppColors.homeSecondaryText,
-                ),
+              padding: const EdgeInsets.only(bottom: 16),
+              child: const CatalogEmptyState(
+                title: 'Belum Ada Rilisan Musik',
+                subtitle: 'Koleksi musik akan tampil setelah katalog terhubung.',
               ),
             )
           else
@@ -1687,683 +1732,191 @@ class _MusicSearchResults extends StatelessWidget {
   const _MusicSearchResults({
     required this.query,
     required this.selectedGenres,
+    required this.artists,
+    required this.tracks,
+    required this.loading,
   });
+
   final String query;
   final Set<String> selectedGenres;
-
-  static const _items = <_MusicItem>[
-    _MusicItem('Low Hums', 'Artis', 'Psych rock'),
-    _MusicItem('Soren', 'Artis', 'Indie pop'),
-    _MusicItem('Ellis Wren', 'Artis', 'Alternative folk'),
-    _MusicItem('The Midnight Echoes', 'Album', 'Psych rock'),
-    _MusicItem('Gitar Fuzz Larut Malam', 'Lagu', 'Psych rock'),
-    _MusicItem('Velvet Static', 'Artis', 'Post-punk'),
-    _MusicItem('Mara Vane', 'Artis', 'Dream pop'),
-    _MusicItem('Kai Noir', 'Artis', 'Lo-fi'),
-  ];
+  final List<DemoArtistProfile> artists;
+  final List<IndieCatalogTrack> tracks;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
-    if (query.trim().isEmpty && selectedGenres.isEmpty) {
-      return const SizedBox.shrink();
-    }
     final key = query.trim().toLowerCase();
-    final results = _items
-        .where(
-          (item) =>
-              (selectedGenres.isEmpty ||
-                  selectedGenres.any(
-                    (genre) => genre.toLowerCase() == item.genre.toLowerCase(),
-                  )) &&
-              (key.isEmpty ||
-                  item.name.toLowerCase().contains(key) ||
-                  item.genre.toLowerCase().contains(key) ||
-                  item.type.toLowerCase().contains(key)),
-        )
-        .toList();
-    if (results.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Text(
-          'Tidak ada hasil musik lokal yang cocok.',
-          style: _bodyStyle(fontSize: 12, color: AppColors.homeSecondaryText),
-        ),
+    bool matchesGenre(String genre) => selectedGenres.isEmpty ||
+        selectedGenres.any((value) => value.toLowerCase() == genre.toLowerCase());
+    final visibleArtists = artists.where((artist) {
+      final matchesQuery = key.isEmpty ||
+          artist.name.toLowerCase().contains(key) ||
+          artist.genre.toLowerCase().contains(key) ||
+          (artist.location?.toLowerCase().contains(key) ?? false);
+      return matchesQuery && matchesGenre(artist.genre);
+    }).toList(growable: false);
+    final visibleTracks = tracks.where((track) {
+      final matchesQuery = key.isEmpty ||
+          track.title.toLowerCase().contains(key) ||
+          track.artistName.toLowerCase().contains(key) ||
+          track.albumName.toLowerCase().contains(key) ||
+          track.genre.toLowerCase().contains(key);
+      return matchesQuery && matchesGenre(track.genre);
+    }).toList(growable: false);
+
+    if (loading) {
+      return const CatalogLoadingState();
+    }
+    if (visibleArtists.isEmpty && visibleTracks.isEmpty) {
+      return CatalogEmptyState(
+        title: key.isEmpty && selectedGenres.isEmpty
+            ? 'Katalog Musisi Belum Tersedia'
+            : 'Belum Ada Rilisan Musik',
       );
     }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          key.isEmpty && selectedGenres.isEmpty
-              ? 'JELAJAHI MUSIK'
-              : 'HASIL MUSIK',
-          style: _sectionHeadingStyle(fontSize: 16),
-        ),
-        const SizedBox(height: 6),
-        for (final item in results)
-          ListTile(
-            key: ValueKey('discover-music-result-${item.name}'),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(
-              Icons.graphic_eq_rounded,
-              color: AppColors.homeAccent,
+        if (visibleArtists.isNotEmpty) ...[
+          Text('ARTIS INDEPENDEN', style: _sectionHeadingStyle(fontSize: 18)),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 214,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: visibleArtists.length,
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+              itemBuilder: (context, index) {
+                final artist = visibleArtists[index];
+                return CatalogArtistCard(
+                  name: artist.name,
+                  genre: artist.genre,
+                  origin: artist.origin ?? artist.location,
+                  imageUrl: artist.imageUrl,
+                  onTap: () => _openArtistDetail(context, artist.name, artist.genre),
+                );
+              },
             ),
-            title: Text(
-              item.name,
-              style: _bodyStyle(
-                fontSize: 13,
-                color: AppColors.homePrimaryText,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            subtitle: Text(
-              '${item.type} \u00B7 ${item.genre}',
-              style: _bodyStyle(
-                fontSize: 11,
-                color: AppColors.homeSecondaryText,
-              ),
-            ),
-            onTap: () {
-              if (item.type == 'Artis') {
-                _openArtistDetail(context, item.name, item.genre);
-              } else {
-                showDialog<void>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text(item.name),
-                    content: Text('${item.type} lokal \u00B7 ${item.genre}'),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Tutup'),
-                      ),
-                    ],
+          ),
+          const SizedBox(height: 18),
+        ],
+        if (visibleTracks.isNotEmpty) ...[
+          Text('SOROTAN RILISAN LINTAS GENRE', style: _sectionHeadingStyle(fontSize: 18)),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 220,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: visibleTracks.take(8).length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final track = visibleTracks[index];
+                return SizedBox(
+                  width: 164,
+                  child: Material(
+                    color: const Color(0xFFFFFDF9),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Color(0x1A181615))),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: SizedBox(width: double.infinity, child: track.artworkUrl?.trim().isNotEmpty == true
+                          ? Image.network(track.artworkUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => CatalogImagePlaceholder(label: track.title))
+                          : CatalogImagePlaceholder(label: track.title))),
+                      Padding(padding: const EdgeInsets.fromLTRB(10, 8, 6, 5), child: Row(children: [
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF181615), fontWeight: FontWeight.w700, fontSize: 12)),
+                          Text('${track.artistName} · ${track.genre}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF625D58), fontSize: 10)),
+                        ])),
+                        IconButton(tooltip: 'Putar', visualDensity: VisualDensity.compact, onPressed: track.audioUrl?.trim().isNotEmpty == true
+                            ? () => InAppAudioPlayerService.instance.playTrack(TrackItem.fromCatalog(track)) : null,
+                          icon: const Icon(Icons.play_circle_outline_rounded), color: const Color(0xFFC42537)),
+                      ])),
+                    ]),
                   ),
                 );
-              }
-            },
-          ),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
-}
-
-class _MusicItem {
-  const _MusicItem(this.name, this.type, this.genre);
-  final String name, type, genre;
-}
-
-class _ArtistRecommendationCard extends StatelessWidget {
-  const _ArtistRecommendationCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _openArtistDetail(context, 'LOW HUMS', 'Psych Rock'),
-        child: Container(
-          height: 270,
-          decoration: BoxDecoration(
-            color: AppColors.homeSurface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.homeBorder),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              SizedBox(
-                height: 174,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    AppLoadingImage(
-                      path: 'assets/images/radar-hero.png',
-                      fit: BoxFit.cover,
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: [0, 0.4, 1],
-                          colors: [
-                            Color(0x00000000),
-                            Color(0x00000000),
-                            Color(0xD1000000),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.homeAccent,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'SESUAI SELERAMU',
-                          style: _bodyStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.ink950,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 14,
-                      bottom: 8,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'LOW HUMS',
-                            style: GoogleFonts.oswald(
-                              fontSize: 33,
-                              height: 38 / 33,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFFFFFAF6),
-                            ),
-                          ),
-                          Text(
-                            'SEATTLE, WA  /  PSYCH ROCK',
-                            style: _bodyStyle(
-                              fontSize: 11,
-                              color: const Color(0xFFFFFAF6),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Karena kamu suka gitar fuzz dan psychedelia larut malam.',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: _bodyStyle(
-                          fontSize: 12,
-                          color: AppColors.homeSecondaryText,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Kenali calon favoritmu',
-                            style: _bodyStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.homeAccent,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          SvgPicture.asset(
-                            'assets/icons/arrow-right.svg',
-                            width: 14,
-                            height: 14,
-                            colorFilter: const ColorFilter.mode(
-                              AppColors.homeAccent,
-                              BlendMode.srcIn,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-void _openArtistDetail(BuildContext context, String name, String genre) {
-  final query = Uri(queryParameters: {'name': name, 'genre': genre}).query;
-  context.push('${RouteNames.artistDetails}?$query');
-}
-
-class _IndependentArtistsSection extends StatelessWidget {
-  const _IndependentArtistsSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'KENALI ARTIS INDEPENDEN',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.oswald(
-                  fontSize: 21,
-                  height: 26 / 21,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.homePrimaryText,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            InkWell(
-              onTap: () => context.go(RouteNames.discover),
-              child: Text(
-                'Lihat semua >',
-                style: _bodyStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.homeAccent,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 3),
-        Text(
-          'Panggung kecil. Dunia luas. Mulai di sini.',
-          style: _bodyStyle(fontSize: 12, color: AppColors.homeSecondaryText),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: const [
-            Expanded(
-              child: _DiscoverArtistCard(
-                imagePath: 'assets/images/artist-soren.png',
-                name: 'SOREN',
-                genre: 'Indie pop \u00B7 Soul larut malam',
-              ),
-            ),
-            SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _DiscoverArtistCard(
-                imagePath: 'assets/images/artist-ellis-wren.png',
-                name: 'ELLIS WREN',
-                genre: 'Alt-folk \u00B7 Kisah enam senar',
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _DiscoverArtistCard extends StatelessWidget {
-  const _DiscoverArtistCard({
-    required this.imagePath,
-    required this.name,
-    required this.genre,
-  });
-
-  final String imagePath;
-  final String name;
-  final String genre;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppPressScale(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _openArtistDetail(
-            context,
-            name,
-            genre.split('\u00B7').first.trim(),
-          ),
-          borderRadius: BorderRadius.circular(8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              width: double.infinity,
-              height: 96,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  AppLoadingImage(path: imagePath, fit: BoxFit.cover),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x00000000), Color(0xD1000000)],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 8,
-                    right: 6,
-                    bottom: 7,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _bodyStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFFFFFAF6),
-                          ),
-                        ),
-                        Text(
-                          genre,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _bodyStyle(
-                            fontSize: 10,
-                            color: const Color(0xFFFFFAF6),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              },
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DeepDiveSection extends StatelessWidget {
-  const _DeepDiveSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'GALI LEBIH DALAM',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _sectionHeadingStyle(fontSize: 21),
-              ),
+          const SizedBox(height: 20),
+          Text('LAGU & RILISAN', style: _sectionHeadingStyle(fontSize: 18)),
+          const SizedBox(height: 6),
+          for (final track in visibleTracks)
+            CatalogTrackTile(
+              key: ValueKey('discover-track-${track.id}'),
+              title: track.title,
+              artist: track.artistName,
+              album: track.albumName,
+              artworkUrl: track.artworkUrl,
+              audioUrl: track.audioUrl,
+              duration: track.duration,
+              source: track.source,
             ),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              'CATATAN LAPANGAN',
-              style: _bodyStyle(fontSize: 10, color: AppColors.homeAccent),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Container(
-          height: 94,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: AppColors.homeSurface,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            children: [
-              AppLoadingImage(
-                path: 'assets/images/radar-hero.png',
-                width: 96,
-                height: 94,
-                fit: BoxFit.cover,
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'LIPUTAN SKENA / SEATTLE',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _bodyStyle(
-                          fontSize: 9,
-                          color: AppColors.homeAccent,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'LOUD ROOMS, NEW VOICES',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.oswald(
-                          fontSize: 20,
-                          height: 25 / 20,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.homePrimaryText,
-                        ),
-                      ),
-                      Text(
-                        'Panduan skena underground DIY \u00b7 4 mnt',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _bodyStyle(
-                          fontSize: 11,
-                          color: AppColors.homeSecondaryText,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DiscoverArtistShelf extends StatelessWidget {
-  const _DiscoverArtistShelf({
-    required this.title,
-    required this.actionLabel,
-    required this.artists,
-  });
-
-  final String title;
-  final String actionLabel;
-  final List<_DiscoverArtist> artists;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(title, style: _sectionHeadingStyle(fontSize: 21)),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            InkWell(
-              onTap: () => context.go(RouteNames.discover),
-              child: Text(
-                actionLabel,
-                style: _bodyStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.homeAccent,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _DiscoverArtistCard(
-                imagePath: artists[0].imagePath,
-                name: artists[0].name,
-                genre: artists[0].genre,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _DiscoverArtistCard(
-                imagePath: artists[1].imagePath,
-                name: artists[1].name,
-                genre: artists[1].genre,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _DiscoverArtist {
-  const _DiscoverArtist({
-    required this.imagePath,
-    required this.name,
-    required this.genre,
-  });
-
-  final String imagePath;
-  final String name;
-  final String genre;
-}
-
-class _CuratedDiscoveriesSection extends StatelessWidget {
-  const _CuratedDiscoveriesSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'TEMUAN TERKURASI',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _sectionHeadingStyle(fontSize: 21),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        for (var index = 0; index < curatedStories.length; index++) ...[
-          if (index > 0) const SizedBox(height: 12),
-          _CuratedStoryCard(story: curatedStories[index]),
         ],
       ],
     );
   }
 }
 
-class _CuratedStoryCard extends StatelessWidget {
-  const _CuratedStoryCard({required this.story});
+class _GenreSpotlights extends StatelessWidget {
+  const _GenreSpotlights({required this.tracks, required this.onSelected});
+  final List<IndieCatalogTrack> tracks;
+  final ValueChanged<String> onSelected;
 
-  final CuratedStory story;
+  static const _genres = <(String, String, String)>[
+    ('Indie Indonesia', 'Suara lokal, lintas kota', 'indie indonesia'),
+    ('Indie Rock', 'Gitar dan energi independen', 'indie rock'),
+    ('Indie Folk', 'Ruang akustik dan cerita', 'indie folk'),
+    ('Dream Pop / Shoegaze', 'Lapisan bunyi atmosferik', 'dream pop shoegaze'),
+    ('Lo-Fi / Bedroom Pop', 'Rekaman intim dan personal', 'lo-fi bedroom pop'),
+  ];
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.homeSurface,
-      borderRadius: BorderRadius.circular(8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: ValueKey('curated-story-${story.id}'),
-        onTap: () => context.push(RouteNames.curatedStoryDetailsPath(story.id)),
-        child: SizedBox(
-          height: 124,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: AppLoadingImage(
-                  path: story.imagePath,
-                  fit: BoxFit.cover,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('JELAJAH BERDASARKAN GENRE', style: _sectionHeadingStyle(fontSize: 18)),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 126,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: _genres.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (context, index) {
+            final genre = _genres[index];
+            final matches = tracks.where((track) => track.genre.toLowerCase().contains(genre.$1.split(' ').first.toLowerCase())).toList();
+            final art = matches.isEmpty ? null : matches.first.artworkUrl;
+            return SizedBox(
+              width: 190,
+              child: Material(
+                color: const Color(0xFFFFFDF9),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Color(0x1A181615))),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey('genre-spotlight-${genre.$1}'),
+                  onTap: () => onSelected(genre.$3),
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (art?.trim().isNotEmpty == true) Image.network(art!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFFF1EEE8))) else const ColoredBox(color: Color(0xFFF1EEE8)),
+                    ColoredBox(color: Colors.black.withValues(alpha: .43)),
+                    Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+                      Text(genre.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                      const SizedBox(height: 3),
+                      Text('${genre.$2} · ${matches.length} rilisan', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10)),
+                    ])),
+                  ]),
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        story.eyebrow,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _bodyStyle(
-                          fontSize: 9,
-                          color: AppColors.homeAccent,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        story.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.oswald(
-                          fontSize: 20,
-                          height: 25 / 20,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.homePrimaryText,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Expanded(
-                        child: Text(
-                          story.description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: _bodyStyle(
-                            fontSize: 11,
-                            color: AppColors.homeSecondaryText,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
-    );
-  }
+    ],
+  );
+}
+
+void _openArtistDetail(BuildContext context, String name, String genre) {
+  final query = Uri(queryParameters: {'name': name, 'genre': genre}).query;
+  context.push('${RouteNames.artistDetails}?$query');
 }
 
 TextStyle _sectionHeadingStyle({required double fontSize}) {

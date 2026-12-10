@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/router_names.dart';
-import '../../../app/theme/app_colors.dart';
+import '../../../core/auth/auth_gate.dart';
+import '../../../core/supabase/supabase_service.dart';
+import '../../profile/ticket_navigation.dart';
 import '../data/concert_demo_data.dart';
 import '../data/demo_booking_store.dart';
 
@@ -21,48 +23,82 @@ class DemoOrderSummaryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final event = concertById(concertId);
-    if (event == null) return const _MissingEventScreen();
+    if (event == null || !event.hasTicketPrice) return const _MissingEventScreen();
     final count = quantity.clamp(1, 5);
     final unitPrice = event.price;
     final total = count * unitPrice;
+    final user = SupabaseService.currentUser;
+    final attendeeName =
+        user?.userMetadata?['display_name'] as String? ?? 'Pengguna Indie Frequency';
     return _CheckoutFrame(
       title: 'RINGKASAN PESANAN',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(event.title, style: _heading),
-          const SizedBox(height: 6),
-          Text('${event.artist} \u00B7 ${event.venue}', style: _body),
-          const SizedBox(height: 4),
-          Text(
-            '${_formatDate(event.dateTime)} \u00B7 ${_formatTime(event.dateTime)}',
-            style: _body,
-          ),
-          const SizedBox(height: 20),
-          _SummaryRow(
-            label: 'Jenis tiket',
-            value: _ticketTypeLabel(ticketType),
-          ),
-          _SummaryRow(label: 'Jumlah', value: '$count tiket'),
-          _SummaryRow(label: 'Harga per tiket', value: formatRupiah(unitPrice)),
-          _SummaryRow(label: 'Subtotal', value: formatRupiah(total)),
-          _SummaryRow(label: 'Biaya tambahan', value: formatRupiah(0)),
-          const Divider(color: AppColors.homeBorder, height: 28),
-          _SummaryRow(
-            label: 'Total pembayaran',
-            value: formatRupiah(total),
-            strong: true,
-          ),
-          const Spacer(),
-          const Text(
-            'Total mengikuti harga pada data acara. Tidak ada biaya tambahan yang ditampilkan.',
-            style: _body,
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: () => context.push(
-              RouteNames.demoPaymentPath(event.id, count, ticketType),
+          Expanded(
+            child: ListView(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: _receiptSurface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: _receiptBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('INDIE FREQUENCY  /  PESANAN GIG', style: _eyebrow),
+                      const SizedBox(height: 10),
+                      Text(event.title, style: _heading),
+                      const SizedBox(height: 4),
+                      Text('${event.artist} \u00B7 ${event.venue}', style: _body),
+                      Text(
+                        '${_formatDate(event.dateTime)} \u00B7 ${_formatTime(event.dateTime)}',
+                        style: _body,
+                      ),
+                      const SizedBox(height: 18),
+                      const _DashedRule(),
+                      const SizedBox(height: 12),
+                      _SummaryRow(label: 'Kategori', value: _ticketTypeLabel(ticketType)),
+                      _SummaryRow(label: 'Jumlah', value: '$count tiket'),
+                      _SummaryRow(label: 'Harga satuan', value: formatRupiah(unitPrice)),
+                      _SummaryRow(label: 'Subtotal', value: formatRupiah(total)),
+                      const _SummaryRow(label: 'Biaya layanan', value: 'Rp0'),
+                      const SizedBox(height: 8),
+                      const _DashedRule(),
+                      const SizedBox(height: 8),
+                      _SummaryRow(
+                        label: 'TOTAL',
+                        value: formatRupiah(total),
+                        strong: true,
+                      ),
+                      const SizedBox(height: 14),
+                      const _DashedRule(),
+                      const SizedBox(height: 12),
+                      const Text('DATA PEMESAN', style: _eyebrow),
+                      const SizedBox(height: 5),
+                      Text(attendeeName, style: _receiptBody),
+                      Text(user?.email ?? 'Email akun tidak tersedia', style: _receiptBody),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Ringkasan ini hanya untuk demo lokal. Biaya layanan saat ini Rp0.',
+                  style: _body,
+                ),
+              ],
             ),
+          ),
+          FilledButton(
+            style: _checkoutPrimaryButton,
+            onPressed: () {
+              if (!requireAuthPrompt(context)) return;
+              context.push(
+                RouteNames.demoPaymentPath(event.id, count, ticketType),
+              );
+            },
             child: const Text('LANJUT KE PEMBAYARAN'),
           ),
         ],
@@ -92,6 +128,7 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
   bool _paying = false;
 
   Future<void> _pay(ConcertEvent event, int quantity) async {
+    if (!requireAuthPrompt(context)) return;
     setState(() => _paying = true);
     try {
       final booking = await DemoBookingStore().createLocalBooking(
@@ -117,7 +154,7 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final event = concertById(widget.concertId);
-    if (event == null) return const _MissingEventScreen();
+    if (event == null || !event.hasTicketPrice) return const _MissingEventScreen();
     final count = widget.quantity.clamp(1, 5);
     final total = event.price * count;
     return _CheckoutFrame(
@@ -135,9 +172,22 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
             const SizedBox(height: 8),
             for (final option in const [
               (
+                'qris',
+                'QRIS Instan',
+                Icons.qr_code_2_rounded,
+                'Metode pembayaran demo',
+              ),
+              (
+                'virtual_account',
+                'Virtual Account',
+                Icons.account_balance_outlined,
+                'Pembayaran via bank (demo)',
+              ),
+              (
                 'ewallet',
-                'Dompet digital',
+                'E-Wallet',
                 Icons.account_balance_wallet_outlined,
+                'Dompet digital (demo)',
               ),
             ])
               Padding(
@@ -148,29 +198,39 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
                     borderRadius: BorderRadius.circular(12),
                     onTap: () => setState(() => _paymentMethod = option.$1),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 13,
-                      ),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.homeSurface,
-                        borderRadius: BorderRadius.circular(12),
+                        color: _paymentMethod == option.$1
+                            ? _receiptCrimson.withValues(alpha: .07)
+                            : _receiptSurface,
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: _paymentMethod == option.$1
-                              ? AppColors.homeAccent
-                              : AppColors.homeBorder,
+                              ? _receiptCrimson
+                              : _receiptBorder,
+                          width: _paymentMethod == option.$1 ? 1.5 : 1,
                         ),
                       ),
                       child: Row(
                         children: [
-                          Icon(option.$3, color: AppColors.homeAccent),
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: _receiptCrimson.withValues(alpha: .09),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(option.$3, color: _receiptCrimson),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
-                              option.$2,
-                              style: _body.copyWith(
-                                color: AppColors.homePrimaryText,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(option.$2, style: _receiptHeading),
+                                Text(option.$4, style: _receiptBody),
+                              ],
                             ),
                           ),
                           Icon(
@@ -178,8 +238,8 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
                                 ? Icons.radio_button_checked
                                 : Icons.radio_button_unchecked,
                             color: _paymentMethod == option.$1
-                                ? AppColors.homeAccent
-                                : AppColors.homeSecondaryText,
+                                ? _receiptCrimson
+                                : _receiptMuted,
                           ),
                         ],
                       ),
@@ -188,10 +248,18 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
                 ),
               ),
             const SizedBox(height: 18),
-            _SummaryRow(
-              label: 'Total pembayaran',
-              value: formatRupiah(total),
-              strong: true,
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: _receiptSurface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _receiptBorder),
+              ),
+              child: _SummaryRow(
+                label: 'TOTAL PEMESANAN',
+                value: formatRupiah(total),
+                strong: true,
+              ),
             ),
             const SizedBox(height: 12),
             const Text(
@@ -200,6 +268,7 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
             ),
             const SizedBox(height: 14),
             FilledButton(
+              style: _checkoutPrimaryButton,
               onPressed: _paying ? null : () => _pay(event, count),
               child: Text(
                 _paying ? 'MENYIMPAN PESANAN...' : 'SIMPAN PESANAN DEMO',
@@ -225,54 +294,142 @@ class DemoPaymentResultScreen extends StatelessWidget {
         title: 'HASIL PEMBAYARAN',
         child: snapshot.connectionState != ConnectionState.done
             ? const Center(
-                child: CircularProgressIndicator(color: AppColors.homeAccent),
+                child: CircularProgressIndicator(color: _receiptCrimson),
               )
             : event == null || booking == null
             ? const _MissingEventScreen()
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            : ListView(
                 children: [
-                  const Icon(
-                    Icons.receipt_long_outlined,
-                    size: 56,
-                    color: AppColors.homeAccent,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'PESANAN TERCATAT',
-                    textAlign: TextAlign.center,
-                    style: _heading,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Nomor pesanan ${booking.id}',
-                    textAlign: TextAlign.center,
-                    style: _body,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Belum ada verifikasi dari penyedia pembayaran. Pesanan ini belum berlaku sebagai tiket acara.',
-                    textAlign: TextAlign.center,
-                    style: _body,
-                  ),
-                  const SizedBox(height: 20),
-                  _SummaryRow(
-                    label: 'Total',
-                    value: formatRupiah(booking.total),
-                    strong: true,
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _receiptSurface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _receiptBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _receiptCrimson.withValues(alpha: .09),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: const Text(
+                                  'PESANAN DEMO TERSIMPAN',
+                                  style: _eyebrow,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(event.title, style: _ticketHeading),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _TicketMeta(
+                                      label: 'VENUE',
+                                      value: event.venue,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: _TicketMeta(
+                                      label: 'TANGGAL',
+                                      value: _formatDate(event.dateTime),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _TicketMeta(
+                                      label: 'ARTIS',
+                                      value: event.artist,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: _TicketMeta(
+                                      label: 'WAKTU',
+                                      value: _formatTime(event.dateTime),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            _PerforationNotch(),
+                            const Expanded(child: _DashedRule()),
+                            _PerforationNotch(right: true),
+                          ],
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                          child: Column(
+                            children: [
+                              const Text('KODE PESANAN', style: _eyebrow),
+                              const SizedBox(height: 4),
+                              Text(
+                                _displayBookingCode(booking.id),
+                                style: _bookingCodeStyle,
+                              ),
+                              const SizedBox(height: 14),
+                              Container(
+                                height: 58,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _receiptPaper,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: CustomPaint(
+                                  painter: _DemoBarcodePainter(booking.id),
+                                  size: Size.infinite,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              _SummaryRow(
+                                label: '${booking.quantity} tiket Reguler',
+                                value: formatRupiah(booking.total),
+                                strong: true,
+                              ),
+                              const SizedBox(height: 12),
+                              const Text(
+                                'Belum diverifikasi. Kode ini bukan tiket masuk dan tidak membuktikan pembayaran.',
+                                textAlign: TextAlign.center,
+                                style: _body,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 14),
                   FilledButton(
-                    onPressed: () =>
-                        context.push(RouteNames.invoicePath(booking.id)),
-                    child: const Text('LIHAT INVOICE DEMO'),
+                    style: _checkoutPrimaryButton,
+                    onPressed: () => openMyTickets(context),
+                    child: const Text('LIHAT TIKET SAYA'),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
-                    onPressed: () =>
-                        context.go(RouteNames.ticketDetailPath(booking.id)),
-                    child: const Text('LIHAT RINCIAN PESANAN'),
+                    onPressed: () => context.go(RouteNames.home),
+                    child: const Text('KEMBALI KE BERANDA'),
                   ),
                 ],
               ),
@@ -288,14 +445,15 @@ class _CheckoutFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.homeBackground,
+    backgroundColor: _receiptPaper,
     appBar: AppBar(
       title: Text(
         title,
-        style: const TextStyle(color: AppColors.homePrimaryText, fontSize: 15),
+        style: const TextStyle(color: _receiptInk, fontSize: 15),
       ),
-      backgroundColor: AppColors.homeBackground,
-      iconTheme: const IconThemeData(color: AppColors.homePrimaryText),
+      backgroundColor: _receiptPaper,
+      foregroundColor: _receiptInk,
+      iconTheme: const IconThemeData(color: _receiptInk),
     ),
     body: SafeArea(
       child: Padding(padding: const EdgeInsets.all(20), child: child),
@@ -323,25 +481,131 @@ class _SummaryRow extends StatelessWidget {
             label,
             style: strong
                 ? _heading
-                : _body.copyWith(color: AppColors.homePrimaryText),
+                : _body.copyWith(color: _receiptInk),
           ),
         ),
         Text(
           value,
           style: strong
-              ? _heading.copyWith(color: AppColors.homeAccent)
-              : _body.copyWith(color: AppColors.homePrimaryText),
+              ? _heading.copyWith(color: _receiptCrimson)
+              : _body.copyWith(color: _receiptInk),
         ),
       ],
     ),
   );
 }
 
+class _TicketMeta extends StatelessWidget {
+  const _TicketMeta({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(
+          color: _receiptMuted,
+          fontSize: 9,
+          fontWeight: FontWeight.w700,
+          letterSpacing: .8,
+        ),
+      ),
+      const SizedBox(height: 3),
+      Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: _receiptHeading),
+    ],
+  );
+}
+
+class _DashedRule extends StatelessWidget {
+  const _DashedRule();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 1,
+    child: CustomPaint(
+      painter: _DashedRulePainter(),
+      size: const Size(double.infinity, 1),
+    ),
+  );
+}
+
+class _DashedRulePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = _receiptBorder
+      ..strokeWidth = 1;
+    for (var x = 0.0; x < size.width; x += 8) {
+      canvas.drawLine(Offset(x, 0), Offset((x + 4).clamp(0, size.width), 0), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _PerforationNotch extends StatelessWidget {
+  const _PerforationNotch({this.right = false});
+  final bool right;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 11,
+    height: 22,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: _receiptPaper,
+        borderRadius: BorderRadius.horizontal(
+          left: right ? Radius.zero : const Radius.circular(12),
+          right: right ? const Radius.circular(12) : Radius.zero,
+        ),
+      ),
+    ),
+  );
+}
+
+class _DemoBarcodePainter extends CustomPainter {
+  _DemoBarcodePainter(this.value);
+  final String value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = _receiptInk;
+    var x = 0.0;
+    final chars = value.codeUnits;
+    final bits = <int>[
+      1, 0, 1, 1, 0, 1, 0,
+      for (final code in chars)
+        for (var shift = 7; shift >= 0; shift--) (code >> shift) & 1,
+      1, 1, 0, 1, 0, 1, 1,
+    ];
+    final unit = size.width / bits.length;
+    for (final bit in bits) {
+      if (bit == 1) {
+        canvas.drawRect(Rect.fromLTWH(x, 0, unit * .7, size.height), paint);
+      }
+      x += unit;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DemoBarcodePainter oldDelegate) =>
+      oldDelegate.value != value;
+}
+
+String _displayBookingCode(String bookingId) {
+  final code = bookingId.toUpperCase();
+  return code.length > 24 ? code.substring(0, 24) : code;
+}
+
 class _MissingEventScreen extends StatelessWidget {
   const _MissingEventScreen();
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.homeBackground,
+    backgroundColor: _receiptPaper,
     body: Center(
       child: TextButton(
         onPressed: () => context.go(RouteNames.concerts),
@@ -376,17 +640,53 @@ String _formatTime(DateTime value) =>
     '${value.hour.toString().padLeft(2, '0')}.${value.minute.toString().padLeft(2, '0')}';
 
 const _heading = TextStyle(
-  color: AppColors.homePrimaryText,
+  color: _receiptInk,
   fontSize: 20,
   fontWeight: FontWeight.w700,
 );
 const _eyebrow = TextStyle(
-  color: AppColors.homeAccent,
+  color: _receiptCrimson,
   fontSize: 11,
   fontWeight: FontWeight.w700,
 );
 const _body = TextStyle(
-  color: AppColors.homeSecondaryText,
+  color: _receiptMuted,
   fontSize: 13,
   height: 1.5,
+);
+
+const _receiptPaper = Color(0xFFF7F3EB);
+const _receiptSurface = Color(0xFFFFFDF9);
+const _receiptInk = Color(0xFF181615);
+const _receiptCrimson = Color(0xFFC42537);
+const _receiptMuted = Color(0xFF675F59);
+const _receiptBorder = Color(0x33231D19);
+const _receiptHeading = TextStyle(
+  color: _receiptInk,
+  fontSize: 14,
+  fontWeight: FontWeight.w700,
+);
+const _receiptBody = TextStyle(
+  color: _receiptMuted,
+  fontSize: 12,
+  height: 1.45,
+);
+const _ticketHeading = TextStyle(
+  color: _receiptInk,
+  fontSize: 26,
+  height: 1.12,
+  fontWeight: FontWeight.w700,
+);
+const _bookingCodeStyle = TextStyle(
+  color: _receiptInk,
+  fontSize: 20,
+  fontWeight: FontWeight.w700,
+  letterSpacing: 1.4,
+);
+final _checkoutPrimaryButton = FilledButton.styleFrom(
+  backgroundColor: _receiptCrimson,
+  foregroundColor: _receiptPaper,
+  minimumSize: const Size.fromHeight(50),
+  shape: const StadiumBorder(),
+  textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: .5),
 );

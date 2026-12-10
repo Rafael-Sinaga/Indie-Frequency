@@ -1,4 +1,38 @@
+## 2026-12-09 — Guest auth gates and editorial ticket flow
+
+- Added a shared Indonesian account-required dialog with a `Masuk / Daftar` action for profile edits, My Tickets and checkout, community publishing/bookmarks, and artist follows. Guests can still browse concert schedules, event details, and public profiles.
+- Reworked ticket selection, order summary, payment selection, and the local result into warm editorial cards and a collectible stub. Payment methods and barcode are demo visuals; service fees are Rp0 and local bookings remain unverified.
+- Updated widget coverage for guest gates, browseable concerts, clean guest avatars, and all ticket-flow states. `flutter analyze --no-pub` is clean and all 55 tests pass.
+## 2026-12-10 — Unified public music catalog APIs
+
+- Added a cached, eight-second-timeout catalog client for Jamendo, iTunes Search, MusicBrainz, and TheAudioDB. It merges tracks and artists, enriches profiles, and falls back source-by-source when requests fail.
+- Home and Discover now load API results on entry, refresh, and debounced search. Artist Detail resolves registered profiles, remote artwork, bios, origin/genre metadata, and external audio previews.
+- Added direct `http` dependency, release INTERNET permission, API configuration defines, and parsing/merge/offline tests. Audio previews open through the device's external handler.
+
+## 2026-12-10 — Empty music catalog defaults
+
+- Removed the hardcoded artist profiles, release artwork, music search results, and public collection/track seed lists. Concert schedule fixtures remain available.
+- Home, Discover, artist detail, and collection discovery render warm editorial empty states; artist and release images use remote URLs when present and neutral placeholders otherwise.
+
+## 2026-12-10 — In-app playback and music discovery
+
+- Added `audioplayers` 6.7.1, compatible with the installed Flutter 3.38 SDK, and a shared playback service for URL previews. Home, Discover, and Artist Detail play buttons now use the in-app mini-player docked above navigation.
+- Home now keeps a featured hero visible while the catalog loads or is empty, and fills it with the first API track/profile when results exist. Discover Music now has API-backed genre spotlights and artwork-led release cards; “Temuan Terkurasi” was removed from this feed.
+- Added widget coverage for the Home hero, Discover genre layout, and playback state transitions. `flutter pub get`, `flutter analyze --no-pub`, and `flutter test` were run for this change.
+
 # Changelog
+
+## 2026-12-09 — Clean guest profile presentation
+
+- Guest resets now explicitly blank avatar URL and favorite genre metadata while clearing avatar bytes and saved profile/activity lists.
+- Both Welcome and the auth-screen guest action enter the clean guest session; Profile displays a neutral avatar placeholder and no guest bio or stale saved items.
+- Added widget coverage seeded with stale dummy profile, avatar, and saved activity data.
+
+## 2026-12-09 — Account profile initialization and bounded profile sync
+
+- New sign-ups immediately receive a clean local profile from the submitted name and email prefix; a five-second `public.profiles` upsert supplements the auth trigger.
+- Sign-in clears stale local account data and imports the authenticated profile. Edit Profile renders local values immediately, refreshes remotely in the background, and bounds save sync to six seconds while preserving local saves on cloud failure.
+- Added regression coverage for new-account profile initialization and local-first Edit Profile save behavior.
 
 ## 2026-12-08 — Session-only guest mode and clean profile identity
 
@@ -128,3 +162,10 @@
 - Unified Profile collection cards and collection detail around the existing local demo catalog.
 - Updated profile documentation and test setup for saved-only collections.
 
+
+## 2026-12-10 live concerts, community, and taste recommendations
+
+- Removed hardcoded concert, story/member, post, and people fixtures and app-visible dummy imagery. Concert feeds now merge MusicBrainz Events and Supabase `concerts`; absent or unavailable sources keep the editorial empty state visible.
+- Added Supabase-backed community post/profile reads and authenticated text posting. People cards use real profile image URLs or monogram fallbacks and show Jaccard taste-match scores.
+- Added a Spotify-inspired explainable hybrid track ranker combining taste features with community interaction weighting, plus offline/unit and empty-state widget coverage.
+- Validation: `flutter analyze --no-pub` reports no issues; all 63 tests pass. Database schema and RLS policies were not changed; remote reads/writes require matching deployed tables and policies.

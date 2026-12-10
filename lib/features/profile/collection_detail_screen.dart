@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/router/router_names.dart';
+import '../../core/auth/auth_gate.dart';
 import 'data/local_collection_data.dart';
 
 class CollectionDetailScreen extends StatefulWidget {
@@ -50,6 +51,7 @@ class _CollectionDetailScreenState extends State<CollectionDetailScreen> {
   }
 
   Future<void> _toggle() async {
+    if (!requireAuthPrompt(context)) return;
     final name = _collection?.name;
     if (name == null) return;
     final preferences = await SharedPreferences.getInstance();

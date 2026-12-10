@@ -30,10 +30,13 @@ class LocalProfileStore {
   };
   static const guestDefaults = <String, Object>{
     'name': 'Tamu Indie',
+    'displayName': 'Tamu Indie',
     'username': '@guest',
     'bio': '',
+    'avatarUrl': '',
     'location': '',
     'genres': <String>[],
+    'favoriteGenres': <String>[],
     'favoriteArtists': <String>[],
   };
 
@@ -51,6 +54,33 @@ class LocalProfileStore {
   Future<void> _resetToGuestIdentity() async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_key, jsonEncode(guestDefaults));
+    for (final key in const [
+      _avatarKey,
+      followedArtistsKey,
+      savedCollectionsKey,
+      savedCommunityMusicPostsKey,
+      followedCommunityPeopleKey,
+      journalKey,
+    ]) {
+      await preferences.remove(key);
+    }
+    savedCommunityMusicPosts.value = const [];
+    followedCommunityPeople.value = const [];
+    notifyChanged();
+  }
+
+  Future<void> initializeAccountProfile({
+    required String displayName,
+    required String username,
+  }) async {
+    final preferences = await SharedPreferences.getInstance();
+    final profile = <String, Object>{
+      ...guestDefaults,
+      'name': displayName,
+      'displayName': displayName,
+      'username': username.startsWith('@') ? username : '@$username',
+    };
+    await preferences.setString(_key, jsonEncode(profile));
     for (final key in const [
       _avatarKey,
       followedArtistsKey,
@@ -96,7 +126,14 @@ class LocalProfileStore {
     if (!SupabaseService.isAvailable || SupabaseService.currentUser == null) {
       return load();
     }
-    final remote = await SupabaseService.fetchProfile();
+    Map<String, dynamic>? remote;
+    try {
+      remote = await SupabaseService.fetchProfile().timeout(
+        const Duration(seconds: 5),
+      );
+    } catch (_) {
+      return load();
+    }
     if (remote == null) return load();
     final current = await load();
     final username = remote['username'] as String?;

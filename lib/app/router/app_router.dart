@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../motion/app_motion.dart';
@@ -20,6 +21,7 @@ import '../../features/onboarding/splash_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
 import '../../shared/widgets/app_loading_screen.dart';
 import '../../shared/widgets/app_bottom_nav.dart';
+import '../../shared/widgets/catalog_empty_state.dart';
 import 'router_names.dart';
 
 final appRouter = GoRouter(
@@ -118,16 +120,13 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'person',
                   pageBuilder: (context, state) {
-                    final username =
-                        state.uri.queryParameters['username'] ?? '';
-                    final person = discoverPeople.firstWhere(
-                      (p) => p.username == username,
-                      orElse: () => discoverPeople.first,
-                    );
                     final extra = state.extra as Map<String, dynamic>?;
+                    final person = extra?['person'] as DiscoverPerson?;
                     return AppMotion.page(
                       key: state.pageKey,
-                      child: PublicUserProfileScreen(
+                      child: person == null
+                          ? const Scaffold(body: Center(child: CatalogEmptyState(title: 'Profil Pengguna Belum Tersedia')))
+                          : PublicUserProfileScreen(
                         person: person,
                         initialFollowed:
                             (extra?['followed'] as bool?) ?? false,
