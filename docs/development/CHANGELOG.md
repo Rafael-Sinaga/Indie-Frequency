@@ -169,3 +169,10 @@
 - Added Supabase-backed community post/profile reads and authenticated text posting. People cards use real profile image URLs or monogram fallbacks and show Jaccard taste-match scores.
 - Added a Spotify-inspired explainable hybrid track ranker combining taste features with community interaction weighting, plus offline/unit and empty-state widget coverage.
 - Validation: `flutter analyze --no-pub` reports no issues; all 63 tests pass. Database schema and RLS policies were not changed; remote reads/writes require matching deployed tables and policies.
+
+## 2026-12-10 Home, Discover, and mini-player refinement
+
+- Mini-player now shows artwork with neutral fallback, progress and duration, and guest-gated Like/Save controls. Liked or saved API tracks are immediately persisted into the Profile music collection using the existing local profile store.
+- Home assigns distinct tracks/artists across its hero, musician rail, genre picks, and latest releases. Discover genre spotlights use dedicated queries, unique artwork representatives, deterministic normalized multi-entity search caching, and retain visible results while a new search is pending; bottom overscroll no longer triggers a reload.
+- Concert cards enrich missing posters with catalog artist artwork or render a typographic editorial poster. Catalog artwork consistently falls back from artist image to release art to a monogram placeholder.
+- Validation: `flutter analyze --no-pub` reports no issues; all 70 `flutter test` tests pass. The Profile collection remains local; Supabase collection sync is not implemented.

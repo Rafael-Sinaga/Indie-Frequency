@@ -18,6 +18,8 @@ class IndieCatalogTrack {
     required this.duration,
     required this.source,
     this.artistId,
+    this.artistImageUrl,
+    this.releaseDate,
   });
 
   final String id;
@@ -30,6 +32,23 @@ class IndieCatalogTrack {
   final Duration? duration;
   final String source;
   final String? artistId;
+  final String? artistImageUrl;
+  final DateTime? releaseDate;
+
+  IndieCatalogTrack copyWith({String? artistImageUrl}) => IndieCatalogTrack(
+    id: id,
+    title: title,
+    artistName: artistName,
+    albumName: albumName,
+    genre: genre,
+    artworkUrl: artworkUrl,
+    audioUrl: audioUrl,
+    duration: duration,
+    source: source,
+    artistId: artistId,
+    artistImageUrl: artistImageUrl ?? this.artistImageUrl,
+    releaseDate: releaseDate,
+  );
 }
 
 class IndieCatalogSnapshot {
@@ -102,6 +121,7 @@ class IndieCatalogApiService {
   final String _theAudioDbBaseUrl;
   final String _userAgent;
   final Map<String, Future<IndieCatalogSnapshot>> _sessionCache = {};
+  final Map<String, Future<IndieCatalogSnapshot>> _searchCache = {};
   Future<List<_MusicBrainzArtist>>? _musicBrainzCache;
   DateTime? _lastMusicBrainzRequest;
 
@@ -126,6 +146,126 @@ class IndieCatalogApiService {
       _sessionCache.remove(_sessionCache.keys.first);
     }
     return request;
+  }
+
+  /// Searches tracks and artist entities from iTunes and Jamendo concurrently.
+  /// MusicBrainz remains an optional background catalog source and is excluded
+  /// here so browser CORS or rate limits cannot delay visible search results.
+  Future<IndieCatalogSnapshot> searchCatalog(
+    String query, {
+    int limit = 20,
+    bool forceRefresh = false,
+  }) {
+    final normalized = query.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final term = normalized.isEmpty ? 'indie indonesia' : normalized;
+    final boundedLimit = limit.clamp(1, 50).toInt();
+    final key = '${_key(term)}|$boundedLimit';
+    if (forceRefresh) _searchCache.remove(key);
+    final cached = _searchCache[key];
+    if (cached != null) return cached;
+    final request = _searchCatalog(term, boundedLimit);
+    _searchCache[key] = request;
+    if (_searchCache.length > 32) _searchCache.remove(_searchCache.keys.first);
+    return request;
+  }
+
+  Future<IndieCatalogSnapshot> _searchCatalog(String query, int limit) async {
+    final sources = await Future.wait<Object>([
+      _safeSource(() => _fetchJamendoTracks(query: query, limit: limit), const <IndieCatalogTrack>[]),
+      _safeSource(() => _fetchItunesTracks(query: query, limit: limit), const <IndieCatalogTrack>[]),
+      _safeSource(() => _fetchJamendoArtists(query: query, limit: limit), const <_SearchArtist>[]),
+      _safeSource(() => _fetchItunesArtists(query: query, limit: limit), const <_SearchArtist>[]),
+    ]);
+    final tracks = _mergeTracks([
+      ...(sources[0] as List<IndieCatalogTrack>),
+      ...(sources[1] as List<IndieCatalogTrack>),
+    ])..sort((a, b) => _compareSearch(query, a.title, a.artistName, b.title, b.artistName, a.id, b.id));
+    final artists = _mergeSearchArtists(
+      tracks,
+      [...sources[2] as List<_SearchArtist>, ...sources[3] as List<_SearchArtist>],
+    )..sort((a, b) => _compareArtistSearch(query, a.name, b.name));
+    final profiles = artists.map((artist) => artist.toProfile()).toList(growable: false);
+    final imageByArtist = {
+      for (final profile in profiles) _key(profile.name): profile.imageUrl,
+    };
+    final tracksWithArtistImages = tracks
+        .map((track) => track.copyWith(artistImageUrl: imageByArtist[_key(track.artistName)]))
+        .toList(growable: false);
+    DemoArtistData.registerProfiles(profiles);
+    return IndieCatalogSnapshot(
+      artists: List.unmodifiable(profiles),
+      tracks: List.unmodifiable(tracksWithArtistImages),
+    );
+  }
+
+  Future<List<_SearchArtist>> _fetchJamendoArtists({
+    required String query,
+    required int limit,
+  }) async {
+    if (_jamendoClientId.trim().isEmpty) return const [];
+    final json = await _getJson(_uri(_jamendoBaseUrl, 'artists/', {
+      'client_id': _jamendoClientId,
+      'format': 'json',
+      'limit': '$limit',
+      'namesearch': query,
+      'imagesize': '400',
+    }));
+    final results = json?['results'];
+    if (results is! List) return const [];
+    return results.whereType<Map>().map((row) {
+      final item = Map<String, dynamic>.from(row);
+      return _SearchArtist(
+        id: _nonEmpty(item['id']),
+        name: _string(item['name']),
+        genre: _nonEmpty(item['genre']),
+        origin: _nonEmpty(item['location'] ?? item['country']),
+        imageUrl: _nonEmpty(item['image']),
+      );
+    }).where((artist) => artist.name.isNotEmpty).toList(growable: false);
+  }
+
+  Future<List<_SearchArtist>> _fetchItunesArtists({
+    required String query,
+    required int limit,
+  }) async {
+    final json = await _getJson(_uri(_itunesBaseUrl, 'search', {
+      'term': query,
+      'entity': 'musicArtist',
+      'country': 'ID',
+      'limit': '$limit',
+    }));
+    final results = json?['results'];
+    if (results is! List) return const [];
+    return results.whereType<Map>().map((row) {
+      final item = Map<String, dynamic>.from(row);
+      return _SearchArtist(
+        id: _string(item['artistId']),
+        name: _string(item['artistName']),
+        genre: _nonEmpty(item['primaryGenreName']),
+      );
+    }).where((artist) => artist.name.isNotEmpty).toList(growable: false);
+  }
+
+  List<_ArtistAccumulator> _mergeSearchArtists(
+    List<IndieCatalogTrack> tracks,
+    List<_SearchArtist> searchArtists,
+  ) {
+    final artists = _mergeArtists(tracks, const []);
+    final byName = {for (final artist in artists) _key(artist.name): artist};
+    for (final result in searchArtists) {
+      final artist = byName.putIfAbsent(
+        _key(result.name),
+        () => _ArtistAccumulator(name: result.name),
+      );
+      artist.artistId ??= result.id;
+      artist.genre ??= result.genre;
+      artist.origin ??= result.origin;
+      if (result.imageUrl?.trim().isNotEmpty == true) {
+        artist.imageUrl = result.imageUrl;
+        artist.hasDedicatedImage = true;
+      }
+    }
+    return byName.values.toList(growable: false);
   }
 
   Future<IndieCatalogSnapshot> _fetchCatalog({
@@ -158,10 +298,17 @@ class IndieCatalogApiService {
     await _enrichArtists(artists);
 
     final profiles = artists.map((artist) => artist.toProfile()).toList();
+    final imageByArtist = {
+      for (final profile in profiles)
+        _key(profile.name): profile.imageUrl,
+    };
+    final tracksWithArtistImages = uniqueTracks
+        .map((track) => track.copyWith(artistImageUrl: imageByArtist[_key(track.artistName)]))
+        .toList(growable: false);
     DemoArtistData.registerProfiles(profiles);
     return IndieCatalogSnapshot(
       artists: List.unmodifiable(profiles),
-      tracks: List.unmodifiable(uniqueTracks),
+      tracks: List.unmodifiable(tracksWithArtistImages),
     );
   }
 
@@ -202,6 +349,7 @@ class IndieCatalogApiService {
         duration: _seconds(item['duration']),
         artistId: _nonEmpty(item['artist_id']),
         source: 'Jamendo',
+        releaseDate: _date(item['releasedate'] ?? item['album_date']),
       );
     }).toList(growable: false);
   }
@@ -235,6 +383,7 @@ class IndieCatalogApiService {
         duration: _milliseconds(item['trackTimeMillis']),
         artistId: _nonEmpty(item['artistId']),
         source: 'iTunes',
+        releaseDate: _date(item['releaseDate']),
       );
     }).toList(growable: false);
   }
@@ -337,7 +486,7 @@ class IndieCatalogApiService {
   List<IndieCatalogTrack> _mergeTracks(List<IndieCatalogTrack> tracks) {
     final merged = <String, IndieCatalogTrack>{};
     for (final track in tracks) {
-      final key = '${_key(track.artistName)}|${_key(track.title)}|${_key(track.albumName)}';
+      final key = '${_key(track.title)}|${_key(track.artistName)}';
       final current = merged[key];
       if (current == null) {
         merged[key] = track;
@@ -352,6 +501,8 @@ class IndieCatalogApiService {
           audioUrl: current.audioUrl ?? track.audioUrl,
           duration: current.duration ?? track.duration,
           artistId: current.artistId ?? track.artistId,
+          artistImageUrl: current.artistImageUrl ?? track.artistImageUrl,
+          releaseDate: current.releaseDate ?? track.releaseDate,
           source: current.source,
         );
       }
@@ -404,6 +555,55 @@ class IndieCatalogApiService {
   static String _key(String value) =>
       value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
+  static DateTime? _date(Object? value) {
+    final raw = _nonEmpty(value);
+    return raw == null ? null : DateTime.tryParse(raw)?.toLocal();
+  }
+
+  static int _compareSearch(
+    String query,
+    String aTitle,
+    String aArtist,
+    String bTitle,
+    String bArtist,
+    String aId,
+    String bId,
+  ) {
+    final aScore = _matchScore(query, aTitle, aArtist);
+    final bScore = _matchScore(query, bTitle, bArtist);
+    if (aScore != bScore) return aScore.compareTo(bScore);
+    final artistCompare = _key(aArtist).compareTo(_key(bArtist));
+    if (artistCompare != 0) return artistCompare;
+    final titleCompare = _key(aTitle).compareTo(_key(bTitle));
+    return titleCompare != 0 ? titleCompare : aId.compareTo(bId);
+  }
+
+  static int _compareArtistSearch(String query, String aName, String bName) {
+    final aScore = _artistMatchScore(query, aName);
+    final bScore = _artistMatchScore(query, bName);
+    final scoreCompare = aScore.compareTo(bScore);
+    return scoreCompare != 0 ? scoreCompare : _key(aName).compareTo(_key(bName));
+  }
+
+  static int _matchScore(String query, String title, String artist) {
+    final queryKey = _key(query);
+    final titleKey = _key(title);
+    final artistKey = _key(artist);
+    if (artistKey == queryKey || titleKey == queryKey) return 0;
+    if (artistKey.startsWith(queryKey) || titleKey.startsWith(queryKey)) return 1;
+    if (artistKey.contains(queryKey) || titleKey.contains(queryKey)) return 2;
+    return 3;
+  }
+
+  static int _artistMatchScore(String query, String name) {
+    final queryKey = _key(query);
+    final nameKey = _key(name);
+    if (nameKey == queryKey) return 0;
+    if (nameKey.startsWith(queryKey)) return 1;
+    if (nameKey.contains(queryKey)) return 2;
+    return 3;
+  }
+
   static String _string(Object? value, {String fallback = ''}) =>
       value?.toString().trim().isNotEmpty == true ? value.toString().trim() : fallback;
 
@@ -454,6 +654,22 @@ class _MusicBrainzArtist {
   final String? origin;
   final String? country;
   final String? genre;
+}
+
+class _SearchArtist {
+  const _SearchArtist({
+    required this.id,
+    required this.name,
+    this.genre,
+    this.origin,
+    this.imageUrl,
+  });
+
+  final String? id;
+  final String name;
+  final String? genre;
+  final String? origin;
+  final String? imageUrl;
 }
 
 class _ArtistAccumulator {

@@ -18,6 +18,7 @@ import '../onboarding/local_auth_store.dart';
 import 'data/local_profile_store.dart';
 import 'data/local_collection_data.dart';
 import '../../shared/widgets/editorial_refresh_wrapper.dart';
+import '../../shared/widgets/catalog_music_widgets.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -464,7 +465,7 @@ class _SavedCommunityPostTile extends StatelessWidget {
   final Map<String, dynamic> post;
   final VoidCallback onRemove;
 
-  String _textValue(String key) => post[key] as String? ?? '';
+  String _textValue(String key) => post[key]?.toString() ?? '';
 
   @override
   Widget build(BuildContext context) => Container(
@@ -478,11 +479,21 @@ class _SavedCommunityPostTile extends StatelessWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       leading: ClipRRect(
         borderRadius: BorderRadius.circular(10),
-        child: Image.asset(
-          _textValue('coverAsset'),
+        child: SizedBox(
           width: 54,
           height: 54,
-          fit: BoxFit.cover,
+          child: post['isCatalogTrack'] == true
+              ? CatalogArtwork(
+                  url: _textValue('coverAsset'),
+                  label: _textValue('title'),
+                  fit: BoxFit.cover,
+                )
+              : Image.asset(
+                  _textValue('coverAsset'),
+                  width: 54,
+                  height: 54,
+                  fit: BoxFit.cover,
+                ),
         ),
       ),
       title: Text(

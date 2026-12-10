@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../motion/app_motion.dart';
 import '../../features/home/screens/home_screen.dart';
 import '../../features/community/community_feed_screen.dart';
-import '../../features/discover/discover_screen.dart';
+import 'package:indie_frequency/features/discover/discover_screen.dart';
 import '../../features/discover/artist_detail_screen.dart';
 import '../../features/discover/curated_story_detail_screen.dart';
 import '../../features/discover/data/discover_people_data.dart';

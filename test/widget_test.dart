@@ -26,6 +26,7 @@ import 'package:indie_frequency/features/discover/data/demo_artist_data.dart';
 import 'package:indie_frequency/core/supabase/supabase_service.dart';
 import 'package:indie_frequency/main.dart';
 import 'package:indie_frequency/shared/widgets/app_skeleton.dart';
+import 'package:indie_frequency/shared/widgets/catalog_empty_state.dart';
 import 'package:indie_frequency/shared/widgets/editorial_refresh_wrapper.dart';
 import 'package:indie_frequency/shared/widgets/spinning_vinyl_loader.dart';
 
@@ -771,12 +772,15 @@ void main() {
     appRouter.go(RouteNames.home);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Katalog Musisi Belum Tersedia').first);
+    await tester.scrollUntilVisible(
+      find.text('Katalog Musisi Belum Tersedia'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Katalog Musisi Belum Tersedia'), findsWidgets);
-    await tester.ensureVisible(find.text('Lihat Semua'));
-    await tester.tap(find.text('Lihat Semua'));
+    appRouter.go(RouteNames.discover);
     await tester.pumpAndSettle();
-    expect(find.text('Katalog Musisi Belum Tersedia'), findsWidgets);
+    expect(find.byKey(const ValueKey('genre-spotlight-Indie Indonesia')), findsOneWidget);
     appRouter.go(
       '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent('Band API')}&genre=Indie',
     );
@@ -795,6 +799,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Belum Ada Rilisan Musik'), findsWidgets);
     expect(find.text('SOREN'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Discover keeps loaded results visible while a new search is pending', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    final slowSongs = Completer<http.Response>();
+    final slowArtists = Completer<http.Response>();
+    http.Response response(Map<String, Object?> json) => http.Response(jsonEncode(json), 200);
+    IndieCatalogApiService.instance = IndieCatalogApiService(
+      client: MockClient((request) async {
+        final term = request.url.queryParameters['term'];
+        if (request.url.queryParameters['entity'] == 'song') {
+          if (term == 'slow band') return slowSongs.future;
+          if (term == 'indie indonesia') {
+            return response({'results': [
+              {
+                'trackId': 1,
+                'trackName': 'First Song',
+                'artistName': 'Indie Indonesia Band',
+                'collectionName': 'First EP',
+                'artworkUrl100': 'https://music.test/first.jpg',
+              },
+            ]});
+          }
+          return response({'results': []});
+        }
+        if (request.url.queryParameters['entity'] == 'musicArtist' && term == 'slow band') {
+          return slowArtists.future;
+        }
+        return response({'results': []});
+      }),
+      jamendoClientId: '',
+      itunesBaseUrl: 'https://itunes.test',
+    );
+    appRouter.go(RouteNames.discover);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    expect(find.text('First Song'), findsWidgets);
+
+    await tester.enterText(find.byKey(const ValueKey('discover-search')), 'slow band');
+    await tester.pump(const Duration(milliseconds: 360));
+    expect(find.text('First Song'), findsWidgets);
+    expect(find.byType(CatalogLoadingState), findsNothing);
+
+    slowSongs.complete(response({'results': [
+      {
+        'trackId': 2,
+        'trackName': 'Second Song',
+        'artistName': 'Slow Band',
+        'collectionName': 'New EP',
+      },
+    ]}));
+    slowArtists.complete(response({'results': []}));
+    await tester.pumpAndSettle();
+    expect(find.text('Second Song'), findsWidgets);
+    expect(find.text('First Song'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -944,6 +1008,71 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Home renders distinct hero, genre, recent-release, and musician sections', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    IndieCatalogApiService.instance = IndieCatalogApiService(
+      client: MockClient((request) async {
+        if (request.url.host == 'itunes.test' && request.url.queryParameters['entity'] == 'song') {
+          final rows = [
+            ('1', 'Hero Track', 'Alpha', 'Alternative Pop', '2026-12-05T00:00:00Z'),
+            ('2', 'Guitar Track', 'Bravo', 'Indie Rock', '2026-11-01T00:00:00Z'),
+            ('3', 'Folk Track', 'Charlie', 'Indie Folk', '2026-10-01T00:00:00Z'),
+            ('4', 'Dream Track', 'Delta', 'Dream Pop', '2026-09-01T00:00:00Z'),
+            ('5', 'Bedroom Track', 'Echo', 'Lo-Fi', '2026-08-01T00:00:00Z'),
+            ('6', 'Rock Release New', 'Foxtrot', 'Indie Rock', '2026-12-04T00:00:00Z'),
+            ('7', 'Rock Release Old', 'Golf', 'Indie Rock', '2026-11-30T00:00:00Z'),
+          ];
+          return http.Response(jsonEncode({'results': [
+            for (final row in rows)
+              {
+                'trackId': row.$1,
+                'trackName': row.$2,
+                'artistName': row.$3,
+                'primaryGenreName': row.$4,
+                'releaseDate': row.$5,
+              },
+          ]}), 200);
+        }
+        if (request.url.host == 'musicbrainz.test') {
+          return http.Response(jsonEncode({'artists': [
+            {'id': 'solo', 'name': 'Solo Artist', 'tags': [{'name': 'Indie'}]},
+          ]}), 200);
+        }
+        return http.Response(jsonEncode({'results': [], 'artists': []}), 200);
+      }),
+      jamendoClientId: '',
+      itunesBaseUrl: 'https://itunes.test',
+      musicBrainzBaseUrl: 'https://musicbrainz.test/ws/2',
+      theAudioDbBaseUrl: 'https://audiodb.test/api/v1/json/2',
+      userAgent: 'IndieFrequencyWidgetTest/1.0',
+    );
+    appRouter.go(RouteNames.home);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Hero Track'), findsOneWidget);
+    expect(find.text('PILIHAN GENRE'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('RILISAN TERBARU'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('RILISAN TERBARU'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('MUSISI INDIE'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('MUSISI INDIE'), findsOneWidget);
+    expect(find.text('Solo Artist'), findsWidgets);
+    expect(find.text('Rock Release New'), findsWidgets);
+    expect(find.text('Rock Release Old'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('in-app player updates playback state without opening an external URL', (tester) async {
     SharedPreferences.setMockInitialValues({'onboarding_completed': true});
     final backend = _FakeAudioBackend();
@@ -959,6 +1088,19 @@ void main() {
     expect(find.text('Test Track'), findsOneWidget);
     expect(find.text('Test Artist'), findsOneWidget);
     expect(backend.playedUrls, ['https://example.test/audio.mp3']);
+    expect(find.byKey(const ValueKey('mini-player-like')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mini-player-save')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('mini-player-like')));
+    await tester.pumpAndSettle();
+    expect(find.text(authRequiredMessage), findsOneWidget);
+    expect(LocalProfileStore.savedCommunityMusicPosts.value, isEmpty);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mini-player-save')));
+    await tester.pumpAndSettle();
+    expect(find.text(authRequiredMessage), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Jeda'));
     await tester.pumpAndSettle();
     expect(InAppAudioPlayerService.instance.isPlaying, isFalse);
@@ -969,6 +1111,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Test Track'), findsNothing);
     expect(backend.playedUrls, hasLength(1));
+  });
+
+  testWidgets('saved mini-player tracks appear in the Profile music collection', (tester) async {
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    appRouter.go(RouteNames.profile);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    await LocalProfileStore().setCatalogTrackPreference(const TrackItem(
+      id: 'itunes:profile-test',
+      title: 'Profile Collection Song',
+      artist: 'Profile Collection Artist',
+      audioUrl: 'https://example.test/profile.mp3',
+      album: 'Profile Collection EP',
+    ), liked: true, saved: true);
+    await tester.pumpAndSettle();
+    final saved = LocalProfileStore.savedCommunityMusicPosts.value;
+    expect(saved.single['title'], 'Profile Collection Song');
+    expect(saved.single['subtitle'], 'Profile Collection Artist');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Discover has no hardcoded artist recommendation CTA', (tester) async {
@@ -1001,9 +1162,7 @@ void main() {
     expect(find.text('Ari Bell'), findsNothing);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('Discover refreshes at top and only after bottom overscroll', (
-    tester,
-  ) async {
+  testWidgets('Discover bottom overscroll does not reload and top pull refreshes', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.resetPhysicalSize);
@@ -1013,38 +1172,24 @@ void main() {
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
 
-    final feed = find.byKey(
-      const PageStorageKey<String>('discover-music-scroll'),
-    );
-    final scrollable = find.descendant(
-      of: feed,
-      matching: find.byType(Scrollable),
-    );
+    final feed = find.byKey(const PageStorageKey<String>('discover-music-scroll'));
+    final scrollable = find.descendant(of: feed, matching: find.byType(Scrollable));
     final position = tester.state<ScrollableState>(scrollable.first).position;
     for (var attempt = 0; attempt < 5; attempt++) {
       position.jumpTo(position.maxScrollExtent);
       await tester.pumpAndSettle();
       if (position.extentAfter <= .5) break;
     }
-    expect(position.extentAfter, lessThanOrEqualTo(.5));
-    expect(find.text('MENYEGARKAN'), findsNothing);
-
     final bottomPull = await tester.startGesture(tester.getCenter(feed));
     await tester.pump();
     for (var index = 0; index < 6; index++) {
       await bottomPull.moveBy(const Offset(0, -24));
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(find.text('MENYEGARKAN'), findsOneWidget);
-    await bottomPull.moveBy(const Offset(0, -80));
-    await tester.pump(const Duration(milliseconds: 40));
-    expect(find.text('MENYEGARKAN'), findsOneWidget);
     await bottomPull.up();
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('discover-0-bottom-refresh-feedback')),
-      findsOneWidget,
-    );
+    expect(find.text('MENYEGARKAN'), findsNothing);
+    expect(find.text('Katalog Musisi Belum Tersedia'), findsOneWidget);
 
     position.jumpTo(0);
     await tester.pumpAndSettle();
@@ -1054,7 +1199,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
-
   testWidgets('Discover filter is themed, multi-select, and filters any genre', (
     tester,
   ) async {

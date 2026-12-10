@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/services/in_app_audio_player_service.dart';
 import '../../../core/supabase/supabase_service.dart';
 
 class LocalProfileStore {
@@ -267,6 +268,40 @@ class LocalProfileStore {
     savedCommunityMusicPosts.value = List.unmodifiable(next);
     notifyChanged();
     return saved;
+  }
+
+  /// Stores mini-player likes and collection saves in the same profile-backed
+  /// saved-music list rendered by Profile.
+  Future<void> setCatalogTrackPreference(
+    TrackItem track, {
+    bool? liked,
+    bool? saved,
+  }) async {
+    final postId = 'catalog:${track.id.trim()}';
+    if (track.id.trim().isEmpty) return;
+    final preferences = await SharedPreferences.getInstance();
+    final current = await loadSavedCommunityMusicPosts();
+    final existing = current.where((item) => item['postId'] == postId).firstOrNull;
+    final nextRecord = <String, dynamic>{
+      if (existing != null) ...existing,
+      'postId': postId,
+      'trackId': track.id,
+      'title': track.title,
+      'subtitle': track.artist,
+      'meta': track.album ?? '',
+      'coverAsset': track.artworkUrl,
+      'attachmentKind': 'musicTrack',
+      'sharedBy': 'Kamu',
+      'isCatalogTrack': true,
+      'isLiked': liked ?? (existing?['isLiked'] == true),
+      'isSaved': saved ?? (existing?['isSaved'] == true),
+    };
+    final shouldKeep = nextRecord['isLiked'] == true || nextRecord['isSaved'] == true;
+    final next = current.where((item) => item['postId'] != postId).toList();
+    if (shouldKeep) next.insert(0, nextRecord);
+    await preferences.setString(savedCommunityMusicPostsKey, jsonEncode(next));
+    savedCommunityMusicPosts.value = List.unmodifiable(next);
+    notifyChanged();
   }
 
   Future<List<String>> loadFollowedCommunityPeople() async {

@@ -572,6 +572,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
             artist: suggestion.track.artistName,
             album: suggestion.track.albumName,
             artworkUrl: suggestion.track.artworkUrl,
+            artistImageUrl: suggestion.track.artistImageUrl,
             audioUrl: suggestion.track.audioUrl,
             duration: suggestion.track.duration,
             source: suggestion.reasons.join(' · '),

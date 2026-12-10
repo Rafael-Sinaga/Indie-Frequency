@@ -11,6 +11,7 @@ class ConcertEvent {
     required this.location,
     this.price = 0,
     this.posterUrl,
+    this.artistImageUrl,
     this.doorsOpen,
     this.ageLimit,
     this.description,
@@ -28,12 +29,31 @@ class ConcertEvent {
   /// Zero means the source did not provide verified ticket pricing.
   final int price;
   final String? posterUrl;
+  final String? artistImageUrl;
   final String? doorsOpen;
   final String? ageLimit;
   final String? description;
   final String? artistDescription;
 
   bool get hasTicketPrice => price > 0;
+
+  ConcertEvent copyWith({String? posterUrl, String? artistImageUrl}) => ConcertEvent(
+    id: id,
+    title: title,
+    artist: artist,
+    genre: genre,
+    dateLabel: dateLabel,
+    dateTime: dateTime,
+    venue: venue,
+    location: location,
+    price: price,
+    posterUrl: posterUrl ?? this.posterUrl,
+    artistImageUrl: artistImageUrl ?? this.artistImageUrl,
+    doorsOpen: doorsOpen,
+    ageLimit: ageLimit,
+    description: description,
+    artistDescription: artistDescription,
+  );
 }
 
 /// Live events are populated by [IndieConcertService] at runtime.

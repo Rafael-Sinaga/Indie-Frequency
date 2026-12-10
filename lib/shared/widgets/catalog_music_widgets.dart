@@ -38,7 +38,7 @@ class CatalogArtistCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 124,
-              child: _CatalogRemoteImage(url: imageUrl, label: name),
+              child: CatalogArtwork(url: imageUrl, label: name),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
@@ -84,6 +84,7 @@ class CatalogTrackTile extends StatelessWidget {
     required this.audioUrl,
     this.duration,
     this.source,
+    this.artistImageUrl,
     super.key,
   });
 
@@ -94,6 +95,7 @@ class CatalogTrackTile extends StatelessWidget {
   final String? audioUrl;
   final Duration? duration;
   final String? source;
+  final String? artistImageUrl;
 
   @override
   Widget build(BuildContext context) => ListTile(
@@ -103,7 +105,11 @@ class CatalogTrackTile extends StatelessWidget {
       height: 54,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(5),
-        child: _CatalogRemoteImage(url: artworkUrl, label: title),
+        child: CatalogArtwork(
+          url: artistImageUrl ?? artworkUrl,
+          fallbackUrl: artistImageUrl == null ? null : artworkUrl,
+          label: title,
+        ),
       ),
     ),
     title: Text(
@@ -143,11 +149,13 @@ class CatalogTrackTile extends StatelessWidget {
   );
 }
 
-class _CatalogRemoteImage extends StatelessWidget {
-  const _CatalogRemoteImage({required this.url, required this.label});
+class CatalogArtwork extends StatelessWidget {
+  const CatalogArtwork({required this.url, required this.label, this.fallbackUrl, this.fit = BoxFit.cover, super.key});
 
   final String? url;
+  final String? fallbackUrl;
   final String label;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -157,11 +165,24 @@ class _CatalogRemoteImage extends StatelessWidget {
     }
     return Image.network(
       imageUrl,
-      fit: BoxFit.cover,
+      fit: fit,
       loadingBuilder: (context, child, progress) => progress == null
           ? child
           : CatalogImagePlaceholder(label: label),
-      errorBuilder: (_, _, _) => CatalogImagePlaceholder(label: label),
+      errorBuilder: (_, _, _) {
+        final fallback = fallbackUrl?.trim();
+        if (fallback == null || fallback.isEmpty || fallback == imageUrl) {
+          return CatalogImagePlaceholder(label: label);
+        }
+        return Image.network(
+          fallback,
+          fit: fit,
+          loadingBuilder: (context, child, progress) => progress == null
+              ? child
+              : CatalogImagePlaceholder(label: label),
+          errorBuilder: (_, _, _) => CatalogImagePlaceholder(label: label),
+        );
+      },
     );
   }
 }

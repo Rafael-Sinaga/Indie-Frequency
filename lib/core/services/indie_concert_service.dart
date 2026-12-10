@@ -58,11 +58,34 @@ class IndieConcertService {
       _fetchSupabase(),
       _fetchMusicBrainz(),
     ]);
-    final merged = mergeConcerts(sources[0], sources[1]);
+    final merged = await _enrichConcertArtistImages(
+      mergeConcerts(sources[0], sources[1]),
+    );
     liveConcerts
       ..clear()
       ..addAll(merged);
     return List.unmodifiable(merged);
+  }
+
+  Future<List<ConcertEvent>> _enrichConcertArtistImages(
+    List<ConcertEvent> events,
+  ) async {
+    final missing = events
+        .where((event) => event.posterUrl?.trim().isEmpty != false && event.artistImageUrl?.trim().isEmpty != false)
+        .toList(growable: false);
+    final names = missing.map((event) => event.artist.trim()).where((name) => name.isNotEmpty).toSet().take(3);
+    final images = <String, String>{};
+    await Future.wait(names.map((name) async {
+      final result = await IndieCatalogApiService.instance.searchCatalog(name, limit: 5);
+      final profile = result.artists.where((artist) => artist.name.trim().toLowerCase() == name.toLowerCase()).firstOrNull;
+      final image = profile?.imageUrl ?? result.tracks.map((track) => track.artistImageUrl ?? track.artworkUrl).whereType<String>().firstOrNull;
+      if (image?.trim().isNotEmpty == true) images[name.toLowerCase()] = image!;
+    }));
+    return events.map((event) {
+      if (event.posterUrl?.trim().isNotEmpty == true || event.artistImageUrl?.trim().isNotEmpty == true) return event;
+      final image = images[event.artist.trim().toLowerCase()];
+      return image == null ? event : event.copyWith(artistImageUrl: image);
+    }).toList(growable: false);
   }
 
   Future<List<ConcertEvent>> _fetchSupabase() async {
@@ -137,6 +160,7 @@ class IndieConcertService {
       location: _string(row['location'] ?? row['city'], fallback: 'Indonesia'),
       price: _integer(row['price'] ?? row['ticket_price']),
       posterUrl: _url(row['poster_url'] ?? row['image_url'] ?? row['artwork_url']),
+      artistImageUrl: _url(row['artist_image_url'] ?? row['performer_image_url']),
       doorsOpen: _stringOrNull(row['doors_open']),
       ageLimit: _stringOrNull(row['age_limit']),
       description: _stringOrNull(row['description']),

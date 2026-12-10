@@ -41,7 +41,7 @@ void main() {
               'trackName': 'Signal Fire',
               'artistId': 10,
               'artistName': 'Band API',
-              'collectionName': 'First EP',
+              'collectionName': 'Alternate Release Name',
               'trackTimeMillis': 182000,
               'previewUrl': 'https://itunes.test/preview.m4a',
               'primaryGenreName': 'Indie Rock',
@@ -109,6 +109,7 @@ void main() {
     expect(result.tracks, hasLength(2));
     final mergedTrack = result.tracks.firstWhere((track) => track.title == 'Signal Fire');
     expect(mergedTrack.source, 'Jamendo');
+    expect(mergedTrack.albumName, 'First EP');
     expect(mergedTrack.audioUrl, 'https://jamendo.test/audio.mp3');
     expect(mergedTrack.duration, const Duration(seconds: 182));
     final itunesTrack = result.tracks.firstWhere((track) => track.title == 'Second Song');
@@ -117,6 +118,7 @@ void main() {
     final band = result.artists.firstWhere((artist) => artist.name == 'Band API');
     expect(band.artistId, 'artist-1');
     expect(band.imageUrl, 'https://audiodb.test/band.jpg');
+    expect(mergedTrack.artistImageUrl, 'https://audiodb.test/band.jpg');
     expect(band.bio, 'Independent Indonesian band.');
     expect(band.origin, 'Indonesia');
     expect(band.releases, hasLength(2));
@@ -158,6 +160,51 @@ void main() {
 
     expect(result.artists, isEmpty);
     expect(result.tracks, isEmpty);
+  });
+
+  test('search is normalized, queries artist and song entities, and ranks consistently', () async {
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      if (request.url.host == 'jamendo.test') {
+        if (request.url.path.endsWith('/tracks/')) {
+          return _jsonResponse({'results': [
+            {'id': 'j-1', 'name': 'Echoes Again', 'artist_name': 'The Echoes', 'album_name': 'EP', 'image': 'https://jamendo.test/echoes.jpg'},
+            {'id': 'j-2', 'name': 'Echoes', 'artist_name': 'Echoes Band', 'album_name': 'Single', 'image': 'https://jamendo.test/echoes-2.jpg'},
+          ]});
+        }
+        return _jsonResponse({'results': [
+          {'id': 'artist-1', 'name': 'The Echoes', 'image': 'https://jamendo.test/profile.jpg', 'genre': 'Indie Rock'},
+        ]});
+      }
+      if (request.url.host == 'itunes.test') {
+        if (request.url.queryParameters['entity'] == 'song') {
+          return _jsonResponse({'results': [
+            {'trackId': 1, 'trackName': 'Echoes Again', 'artistName': 'The Echoes', 'collectionName': 'Different Album'},
+            {'trackId': 2, 'trackName': 'Echoes', 'artistName': 'Echoes Band', 'collectionName': 'Single'},
+          ]});
+        }
+        return _jsonResponse({'results': [
+          {'artistId': 9, 'artistName': 'The Echoes', 'primaryGenreName': 'Indie Rock'},
+          {'artistId': 10, 'artistName': 'Echoes Band'},
+        ]});
+      }
+      fail('Search must not wait on MusicBrainz enrichment');
+    });
+    final service = _service(client);
+
+    final first = await service.searchCatalog('  the   echoes ');
+    final second = await service.searchCatalog('THE ECHOES');
+
+    expect(second, same(first));
+    expect(calls, 4);
+    expect(first.tracks, hasLength(2));
+    expect(first.tracks.first.title, 'Echoes Again');
+    expect(first.tracks.last.title, 'Echoes');
+    expect(first.artists.first.name, 'The Echoes');
+    expect(first.artists.first.imageUrl, 'https://jamendo.test/profile.jpg');
+    expect(first.tracks.first.artistImageUrl, 'https://jamendo.test/profile.jpg');
+    expect(DemoArtistData.find('The Echoes'), isNotNull);
   });
 }
 

@@ -9,6 +9,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/motion/app_motion.dart';
 import '../../../core/services/indie_catalog_api_service.dart';
+import '../../../core/services/indie_community_service.dart';
 import '../../../core/services/in_app_audio_player_service.dart';
 import '../../../core/services/indie_concert_service.dart';
 import '../../concerts/widgets/concert_event_poster.dart';
@@ -20,6 +21,8 @@ import '../../concerts/data/concert_demo_data.dart';
 import '../../concerts/data/demo_booking_store.dart';
 import '../../profile/data/local_profile_store.dart';
 import '../../discover/data/demo_artist_data.dart';
+import '../../community/data/community_feed_data.dart';
+import '../data/home_catalog_sections.dart';
 
 enum _HomeConcertSort { soonest }
 
@@ -37,12 +40,15 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _catalogLoading = true;
   List<ConcertEvent> _concerts = const [];
   bool _concertLoading = true;
+  CommunityPost? _communityHighlight;
+  bool _communityLoading = true;
 
   @override
   void initState() {
     super.initState();
     _loadCatalog();
     _loadConcerts();
+    _loadCommunityHighlight();
   }
 
   Future<void> _loadConcerts({bool forceRefresh = false}) async {
@@ -65,12 +71,22 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _loadCommunityHighlight() async {
+    final posts = await IndieCommunityService.instance.fetchPosts();
+    if (!mounted) return;
+    setState(() {
+      _communityHighlight = posts.firstOrNull;
+      _communityLoading = false;
+    });
+  }
+
   Future<void> _handleRefresh() async {
     await Future.wait([
       LocalProfileStore().refresh(),
       DemoBookingStore().getBookings(),
       _loadCatalog(forceRefresh: true),
       _loadConcerts(forceRefresh: true),
+      _loadCommunityHighlight(),
     ]);
     if (!mounted) return;
     setState(() => _refreshTick++);
@@ -78,6 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sections = HomeCatalogSections.fromSnapshot(_catalog);
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
       body: SafeArea(
@@ -99,22 +116,39 @@ class _HomeScreenState extends State<HomeScreen> {
               _HomeHeader(),
               const SizedBox(height: 20),
               _RadarHero(
-                track: _catalog.tracks.isEmpty ? null : _catalog.tracks.first,
-                artist: _catalog.artists.isEmpty ? null : _catalog.artists.first,
+                track: sections.featuredTrack,
+                artist: sections.featuredArtist,
                 loading: _catalogLoading,
               ),
-              const SizedBox(height: 32),
-              _ArtistSection(
-                artists: _catalog.artists,
-                loading: _catalogLoading,
-                onSeeAll: () => context.go(RouteNames.discover),
-              ),
-              const SizedBox(height: 28),
-              const _CircleFindsSection(),
-              const SizedBox(height: 28),
-              const _MoreFromCircleSection(),
+              if (_catalogLoading || sections.musicians.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                _ArtistSection(
+                  artists: sections.musicians,
+                  loading: _catalogLoading,
+                  onSeeAll: () => context.go(RouteNames.discover),
+                ),
+              ],
+              if (_catalogLoading || sections.genrePicks.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                _HomeGenrePicksSection(
+                  picks: sections.genrePicks,
+                  loading: _catalogLoading,
+                ),
+              ],
+              if (_catalogLoading || sections.latestReleases.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                _HomeLatestReleasesSection(
+                  tracks: sections.latestReleases,
+                  loading: _catalogLoading,
+                ),
+              ],
               const SizedBox(height: 28),
               _UpcomingConcertsSection(events: _concerts, loading: _concertLoading, sortOrder: _concertSort),
+              const SizedBox(height: 28),
+              _HomeCommunityHighlight(
+                post: _communityHighlight,
+                loading: _communityLoading,
+              ),
             ],
           ),
         ),
@@ -261,7 +295,7 @@ class _RadarHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = track?.title ?? artist?.name;
     final subtitle = track?.artistName ?? artist?.genre;
-    final artwork = track?.artworkUrl ?? artist?.imageUrl;
+    final artwork = artist?.imageUrl ?? track?.artistImageUrl ?? track?.artworkUrl;
     return Material(
       key: const ValueKey('home-featured-hero'),
       color: const Color(0xFFFFFDF9),
@@ -274,9 +308,15 @@ class _RadarHero extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(border: Border.all(color: const Color(0x1A181615)), borderRadius: BorderRadius.circular(10)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(height: 190, width: double.infinity, child: artwork?.trim().isNotEmpty == true
-                ? Image.network(artwork!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const CatalogImagePlaceholder(label: 'Musik'))
-                : const CatalogImagePlaceholder(label: 'Musik')),
+            SizedBox(
+              height: 190,
+              width: double.infinity,
+              child: CatalogArtwork(
+                url: artwork,
+                fallbackUrl: track?.artworkUrl,
+                label: title ?? 'Musik',
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: loading ? const CatalogLoadingState() : track == null && artist == null
@@ -321,7 +361,7 @@ class _ArtistSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionHeading(
-          title: 'DI LUAR ARUS UTAMA',
+          title: 'MUSISI INDIE',
           actionLabel: 'Lihat Semua',
           onAction: onSeeAll,
         ),
@@ -413,39 +453,190 @@ class _SectionHeading extends StatelessWidget {
   }
 }
 
-class _CircleFindsSection extends StatelessWidget {
-  const _CircleFindsSection();
-
-  @override
-  Widget build(BuildContext context) => const Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _SectionHeading(title: 'TEMUAN LINGKARANMU'),
-      SizedBox(height: AppSpacing.xs),
-      CatalogEmptyState(
-        title: 'Belum Ada Rilisan Musik',
-        subtitle: 'Temuan musik dari komunitas akan tampil di sini setelah katalog dan komunitas terhubung.',
-      ),
-    ],
-  );
-}
-class _MoreFromCircleSection extends StatelessWidget {
-  const _MoreFromCircleSection();
+class _HomeGenrePicksSection extends StatelessWidget {
+  const _HomeGenrePicksSection({required this.picks, required this.loading});
+  final List<HomeGenrePick> picks;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
+    if (!loading && picks.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionHeading(title: 'LAINNYA DARI LINGKARANMU'),
-        const SizedBox(height: AppSpacing.xs),
-        const CatalogEmptyState(
-          title: 'Belum Ada Rilisan Musik',
-          subtitle: 'Aktivitas musik dari lingkaranmu akan tampil di sini saat katalog dan komunitas terhubung.',
-        ),
+        const _SectionHeading(title: 'PILIHAN GENRE'),
+        const SizedBox(height: 11),
+        if (loading)
+          const CatalogLoadingState()
+        else
+          SizedBox(
+            height: 204,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: picks.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) => _HomeCatalogTrackCard(
+                track: picks[index].track,
+                eyebrow: picks[index].genre,
+                onTap: () => context.go(Uri(
+                  path: RouteNames.discover,
+                  queryParameters: {'q': picks[index].genre},
+                ).toString()),
+              ),
+            ),
+          ),
       ],
     );
   }
+}
+
+class _HomeLatestReleasesSection extends StatelessWidget {
+  const _HomeLatestReleasesSection({required this.tracks, required this.loading});
+  final List<IndieCatalogTrack> tracks;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!loading && tracks.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionHeading(title: 'RILISAN TERBARU'),
+        const SizedBox(height: 11),
+        if (loading)
+          const CatalogLoadingState()
+        else
+          SizedBox(
+            height: 204,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: tracks.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) => _HomeCatalogTrackCard(
+                track: tracks[index],
+                eyebrow: tracks[index].genre,
+                onTap: () => context.push(Uri(
+                  path: RouteNames.artistDetails,
+                  queryParameters: {
+                    'name': tracks[index].artistName,
+                    'genre': tracks[index].genre,
+                  },
+                ).toString()),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _HomeCatalogTrackCard extends StatelessWidget {
+  const _HomeCatalogTrackCard({required this.track, required this.eyebrow, required this.onTap});
+  final IndieCatalogTrack track;
+  final String eyebrow;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 164,
+    child: Material(
+      color: const Color(0xFFFFFDF9),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(9),
+        side: const BorderSide(color: Color(0x1A181615)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: SizedBox(
+                width: double.infinity,
+                child: CatalogArtwork(
+                  url: track.artistImageUrl ?? track.artworkUrl,
+                  fallbackUrl: track.artworkUrl,
+                  label: track.title,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(eyebrow.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFC42537), fontSize: 9, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF181615), fontSize: 12, fontWeight: FontWeight.w700)),
+                        Text(track.artistName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF655F5A), fontSize: 10)),
+                      ],
+                    ),
+                  ),
+                  if (track.audioUrl?.trim().isNotEmpty == true)
+                    IconButton(
+                      key: ValueKey('home-track-play-${track.id}'),
+                      tooltip: 'Putar ${track.title}',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => InAppAudioPlayerService.instance.playTrack(TrackItem.fromCatalog(track)),
+                      color: const Color(0xFFC42537),
+                      icon: const Icon(Icons.play_circle_fill_rounded),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _HomeCommunityHighlight extends StatelessWidget {
+  const _HomeCommunityHighlight({required this.post, required this.loading});
+  final CommunityPost? post;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const _SectionHeading(title: 'SOROTAN KOMUNITAS'),
+      const SizedBox(height: 11),
+      if (loading)
+        const CatalogLoadingState()
+      else if (post == null)
+        const CatalogEmptyState(title: 'Belum Ada Diskusi Komunitas')
+      else
+        Material(
+          color: const Color(0xFFFFFDF9),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(9),
+            side: const BorderSide(color: Color(0x1A181615)),
+          ),
+          child: InkWell(
+            onTap: () => context.go(RouteNames.community),
+            borderRadius: BorderRadius.circular(9),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(post!.author, style: const TextStyle(color: Color(0xFFC42537), fontWeight: FontWeight.w700, fontSize: 11)),
+                  const SizedBox(height: 5),
+                  Text(post!.caption, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF181615), fontSize: 13, height: 1.4)),
+                  const SizedBox(height: 7),
+                  Text('${post!.timestamp}  ·  Buka diskusi', style: const TextStyle(color: Color(0xFF655F5A), fontSize: 10)),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
 }
 
 class _UpcomingConcertsSection extends StatelessWidget {
@@ -475,6 +666,8 @@ class _UpcomingConcertsSection extends StatelessWidget {
           const CatalogLoadingState()
         else if (visibleEvents.isEmpty)
           const CatalogEmptyState(title: 'Belum Ada Jadwal Konser')
+        else if (visibleEvents.length == 1)
+          _ConcertCard(event: visibleEvents.first)
         else
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
