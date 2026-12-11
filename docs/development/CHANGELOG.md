@@ -22,6 +22,28 @@
 
 # Changelog
 
+## 2026-12-11 Jaccard labels, account-scoped avatars, and resilient local tickets
+
+- Normalized artist names and genres at profile boundaries; friend matching now guarantees a visible non-zero percentage for any real overlap, excludes self, and displays explicit shared-artist/genre badges in Discover, Community, and public profiles.
+- Profile photos persist under the active account ID, use a local data URI for consistent avatar rendering, and sync `profiles.avatar_url` when Supabase is available. Community author mapping accepts data URIs as well as remote image URLs.
+- Ticket records retain event details and remain locally accessible by account when the remote ticket table is unavailable. Supabase duplicate-lock responses still reject issuance; My Tickets filters to the active account and shows booking mode, seats, and non-splittable bundle details.
+- Added regression tests for small non-zero Jaccard overlaps and visible labels, account-isolated photos, local ticket fallback, preserved remote duplicate locks, and per-account My Tickets access.
+- Validation: `flutter test --reporter expanded` passes all 97 tests. `flutter analyze --no-pub` reports zero errors and two informational notices for the web Turnstile adapter's `dart:html` interop.
+
+## 2026-12-11 community reply avatars and concert calendar stability
+
+- Shared the profile photo widget across the profile header, community composer, and discussion replies. Replies prefer the current user's locally saved image bytes and use Supabase avatar URLs for remote authors.
+- Concerts now keeps a screen-owned snapshot of upcoming events, retains artist-specific demo schedules when the service refreshes, and offers date-specific and all-upcoming calendar views. Calendar markers use the full event set regardless of followed artists.
+- Added avatar rendering, artist schedule retention, and three-followed-artist calendar regressions.
+- Validation: `flutter analyze --no-pub` reports zero errors and two informational web interop notices; `flutter test` passes all 91 tests.
+
+## 2026-12-11 discovery, profile, and concert refinements
+
+- Discover now exposes Music and People, uses canonical genre normalization, filters genre labels out of artist results, and provides text-free artwork fallbacks. Profile genre controls use the same supported genre list; the main profile no longer shows saved-collection panels, and the saved-track detail sheet is root-navigator based and full-width.
+- Public profile suggestions exclude the current account and normalize genres/artists before Jaccard scoring. Profile reads select needed columns explicitly and parse Postgres text arrays. User follows and artist follows sync to profiles when Supabase is available; community replies render author identity.
+- Artist Detail uses available catalog tracks/releases and upcoming artist concerts. Concert service filters expired events and presents labeled local showcase schedules when no upcoming source events exist; these schedules and prices are demo content.
+- Added tests for genre normalization, Postgres arrays, shared-artist Jaccard scoring/self exclusion, artist concert fallback, and profile/Discover UI behavior. `flutter analyze --no-pub` reports zero errors (two informational web interop notices); `flutter test --reporter expanded` passes all 87 tests.
+
 ## 2026-12-09 — Clean guest profile presentation
 
 - Guest resets now explicitly blank avatar URL and favorite genre metadata while clearing avatar bytes and saved profile/activity lists.
@@ -176,3 +198,17 @@
 - Home assigns distinct tracks/artists across its hero, musician rail, genre picks, and latest releases. Discover genre spotlights use dedicated queries, unique artwork representatives, deterministic normalized multi-entity search caching, and retain visible results while a new search is pending; bottom overscroll no longer triggers a reload.
 - Concert cards enrich missing posters with catalog artist artwork or render a typographic editorial poster. Catalog artwork consistently falls back from artist image to release art to a monogram placeholder.
 - Validation: `flutter analyze --no-pub` reports no issues; all 70 `flutter test` tests pass. The Profile collection remains local; Supabase collection sync is not implemented.
+# 2026-12-11 — Social matching and profile sync fixes
+
+- Standardized profile genre choices and local/remote normalization to the eight supported catalog genres. Artist follow changes sync normalized names to `profiles.followed_artists`; track likes/saves also trigger that sync.
+- Normalized Jaccard comparisons and self-profile exclusion; persisted user follows through `profiles.following_user_ids`, added profile counts and immediate follow feedback, and attached authenticated author metadata to session replies.
+- Verification: `flutter analyze --no-pub` passes. `flutter test` still has failures in previously modified catalog and Home/Discover widget work. No live Supabase integration test was run.
+
+
+## 2026-12-11 checkout safeguards and regression tests
+
+- Fixed the normalized genre-query fixture, Discover card interaction setup, and narrow text-free concert poster assertion.
+- Added Perorangan (one ticket) and Rombongan/Kolektif (2–5, event cap supported), a human verification confirmation gate, persistent local device fingerprint, local per-account/per-device concert locks, and a single structured non-splittable QR bundle record with seat codes and lead-booker metadata.
+- Added unit/widget coverage for booking caps, CAPTCHA gate, both lock rules, and QR bundle shape.
+- Boundary: the client best-effort checks/inserts `concert_tickets` when that optional table exists; there is no deployed ticket schema, atomic issuance function, or server-side Turnstile verifier in this project. Local verification and locks remain demo safeguards; checkout does not take payment or create valid admission tickets. No database schema or RLS changes were made.
+- Validation: `flutter analyze --no-pub` reports 0 errors (2 web interop lint infos); all 81 tests pass.

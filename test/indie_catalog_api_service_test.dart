@@ -206,6 +206,43 @@ void main() {
     expect(first.tracks.first.artistImageUrl, 'https://jamendo.test/profile.jpg');
     expect(DemoArtistData.find('The Echoes'), isNotNull);
   });
+
+  test('selected genres run normalized independent queries and merge results', () async {
+    final terms = <String>{};
+    final service = IndieCatalogApiService(
+      client: MockClient((request) async {
+        final term = request.url.queryParameters['term'];
+        final normalizedTerm = term?.toLowerCase();
+        if (normalizedTerm != null) terms.add(normalizedTerm);
+        if (request.url.queryParameters['entity'] == 'song') {
+          return _jsonResponse({
+            'results': [
+              {
+                'trackId': normalizedTerm == 'folk' ? 1 : 2,
+                'trackName': normalizedTerm == 'folk' ? 'Folk Song' : 'Rock Song',
+                'artistName': normalizedTerm == 'folk' ? 'Folk Artist' : 'Rock Artist',
+                'primaryGenreName': normalizedTerm == 'folk' ? 'Folk' : 'Rock',
+              },
+            ],
+          });
+        }
+        return _jsonResponse({'results': []});
+      }),
+      jamendoClientId: '',
+      itunesBaseUrl: 'https://itunes.test',
+      musicBrainzBaseUrl: 'https://musicbrainz.test/ws/2',
+      theAudioDbBaseUrl: 'https://audiodb.test/api/v1/json/2',
+      userAgent: 'IndieFrequencyTest/1.0',
+      requestTimeout: const Duration(seconds: 1),
+    );
+
+    final result = await service.searchCatalogByGenres(
+      ['Folk', ' Indie   Rock ', 'Folk'],
+    );
+
+    expect(terms, containsAll(['folk', 'indie rock']));
+    expect(result.tracks.map((track) => track.title), ['Folk Song', 'Rock Song']);
+  });
 }
 
 IndieCatalogApiService _service(http.Client client) => IndieCatalogApiService(

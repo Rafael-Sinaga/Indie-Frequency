@@ -13,6 +13,7 @@ import '../../core/auth/auth_gate.dart';
 import '../../core/services/indie_catalog_api_service.dart';
 import '../../core/services/in_app_audio_player_service.dart';
 import '../../core/services/indie_community_service.dart';
+import '../../core/services/music_genres.dart';
 import '../../core/services/taste_recommendation_service.dart';
 import '../../core/supabase/supabase_service.dart';
 import '../../shared/widgets/app_search_field.dart';
@@ -23,14 +24,18 @@ import '../concerts/data/demo_booking_store.dart';
 import '../profile/data/local_profile_store.dart';
 import 'data/demo_artist_data.dart';
 import 'data/discover_people_data.dart';
+import 'widgets/shared_taste_badges.dart';
 import 'data/genre_spotlight_selection.dart';
 
 const _discoverGenreQueries = <(String, String, String)>[
-  ('Indie Indonesia', 'Suara lokal, lintas kota', 'indie indonesia'),
+  ('Indie', 'Rilisan independen lintas bunyi', 'indie'),
   ('Indie Rock', 'Gitar dan energi independen', 'indie rock'),
-  ('Indie Folk', 'Ruang akustik dan cerita', 'indie folk'),
-  ('Dream Pop / Shoegaze', 'Lapisan bunyi atmosferik', 'dream pop shoegaze'),
-  ('Lo-Fi / Bedroom Pop', 'Rekaman intim dan personal', 'lo-fi bedroom pop'),
+  ('Indie Pop', 'Melodi pop dari skena independen', 'indie pop'),
+  ('Folk', 'Ruang akustik dan cerita', 'folk'),
+  ('Alternative', 'Suara alternatif lintas skena', 'alternative'),
+  ('Electronic', 'Ritme elektronik independen', 'electronic'),
+  ('Lo-Fi', 'Rekaman intim dan personal', 'lo-fi'),
+  ('Shoegaze', 'Lapisan gitar dan atmosfer luas', 'shoegaze'),
 ];
 
 class DiscoverScreen extends StatefulWidget {
@@ -144,6 +149,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   void _submitSearch(String value) {
     final keyword = value.trim();
+    setState(() => _selectedGenres = <String>{});
     _scheduleSearch(keyword);
     if (keyword.isEmpty) return;
 
@@ -166,22 +172,38 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   Future<void> _loadCatalog({
     String? query,
+    Set<String>? genres,
     bool forceRefresh = false,
   }) async {
     final generation = ++_catalogRequestGeneration;
     final displayQuery = (query ?? _searchController.text).trim();
     final requestedQuery = _queryFor(displayQuery);
     if (mounted && _catalog.isEmpty) setState(() => _catalogLoading = true);
-    final result = await IndieCatalogApiService.instance.searchCatalog(
-      requestedQuery,
-      forceRefresh: forceRefresh,
-    );
+    final result = genres == null
+        ? await IndieCatalogApiService.instance.searchCatalog(
+            requestedQuery,
+            forceRefresh: forceRefresh,
+          )
+        : await IndieCatalogApiService.instance.searchCatalogByGenres(
+            genres,
+            forceRefresh: forceRefresh,
+          );
     if (!mounted || generation != _catalogRequestGeneration) return;
     setState(() {
       _catalog = result;
-      _loadedCatalogQuery = displayQuery;
+      _loadedCatalogQuery = genres == null ? displayQuery : '';
       _catalogLoading = false;
     });
+  }
+
+  void _selectGenreSpotlight(String label) {
+    final genre = _discoverGenreQueries.firstWhere((item) => item.$1 == label);
+    _searchController.value = TextEditingValue(
+      text: genre.$3,
+      selection: TextSelection.collapsed(offset: genre.$3.length),
+    );
+    setState(() => _selectedGenres = {genre.$1});
+    _loadCatalog(query: genre.$3, genres: {genre.$1}, forceRefresh: true);
   }
 
   @override
@@ -224,21 +246,28 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       refreshing: _isRefreshing && _selectedCategory == 0,
                       onRefresh: () => _refreshCategory(0),
                       onChanged: (_) => setState(() {}),
-                      onCatalogChanged: _scheduleSearch,
-                      onGenreSelected: (genre) {
-                        _searchController.text = genre;
-                        _selectedGenres.clear();
-                        _loadCatalog(query: genre, forceRefresh: true);
+                      onCatalogChanged: (value) {
+                        if (_selectedGenres.isNotEmpty) {
+                          setState(() => _selectedGenres = <String>{});
+                        }
+                        _scheduleSearch(value);
                       },
+                      onGenreSelected: _selectGenreSpotlight,
                       onSubmitted: _submitSearch,
                       onClear: () {
                         _searchController.clear();
-                        setState(() {});
+                        setState(() => _selectedGenres = <String>{});
                         _scheduleSearch('');
                       },
                       selectedGenres: _selectedGenres,
-                      onGenresChanged: (genres) =>
-                          setState(() => _selectedGenres = genres),
+                      onGenresChanged: (genres) {
+                        setState(() => _selectedGenres = genres);
+                        if (genres.isEmpty) {
+                          _loadCatalog(query: _searchController.text, forceRefresh: true);
+                        } else {
+                          _loadCatalog(genres: genres, forceRefresh: true);
+                        }
+                      },
                     ),
                   ),
                   _categoryLayer(
@@ -249,13 +278,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       onRefresh: () => _refreshCategory(1),
                       profiles: _peopleProfiles,
                       currentUser: _currentTaste,
-                    ),
-                  ),
-                  _categoryLayer(
-                    2,
-                    _DiscoverCollectionsFeed(
-                      refreshing: _isRefreshing && _selectedCategory == 2,
-                      onRefresh: () => _refreshCategory(2),
                     ),
                   ),
                 ],
@@ -522,7 +544,7 @@ class _DiscoverCategoryTabs extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  static const _labels = ['MUSIK', 'ORANG', 'KOLEKSI'];
+  static const _labels = ['MUSIK', 'ORANG'];
 
   @override
   Widget build(BuildContext context) {
@@ -682,12 +704,13 @@ class _MusicDiscoverFeed extends StatelessWidget {
           _GenreSpotlights(
             picks: genrePicks,
             counts: genreCounts,
+            fallbackTracks: catalog.tracks,
             onSelected: onGenreSelected,
           ),
           const SizedBox(height: 18),
           _MusicSearchResults(
-            query: resultQuery,
-            selectedGenres: selectedGenres,
+            query: selectedGenres.isEmpty ? resultQuery : '',
+            selectedGenres: const <String>{},
             artists: catalog.artists,
             tracks: catalog.tracks,
             loading: loading,
@@ -726,6 +749,41 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    _loadFollowedPeople();
+  }
+
+  Future<void> _loadFollowedPeople() async {
+    final values = await LocalProfileStore().loadFollowedCommunityPeople();
+    if (mounted) setState(() => _followed.addAll(values));
+  }
+
+  Future<void> _toggleSuggestedFollow(DiscoverPerson person) async {
+    if (!requireAuthPrompt(context)) return;
+    final next = !_followed.contains(person.username);
+    setState(() {
+      if (next) {
+        _followed.add(person.username);
+      } else {
+        _followed.remove(person.username);
+      }
+    });
+    final username = person.username.startsWith('@') ? person.username : '@${person.username}';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.homeSurface,
+        content: Text(next ? 'Sekarang mengikuti $username' : 'Berhenti mengikuti $username'),
+      ));
+    await LocalProfileStore().setCommunityPersonFollowed(
+      person.username,
+      followed: next,
+    );
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     _searchFocusNode.dispose();
@@ -749,16 +807,20 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
       location.toString(),
       extra: {
         'person': person,
-        'followed': _followed.contains(person.username),
-        'onFollowChanged': (bool followed) {
-          if (!mounted || !requireAuthPrompt(context)) return;
+        'followed': _followed.contains(person.username.toLowerCase()),
+        'onFollowChanged': (bool followed) async {
+          if (!mounted) return;
           setState(() {
             if (followed) {
-              _followed.add(person.username);
+              _followed.add(person.username.toLowerCase());
             } else {
-              _followed.remove(person.username);
+              _followed.remove(person.username.toLowerCase());
             }
           });
+          await LocalProfileStore().setCommunityPersonFollowed(
+            person.username,
+            followed: followed,
+          );
         },
       },
     );
@@ -766,7 +828,9 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
 
   List<String> get _genres => [
     'Semua genre',
-    ...widget.profiles.expand((profile) => profile.preferredGenres).toSet(),
+    ...SupabaseService.normalizeGenres(
+      widget.profiles.expand((profile) => profile.preferredGenres),
+    ),
   ];
 
   List<DiscoverPerson> _peopleFor(String group) {
@@ -876,14 +940,7 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
                 person: person,
                 followed: _followed.contains(person.username),
                 onOpenProfile: () => _openPublicProfile(person),
-                onFollow: () {
-                  if (!requireAuthPrompt(context)) return;
-                  setState(() {
-                    if (!_followed.add(person.username)) {
-                      _followed.remove(person.username);
-                    }
-                  });
-                },
+                onFollow: () => _toggleSuggestedFollow(person),
                 onDismiss: () =>
                     setState(() => _dismissed.add(person.username)),
               ),
@@ -899,14 +956,7 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
                 person: person,
                 followed: _followed.contains(person.username),
                 onOpenProfile: () => _openPublicProfile(person),
-                onFollow: () {
-                  if (!requireAuthPrompt(context)) return;
-                  setState(() {
-                    if (!_followed.add(person.username)) {
-                      _followed.remove(person.username);
-                    }
-                  });
-                },
+                onFollow: () => _toggleSuggestedFollow(person),
                 onDismiss: () =>
                     setState(() => _dismissed.add(person.username)),
               ),
@@ -1157,6 +1207,12 @@ class _SuggestedPersonCard extends StatelessWidget {
                     color: AppColors.homeSecondaryText,
                   ),
                 ),
+                if (person.match?.sharedTasteBadges.isNotEmpty == true) ...[
+                  const SizedBox(height: 8),
+                  SharedTasteBadges(
+                    labels: person.match!.sharedTasteBadges,
+                  ),
+                ],
               ],
             ),
           ),
@@ -1265,9 +1321,14 @@ class _DiscoverCollectionsFeedState extends State<_DiscoverCollectionsFeed> {
                   value: _genre,
                   values: const [
                     'Semua genre',
-                    'Psych Rock',
-                    'Dream Pop',
-                    'Alternative Folk',
+                    'Indie',
+                    'Indie Rock',
+                    'Indie Pop',
+                    'Folk',
+                    'Alternative',
+                    'Electronic',
+                    'Lo-Fi',
+                    'Shoegaze',
                   ],
                   onChanged: (v) => setState(() => _genre = v),
                 ),
@@ -1645,12 +1706,14 @@ class _DiscoverFilterSheet extends StatefulWidget {
 
 class _DiscoverFilterSheetState extends State<_DiscoverFilterSheet> {
   static const _options = <(String, IconData)>[
-    ('Psych rock', Icons.graphic_eq_rounded),
-    ('Indie pop', Icons.music_note_outlined),
-    ('Alternative folk', Icons.spa_outlined),
-    ('Post-punk', Icons.bolt_outlined),
-    ('Dream pop', Icons.nights_stay_outlined),
-    ('Lo-fi', Icons.album_outlined),
+    ('Indie', Icons.graphic_eq_rounded),
+    ('Indie Rock', Icons.bolt_outlined),
+    ('Indie Pop', Icons.music_note_outlined),
+    ('Folk', Icons.spa_outlined),
+    ('Alternative', Icons.nights_stay_outlined),
+    ('Electronic', Icons.album_outlined),
+    ('Lo-Fi', Icons.graphic_eq_rounded),
+    ('Shoegaze', Icons.blur_on_rounded),
   ];
 
   late final Set<String> _selectedGenres = {...widget.selectedGenres};
@@ -1786,14 +1849,30 @@ class _MusicSearchResults extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final key = query.trim().toLowerCase();
+    final genreNames = supportedMusicGenres.map((genre) => genre.toLowerCase()).toSet();
+    final seenArtists = <String>{};
+    final artistArtwork = <String, String>{};
+    for (final track in tracks) {
+      final artwork = track.artistImageUrl ?? track.artworkUrl;
+      if (artwork?.trim().isNotEmpty == true) {
+        artistArtwork.putIfAbsent(
+          track.artistName.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase(),
+          () => artwork!.trim(),
+        );
+      }
+    }
+    final uniqueArtists = artists.where((artist) {
+      final artistKey = artist.name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+      return artistKey.isNotEmpty && !genreNames.contains(artistKey) && seenArtists.add(artistKey);
+    }).toList(growable: false);
     bool matchesGenre(String genre) => selectedGenres.isEmpty ||
         selectedGenres.any((value) => value.toLowerCase() == genre.toLowerCase());
-    final visibleArtists = artists.where((artist) {
+    final visibleArtists = uniqueArtists.where((artist) {
       final matchesQuery = key.isEmpty ||
           artist.name.toLowerCase().contains(key) ||
-          artist.genre.toLowerCase().contains(key) ||
+          normalizeCatalogGenre(artist.genre).toLowerCase().contains(key) ||
           (artist.location?.toLowerCase().contains(key) ?? false);
-      return matchesQuery && matchesGenre(artist.genre);
+      return matchesQuery && matchesGenre(normalizeCatalogGenre(artist.genre));
     }).toList(growable: false);
     final visibleTracks = tracks.where((track) {
       final matchesQuery = key.isEmpty ||
@@ -1829,12 +1908,16 @@ class _MusicSearchResults extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
               itemBuilder: (context, index) {
                 final artist = visibleArtists[index];
+                final artistKey = artist.name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+                final genre = normalizeCatalogGenre(artist.genre);
                 return CatalogArtistCard(
+                  key: ValueKey('discover-artist-$artistKey'),
                   name: artist.name,
-                  genre: artist.genre,
+                  genre: genre,
                   origin: artist.origin ?? artist.location,
-                  imageUrl: artist.imageUrl,
-                  onTap: () => _openArtistDetail(context, artist.name, artist.genre),
+                  imageUrl: artist.imageUrl ?? artistArtwork[artistKey],
+                  textFreeArtworkFallback: true,
+                  onTap: () => _openArtistDetail(context, artist.name, genre),
                 );
               },
             ),
@@ -1852,13 +1935,17 @@ class _MusicSearchResults extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
                 final track = visibleTracks[index];
+                final genre = normalizeCatalogGenre(track.genre);
                 return SizedBox(
                   width: 164,
                   child: Material(
                     color: const Color(0xFFFFFDF9),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Color(0x1A181615))),
                     clipBehavior: Clip.antiAlias,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    child: InkWell(
+                      key: ValueKey('discover-release-${track.id}'),
+                      onTap: () => _openArtistDetail(context, track.artistName, genre),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(
                         child: SizedBox(
                           width: double.infinity,
@@ -1866,19 +1953,21 @@ class _MusicSearchResults extends StatelessWidget {
                             url: track.artistImageUrl ?? track.artworkUrl,
                             fallbackUrl: track.artworkUrl,
                             label: track.title,
+                            textFreeFallback: true,
                           ),
                         ),
                       ),
                       Padding(padding: const EdgeInsets.fromLTRB(10, 8, 6, 5), child: Row(children: [
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF181615), fontWeight: FontWeight.w700, fontSize: 12)),
-                          Text('${track.artistName} · ${track.genre}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF625D58), fontSize: 10)),
+                          Text('${track.artistName} • $genre', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF625D58), fontSize: 10)),
                         ])),
                         IconButton(tooltip: 'Putar', visualDensity: VisualDensity.compact, onPressed: track.audioUrl?.trim().isNotEmpty == true
                             ? () => InAppAudioPlayerService.instance.playTrack(TrackItem.fromCatalog(track)) : null,
                           icon: const Icon(Icons.play_circle_outline_rounded), color: const Color(0xFFC42537)),
                       ])),
                     ]),
+                    ),
                   ),
                 );
               },
@@ -1898,6 +1987,8 @@ class _MusicSearchResults extends StatelessWidget {
               audioUrl: track.audioUrl,
               duration: track.duration,
               source: track.source,
+              onTap: () => _openArtistDetail(context, track.artistName, normalizeCatalogGenre(track.genre)),
+              textFreeArtworkFallback: true,
             ),
         ],
       ],
@@ -1906,15 +1997,29 @@ class _MusicSearchResults extends StatelessWidget {
 }
 
 class _GenreSpotlights extends StatelessWidget {
-  const _GenreSpotlights({required this.picks, required this.counts, required this.onSelected});
+  const _GenreSpotlights({
+    required this.picks,
+    required this.counts,
+    required this.fallbackTracks,
+    required this.onSelected,
+  });
   final Map<String, IndieCatalogTrack?> picks;
   final Map<String, int> counts;
+  final List<IndieCatalogTrack> fallbackTracks;
   final ValueChanged<String> onSelected;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
+  Widget build(BuildContext context) {
+    final distinctPicks = selectDistinctGenreSpotlightTracks(
+      {
+        for (final genre in _discoverGenreQueries)
+          genre.$1: [?picks[genre.$1]],
+      },
+      fallbackTracks: fallbackTracks,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
       Text('JELAJAH BERDASARKAN GENRE', style: _sectionHeadingStyle(fontSize: 18)),
       const SizedBox(height: 10),
       SizedBox(
@@ -1925,9 +2030,8 @@ class _GenreSpotlights extends StatelessWidget {
           separatorBuilder: (_, _) => const SizedBox(width: 10),
           itemBuilder: (context, index) {
             final genre = _discoverGenreQueries[index];
-            final track = picks[genre.$1];
+            final track = distinctPicks[genre.$1];
             final imageUrl = track?.artistImageUrl ?? track?.artworkUrl;
-            final hasImage = imageUrl?.trim().isNotEmpty == true;
             return SizedBox(
               width: 206,
               child: Material(
@@ -1939,28 +2043,26 @@ class _GenreSpotlights extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   key: ValueKey('genre-spotlight-${genre.$1}'),
-                  onTap: () => onSelected(genre.$3),
+                  onTap: () => onSelected(genre.$1),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       CatalogArtwork(
                         url: imageUrl,
                         fallbackUrl: track?.artworkUrl,
+                        textFreeFallback: true,
                         label: genre.$1,
                       ),
-                      if (hasImage)
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0x00000000), Color(0xD9000000)],
-                              stops: [0.2, 1],
-                            ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x00000000), Color(0xE6000000)],
+                            stops: [0.2, 1],
                           ),
-                        )
-                      else
-                        ColoredBox(color: const Color(0x267A252D)),
+                        ),
+                      ),
                       Padding(
                         padding: const EdgeInsets.all(12),
                         child: Column(
@@ -1972,7 +2074,7 @@ class _GenreSpotlights extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: hasImage ? Colors.white : const Color(0xFF181615),
+                                color: Colors.white,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 15,
                               ),
@@ -1980,12 +2082,12 @@ class _GenreSpotlights extends StatelessWidget {
                             const SizedBox(height: 3),
                             Text(
                               track == null
-                                  ? '${genre.$2} · ${counts[genre.$1] ?? 0} rilisan'
-                                  : '${track.title} · ${counts[genre.$1] ?? 1} rilisan',
+                                  ? '${genre.$2} • ${counts[genre.$1] ?? 0} rilisan'
+                                  : '${track.title} • ${counts[genre.$1] ?? 1} rilisan',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: hasImage ? Colors.white : const Color(0xFF514B47),
+                                color: Colors.white,
                                 fontSize: 10,
                               ),
                             ),
@@ -2000,8 +2102,9 @@ class _GenreSpotlights extends StatelessWidget {
           },
         ),
       ),
-    ],
-  );
+      ],
+    );
+  }
 }
 void _openArtistDetail(BuildContext context, String name, String genre) {
   final query = Uri(queryParameters: {'name': name, 'genre': genre}).query;

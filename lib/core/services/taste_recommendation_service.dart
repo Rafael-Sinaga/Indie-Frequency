@@ -44,6 +44,19 @@ class FriendMatchResult {
   final List<String> sharedTrackIds;
 
   String get explanation => '$matchPercentage% Kecocokan Selera';
+  List<String> get sharedTasteBadges => [
+    ...sharedArtists.map((artist) => 'Sama-sama mengikuti ${displayArtistName(artist)}'),
+    ...sharedGenres.map((genre) => 'Genre cocok: ${genre.trim()}'),
+  ];
+
+  static String displayArtistName(String value) {
+    final artist = value.trim();
+    if (artist != artist.toLowerCase()) return artist;
+    return artist
+        .split(RegExp(r'\s+'))
+        .map((word) => word.isEmpty ? word : '${word[0].toUpperCase()}${word.substring(1)}')
+        .join(' ');
+  }
 }
 
 @immutable
@@ -136,11 +149,19 @@ class TasteRecommendationService {
     final currentFeatures = _features(currentUser);
     final results = <FriendMatchResult>[];
     for (final candidate in candidates) {
-      if (candidate.id == currentUser.id || candidate.username.toLowerCase() == currentUser.username.toLowerCase()) continue;
+      if (_key(candidate.id) == _key(currentUser.id) ||
+          _key(candidate.username) == _key(currentUser.username)) {
+        continue;
+      }
       final otherFeatures = _features(candidate);
       final union = currentFeatures.union(otherFeatures);
       final intersection = currentFeatures.intersection(otherFeatures);
-      final percentage = union.isEmpty ? 0 : (intersection.length / union.length * 100).round();
+      final roundedPercentage = union.isEmpty
+          ? 0
+          : (intersection.length / union.length * 100).round();
+      final percentage = intersection.isNotEmpty && roundedPercentage == 0
+          ? 1
+          : roundedPercentage;
       final artists = _displayIntersection(currentUser.followedArtists, candidate.followedArtists);
       final genres = _displayIntersection(currentUser.preferredGenres, candidate.preferredGenres);
       final tracks = _displayIntersection(currentUser.savedTrackIds, candidate.savedTrackIds);
@@ -171,7 +192,7 @@ class TasteRecommendationService {
     return a.where((value) {
       final key = _key(value);
       return key.isNotEmpty && bKeys.contains(key) && seen.add(key);
-    }).toList(growable: false);
+    }).map((value) => value.trim()).toList(growable: false);
   }
 
   static Set<String> _normalized(Iterable<String> values) => values

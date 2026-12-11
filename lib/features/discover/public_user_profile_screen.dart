@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../core/auth/auth_gate.dart';
+import '../../core/services/indie_community_service.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
+import '../../shared/widgets/profile_avatar.dart';
 import 'data/discover_people_data.dart';
+import 'widgets/shared_taste_badges.dart';
 
 class PublicUserProfileScreen extends StatefulWidget {
   const PublicUserProfileScreen({
@@ -16,7 +21,7 @@ class PublicUserProfileScreen extends StatefulWidget {
 
   final DiscoverPerson person;
   final bool initialFollowed;
-  final ValueChanged<bool>? onFollowChanged;
+  final FutureOr<void> Function(bool)? onFollowChanged;
 
   @override
   State<PublicUserProfileScreen> createState() => _PublicUserProfileScreenState();
@@ -24,17 +29,35 @@ class PublicUserProfileScreen extends StatefulWidget {
 
 class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   late bool _followed = widget.initialFollowed;
+  late Future<UserFollowCounts> _followCounts = _loadFollowCounts();
 
-  void _toggleFollow() {
+  Future<UserFollowCounts> _loadFollowCounts() =>
+      IndieCommunityService.instance.fetchFollowCounts(widget.person.id);
+
+  Future<void> _toggleFollow() async {
     if (!requireAuthPrompt(context)) return;
-    setState(() => _followed = !_followed);
-    widget.onFollowChanged?.call(_followed);
+    final next = !_followed;
+    setState(() {
+      _followed = next;
+      _followCounts = _loadFollowCounts();
+    });
+    final username = widget.person.username.startsWith('@')
+        ? widget.person.username
+        : '@${widget.person.username}';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.homeSurface,
+        content: Text(next ? 'Sekarang mengikuti $username' : 'Berhenti mengikuti $username'),
+      ));
+    await widget.onFollowChanged?.call(next);
+    if (mounted) setState(() => _followCounts = _loadFollowCounts());
   }
 
   @override
   Widget build(BuildContext context) {
     final person = widget.person;
-    final shared = <String>[...?person.match?.sharedArtists, ...?person.match?.sharedGenres];
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
       appBar: AppBar(
@@ -61,6 +84,15 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               const SizedBox(height: 14),
               Text(person.bio?.trim().isNotEmpty == true ? person.bio! : 'Bio belum ditambahkan.', style: GoogleFonts.spaceGrotesk(fontSize: 13.5, height: 1.55, color: AppColors.homePrimaryText)),
               const SizedBox(height: 16),
+              FutureBuilder<UserFollowCounts>(
+                future: _followCounts,
+                builder: (context, snapshot) => Row(children: [
+                  Text('Pengikut  ${snapshot.data?.followers ?? 0}', style: GoogleFonts.spaceGrotesk(fontSize: 12, color: AppColors.homePrimaryText)),
+                  const SizedBox(width: 18),
+                  Text('Mengikuti  ${snapshot.data?.following ?? 0}', style: GoogleFonts.spaceGrotesk(fontSize: 12, color: AppColors.homePrimaryText)),
+                ]),
+              ),
+              const SizedBox(height: 12),
               SizedBox(width: double.infinity, child: FilledButton.icon(
                 onPressed: _toggleFollow,
                 style: FilledButton.styleFrom(backgroundColor: _followed ? AppColors.homeSurface : AppColors.primary, foregroundColor: _followed ? AppColors.homePrimaryText : const Color(0xFFFFFAF6), side: _followed ? const BorderSide(color: AppColors.homeBorder) : null, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999))),
@@ -74,7 +106,10 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFFFFFDF9), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.homeBorder)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${person.score}% KECOCOKAN SELERA', style: GoogleFonts.oswald(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.crimson)),
               const SizedBox(height: 8),
-              if (shared.isEmpty) const Text('Belum ada artis atau genre yang sama.') else Wrap(spacing: 8, runSpacing: 8, children: [for (final item in shared) Chip(label: Text(item))]),
+              if (person.match?.sharedTasteBadges.isNotEmpty != true)
+                const Text('Belum ada artis atau genre yang sama.')
+              else
+                SharedTasteBadges(labels: person.match!.sharedTasteBadges),
             ]))
           else
             CatalogEmptyState(title: 'Belum Ada Rekomendasi Teman', subtitle: 'Kecocokan selera belum tersedia untuk profil ini.'),
@@ -96,10 +131,9 @@ class _ProfileAvatar extends StatelessWidget {
   final String? url;
   final String name;
   @override
-  Widget build(BuildContext context) {
-    final initials = name.trim().isEmpty ? '♫' : name.trim().split(RegExp(r'\s+')).take(2).map((part) => part[0]).join().toUpperCase();
-    return CircleAvatar(radius: 30, backgroundColor: const Color(0xFFF1EEE8), child: url?.trim().isNotEmpty == true
-      ? ClipOval(child: Image.network(url!, width: 60, height: 60, fit: BoxFit.cover, errorBuilder: (_, _, _) => Text(initials, style: const TextStyle(color: Color(0xFF55504C), fontWeight: FontWeight.w700))))
-      : Text(initials, style: const TextStyle(color: Color(0xFF55504C), fontWeight: FontWeight.w700)));
-  }
+  Widget build(BuildContext context) => ProfileAvatar(
+    size: 60,
+    displayName: name,
+    avatarUrl: url,
+  );
 }

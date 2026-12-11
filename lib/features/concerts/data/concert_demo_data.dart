@@ -16,6 +16,8 @@ class ConcertEvent {
     this.ageLimit,
     this.description,
     this.artistDescription,
+    this.maxTicketsPerUser = 5,
+    this.isDemoSchedule = false,
   });
 
   final String id;
@@ -34,6 +36,8 @@ class ConcertEvent {
   final String? ageLimit;
   final String? description;
   final String? artistDescription;
+  final int maxTicketsPerUser;
+  final bool isDemoSchedule;
 
   bool get hasTicketPrice => price > 0;
 
@@ -53,6 +57,8 @@ class ConcertEvent {
     ageLimit: ageLimit,
     description: description,
     artistDescription: artistDescription,
+    maxTicketsPerUser: maxTicketsPerUser,
+    isDemoSchedule: isDemoSchedule,
   );
 }
 

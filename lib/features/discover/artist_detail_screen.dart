@@ -8,9 +8,12 @@ import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/auth/auth_gate.dart';
 import '../../core/services/indie_catalog_api_service.dart';
+import '../../core/services/indie_concert_service.dart';
 import '../../core/services/in_app_audio_player_service.dart';
+import '../../core/services/music_genres.dart';
 import '../profile/data/local_profile_store.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
+import '../../shared/widgets/catalog_music_widgets.dart';
 import 'data/demo_artist_data.dart';
 import '../concerts/data/concert_demo_data.dart';
 
@@ -32,12 +35,14 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   static const _collectionOptions = <String>[
     'The Midnight Echoes',
     'Gitar Fuzz Larut Malam',
-    'Dream Pop Tepi Laut',
+    'Malam di Tepi Laut',
     'Folk untuk Perjalanan',
   ];
   bool _loading = true;
   bool _followed = false;
   bool _saved = false;
+  List<IndieCatalogTrack> _artistTracks = const [];
+  List<ConcertEvent> _artistEvents = const [];
 
   String get _artistKey => widget.name.trim().toLowerCase();
 
@@ -46,7 +51,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
       DemoArtistProfile(
         name: widget.name,
         image: null,
-        genre: widget.genre,
+        genre: normalizeCatalogGenre(widget.genre),
         location: null,
         bio: null,
         releases: const [],
@@ -63,14 +68,18 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   Future<void> _loadState() async {
     final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
     final prefs = await SharedPreferences.getInstance();
-    if (DemoArtistData.find(widget.name) == null) {
-      await IndieCatalogApiService.instance.fetchCatalog(
-        query: widget.name,
-        limit: 12,
-      );
-    }
+    final catalog = await IndieCatalogApiService.instance.fetchCatalog(
+      query: widget.name,
+      limit: 25,
+    );
+    final tracks = catalog.tracks.where((track) =>
+      track.artistName.trim().toLowerCase() == widget.name.trim().toLowerCase()).toList()
+      ..sort((a, b) => (b.releaseDate ?? DateTime(0)).compareTo(a.releaseDate ?? DateTime(0)));
+    final events = await IndieConcertService.instance.fetchConcertsForArtist(widget.name);
     if (!mounted) return;
     setState(() {
+      _artistTracks = tracks;
+      _artistEvents = events;
       _followed = followedArtists.contains(_artistKey);
       _saved = _collectionOptions.any(
         (collection) =>
@@ -167,9 +176,10 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final artist = _artist;
-    final events = liveConcerts
-        .where((event) => event.artist.toLowerCase().contains(_artistKey))
-        .toList();
+    final events = _artistEvents
+        .where((event) => !event.dateTime.isBefore(DateTime.now()))
+        .toList()..sort((a, b) => a.dateTime.compareTo(b.dateTime));
+    final releases = _albumReleases(artist);
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
       appBar: AppBar(
@@ -199,20 +209,32 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (artist.bio?.isNotEmpty ?? false)
-                        _linerNotesSection(artist.bio!),
-                      if (artist.releases.isNotEmpty)
-                        _section(
-                          'MUSIK & RILISAN',
-                          child: _releasesSection(artist.releases),
-                        )
-                      else
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 24),
-                          child: CatalogEmptyState(
-                            title: 'Belum Ada Rilisan Musik',
-                          ),
-                        ),
+                      _linerNotesSection(_editorialBio(artist)),
+                      _section(
+                        'LAGU POPULER',
+                        child: _artistTracks.isEmpty
+                            ? const CatalogEmptyState(title: 'Belum Ada Lagu di Katalog')
+                            : Column(children: [
+                                for (final track in _artistTracks.take(5))
+                                  CatalogTrackTile(
+                                    title: track.title,
+                                    artist: track.artistName,
+                                    album: track.albumName,
+                                    artworkUrl: track.artworkUrl,
+                                    artistImageUrl: track.artistImageUrl,
+                                    audioUrl: track.audioUrl,
+                                    duration: track.duration,
+                                    source: track.source,
+                                    textFreeArtworkFallback: true,
+                                  ),
+                              ]),
+                      ),
+                      _section(
+                        'RILISAN / ALBUM',
+                        child: releases.isEmpty
+                            ? const CatalogEmptyState(title: 'Belum Ada Album di Katalog')
+                            : _releasesSection(releases),
+                      ),
                       _section(
                         'DENGARKAN',
                         child: Wrap(
@@ -468,8 +490,55 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     ),
   );
 
+  String _editorialBio(DemoArtistProfile artist) {
+    final supplied = artist.bio?.trim();
+    if (supplied?.isNotEmpty == true) return supplied!;
+    final area = (artist.origin ?? artist.location)?.trim();
+    final genres = <String>{
+      normalizeCatalogGenre(artist.genre),
+      ..._artistTracks.map((track) => normalizeCatalogGenre(track.genre)),
+    }.toList(growable: false);
+    final albums = _albumReleases(artist);
+    final notable = _artistTracks.take(3).map((track) => track.title.trim())
+        .where((title) => title.isNotEmpty).toList(growable: false);
+    final origin = area?.isNotEmpty == true ? ' dari $area' : '';
+    final releaseSummary = albums.isEmpty
+        ? 'Rilisan albumnya belum tercatat di katalog.'
+        : 'Katalog saat ini mencatat ${albums.length} rilisan atau album.';
+    final trackSummary = notable.isEmpty
+        ? ''
+        : ' Lagu yang tercatat antara lain ${notable.join(', ')}.';
+    return '${artist.name}$origin tercatat di katalog musik independen dengan warna ${genres.join(' dan ')}. $releaseSummary$trackSummary Data ini dirangkum dari metadata katalog yang tersedia.';
+  }
+
+  List<DemoArtistRelease> _albumReleases(DemoArtistProfile artist) {
+    final albums = <String, DemoArtistRelease>{};
+    for (final track in _artistTracks) {
+      final title = track.albumName.trim();
+      if (title.isEmpty) continue;
+      albums.putIfAbsent(title.toLowerCase(), () => DemoArtistRelease(
+        title,
+        normalizeCatalogGenre(track.genre),
+        track.artworkUrl,
+      ));
+    }
+    if (albums.isEmpty) {
+      for (final release in artist.releases) {
+        final album = release.subtitle.split(' · ').first.trim();
+        final title = album.isEmpty ? release.title.trim() : album;
+        if (title.isEmpty) continue;
+        albums.putIfAbsent(title.toLowerCase(), () => DemoArtistRelease(
+          title,
+          normalizeCatalogGenre(artist.genre),
+          release.coverUrl,
+        ));
+      }
+    }
+    return List.unmodifiable(albums.values.take(25));
+  }
+
   Widget _releasesSection(List<DemoArtistRelease> releases) {
-    final gridReleases = releases.take(3).toList();
+    final gridReleases = releases.take(25).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -661,7 +730,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
         style: const TextStyle(color: AppColors.homePrimaryText),
       ),
       subtitle: Text(
-        '${event.dateLabel} Â· ${event.venue}, ${event.location}',
+        '${event.dateLabel} Â· ${event.venue}, ${event.location}${event.isDemoSchedule ? ' Â· contoh jadwal demo' : ''}',
         style: const TextStyle(color: AppColors.homeSecondaryText),
       ),
       trailing: const Icon(Icons.chevron_right, color: AppColors.homeAccent),

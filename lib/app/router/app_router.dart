@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -131,7 +133,7 @@ final appRouter = GoRouter(
                         initialFollowed:
                             (extra?['followed'] as bool?) ?? false,
                         onFollowChanged:
-                            extra?['onFollowChanged'] as void Function(bool)?,
+                            extra?['onFollowChanged'] as FutureOr<void> Function(bool)?,
                       ),
                     );
                   },

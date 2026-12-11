@@ -18,6 +18,10 @@ class TicketDetailScreen extends StatelessWidget {
     builder: (context, snapshot) {
       final booking = snapshot.data;
       final event = booking == null ? null : concertById(booking.concertId);
+      final concertTitle = event?.title ?? booking?.concertTitle ?? '';
+      final artistName = event?.artist ?? booking?.artistName ?? '';
+      final venue = event?.venue ?? booking?.venue ?? '';
+      final eventDateTime = event?.dateTime ?? booking?.concertDateTime;
       return Scaffold(
         backgroundColor: AppColors.homeBackground,
         appBar: AppBar(
@@ -37,7 +41,7 @@ class TicketDetailScreen extends StatelessWidget {
             ? const Center(
                 child: CircularProgressIndicator(color: AppColors.homeAccent),
               )
-            : booking == null || event == null
+            : booking == null
             ? const Center(
                 child: Text(
                   'Pesanan tidak ditemukan.',
@@ -80,7 +84,9 @@ class TicketDetailScreen extends StatelessWidget {
                           ),
                           child: QrImageView(
                             key: const ValueKey('ticket-qr-code'),
-                            data: '${booking.id}|${event.id}|${booking.ticketType}|${booking.quantity}',
+                            data: booking.qrPayload.isEmpty
+                                ? '${booking.id}|${booking.concertId}|${booking.ticketType}|${booking.quantity}'
+                                : booking.qrPayload,
                             version: QrVersions.auto,
                             size: 176,
                             backgroundColor: const Color(0xFFFFFFFF),
@@ -106,7 +112,7 @@ class TicketDetailScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${event.title} · ${booking.ticketType == 'regular' ? 'Reguler' : booking.ticketType}',
+                          '${concertTitle.isEmpty ? 'Konser ${booking.concertId}' : concertTitle} · ${booking.ticketType == 'regular' ? 'Reguler' : booking.ticketType}',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: AppColors.homeSecondaryText,
@@ -118,7 +124,7 @@ class TicketDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    event.title,
+                    concertTitle.isEmpty ? 'Konser ${booking.concertId}' : concertTitle,
                     style: GoogleFonts.oswald(
                       color: AppColors.homePrimaryText,
                       fontSize: 28,
@@ -127,21 +133,25 @@ class TicketDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    event.artist,
+                    artistName,
                     style: const TextStyle(
                       color: AppColors.homeAccent,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _DetailRow(label: 'Venue', value: event.venue),
+                  _DetailRow(label: 'Venue', value: venue),
                   _DetailRow(
                     label: 'Tanggal',
-                    value: _formatDate(event.dateTime),
+                    value: eventDateTime == null
+                        ? 'Tanggal tidak tersedia'
+                        : _formatDate(eventDateTime),
                   ),
                   _DetailRow(
                     label: 'Waktu',
-                    value: _formatTime(event.dateTime),
+                    value: eventDateTime == null
+                        ? 'Waktu tidak tersedia'
+                        : _formatTime(eventDateTime),
                   ),
                   _DetailRow(
                     label: 'Jenis tiket',
@@ -153,6 +163,10 @@ class TicketDetailScreen extends StatelessWidget {
                     label: 'Jumlah',
                     value: '${booking.quantity} tiket',
                   ),
+                  _DetailRow(label: 'Mode', value: booking.bookingMode),
+                  _DetailRow(label: 'Kursi terikat', value: booking.seatCodes.join(', ')),
+                  _DetailRow(label: 'Lead Booker', value: booking.leadBookerName),
+                  const _DetailRow(label: 'QR Bundle', value: 'Non-Splittable · tidak dapat dipisah atau dialihkan'),
                   _DetailRow(
                     label: 'Harga per tiket',
                     value: formatRupiah(booking.unitPrice),

@@ -23,6 +23,7 @@ class EditorialRefreshWrapper extends StatefulWidget {
 }
 
 class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper> {
+  final _overlayController = OverlayPortalController();
   bool _showOverlay = false;
   bool _trackingTopPull = false;
   double _topPullDistance = 0;
@@ -92,6 +93,11 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper> {
         status == RefreshIndicatorStatus.refresh;
     if (show != _showOverlay && mounted) {
       setState(() => _showOverlay = show);
+      if (show) {
+        _overlayController.show();
+      } else {
+        _overlayController.hide();
+      }
     }
   }
 
@@ -103,30 +109,26 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      RefreshIndicator.noSpinner(
-        triggerMode: RefreshIndicatorTriggerMode.onEdge,
-        onRefresh: _refreshWithMinimumDuration,
-        onStatusChange: _handleStatus,
-        notificationPredicate: _acceptRefreshNotification,
-        child: widget.child,
-      ),
-      IgnorePointer(
+  Widget build(BuildContext context) => OverlayPortal(
+    controller: _overlayController,
+    overlayLocation: OverlayChildLocation.rootOverlay,
+    overlayChildBuilder: (context) => Positioned.fill(
+      child: AbsorbPointer(
+        absorbing: true,
         child: AnimatedOpacity(
           key: const ValueKey('editorial-refresh-overlay'),
           opacity: _showOverlay ? 1 : 0,
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
           child: ColoredBox(
-            color: const Color(0x6617171D),
+            key: const ValueKey('editorial-refresh-overlay-scrim'),
+            color: Colors.black.withValues(alpha: 0.35),
             child: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SpinningVinylLoader(
-                    key: ValueKey('editorial-refresh-vinyl'),
+                    key: const ValueKey('editorial-refresh-vinyl'),
                     size: 56,
                     isSpinning: _showOverlay,
                   ),
@@ -146,6 +148,13 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper> {
           ),
         ),
       ),
-    ],
+    ),
+    child: RefreshIndicator.noSpinner(
+      triggerMode: RefreshIndicatorTriggerMode.onEdge,
+      onRefresh: _refreshWithMinimumDuration,
+      onStatusChange: _handleStatus,
+      notificationPredicate: _acceptRefreshNotification,
+      child: widget.child,
+    ),
   );
 }

@@ -4,6 +4,7 @@ import '../../discover/data/demo_artist_data.dart';
 /// Allocates non-overlapping catalog items to Home sections.
 class HomeCatalogSections {
   const HomeCatalogSections({
+    required this.heroTracks,
     required this.featuredTrack,
     required this.featuredArtist,
     required this.musicians,
@@ -11,6 +12,7 @@ class HomeCatalogSections {
     required this.latestReleases,
   });
 
+  final List<IndieCatalogTrack> heroTracks;
   final IndieCatalogTrack? featuredTrack;
   final DemoArtistProfile? featuredArtist;
   final List<DemoArtistProfile> musicians;
@@ -30,13 +32,21 @@ class HomeCatalogSections {
       if (key.isNotEmpty) artistsByName.putIfAbsent(key, () => artist);
     }
 
-    final featuredTrack = tracks.firstOrNull;
+    final heroTracks = <IndieCatalogTrack>[];
+    final heroArtists = <String>{};
+    for (final track in tracks) {
+      final artistKey = _key(track.artistName);
+      if (artistKey.isEmpty || !heroArtists.add(artistKey)) continue;
+      heroTracks.add(track);
+      if (heroTracks.length == 3) break;
+    }
+    final featuredTrack = heroTracks.firstOrNull;
     final featuredArtistName = featuredTrack?.artistName ?? snapshot.artists.firstOrNull?.name;
     final featuredArtist = featuredArtistName == null
         ? null
         : artistsByName[_key(featuredArtistName)];
     final occupiedArtists = <String>{};
-    if (featuredArtistName != null) occupiedArtists.add(_key(featuredArtistName));
+    occupiedArtists.addAll(heroArtists);
 
     final genreKeys = <String>{};
     final genrePicks = <HomeGenrePick>[];
@@ -73,6 +83,7 @@ class HomeCatalogSections {
         .map((entry) => entry.value)
         .toList(growable: false);
     return HomeCatalogSections(
+      heroTracks: List.unmodifiable(heroTracks),
       featuredTrack: featuredTrack,
       featuredArtist: featuredArtist,
       musicians: List.unmodifiable(musicians),

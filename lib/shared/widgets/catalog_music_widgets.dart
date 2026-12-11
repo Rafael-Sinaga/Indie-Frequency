@@ -11,6 +11,7 @@ class CatalogArtistCard extends StatelessWidget {
     required this.imageUrl,
     required this.onTap,
     this.origin,
+    this.textFreeArtworkFallback = false,
     super.key,
   });
 
@@ -18,6 +19,7 @@ class CatalogArtistCard extends StatelessWidget {
   final String genre;
   final String? imageUrl;
   final String? origin;
+  final bool textFreeArtworkFallback;
   final VoidCallback onTap;
 
   @override
@@ -38,7 +40,11 @@ class CatalogArtistCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 124,
-              child: CatalogArtwork(url: imageUrl, label: name),
+              child: CatalogArtwork(
+                url: imageUrl,
+                label: name,
+                textFreeFallback: textFreeArtworkFallback,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
@@ -85,6 +91,8 @@ class CatalogTrackTile extends StatelessWidget {
     this.duration,
     this.source,
     this.artistImageUrl,
+    this.onTap,
+    this.textFreeArtworkFallback = false,
     super.key,
   });
 
@@ -96,6 +104,8 @@ class CatalogTrackTile extends StatelessWidget {
   final Duration? duration;
   final String? source;
   final String? artistImageUrl;
+  final VoidCallback? onTap;
+  final bool textFreeArtworkFallback;
 
   @override
   Widget build(BuildContext context) => ListTile(
@@ -109,6 +119,7 @@ class CatalogTrackTile extends StatelessWidget {
           url: artistImageUrl ?? artworkUrl,
           fallbackUrl: artistImageUrl == null ? null : artworkUrl,
           label: title,
+          textFreeFallback: textFreeArtworkFallback,
         ),
       ),
     ),
@@ -130,6 +141,7 @@ class CatalogTrackTile extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(color: AppColors.homeSecondaryText, fontSize: 11),
     ),
+    onTap: onTap,
     trailing: IconButton(
       tooltip: audioUrl?.trim().isNotEmpty == true ? 'Putar cuplikan' : 'Audio tidak tersedia',
       onPressed: audioUrl?.trim().isNotEmpty == true
@@ -150,41 +162,120 @@ class CatalogTrackTile extends StatelessWidget {
 }
 
 class CatalogArtwork extends StatelessWidget {
-  const CatalogArtwork({required this.url, required this.label, this.fallbackUrl, this.fit = BoxFit.cover, super.key});
+  const CatalogArtwork({
+    required this.url,
+    required this.label,
+    this.fallbackUrl,
+    this.fit = BoxFit.cover,
+    this.textFreeFallback = false,
+    super.key,
+  });
 
   final String? url;
   final String? fallbackUrl;
   final String label;
   final BoxFit fit;
+  final bool textFreeFallback;
+
+  Widget _placeholder() => textFreeFallback
+      ? const CatalogAbstractArtwork()
+      : CatalogImagePlaceholder(label: label);
+
+  Widget _image(String imageUrl, String? backupUrl) => Image.network(
+    imageUrl,
+    fit: fit,
+    loadingBuilder: (context, child, progress) => progress == null
+        ? child
+        : _placeholder(),
+    errorBuilder: (_, _, _) {
+      final backup = backupUrl?.trim();
+      if (backup == null || backup.isEmpty || backup == imageUrl) {
+        return _placeholder();
+      }
+      return _image(backup, null);
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
     final imageUrl = url?.trim();
     if (imageUrl == null || imageUrl.isEmpty) {
-      return CatalogImagePlaceholder(label: label);
+      final backup = fallbackUrl?.trim();
+      return backup == null || backup.isEmpty
+          ? _placeholder()
+          : _image(backup, null);
     }
-    return Image.network(
-      imageUrl,
-      fit: fit,
-      loadingBuilder: (context, child, progress) => progress == null
-          ? child
-          : CatalogImagePlaceholder(label: label),
-      errorBuilder: (_, _, _) {
-        final fallback = fallbackUrl?.trim();
-        if (fallback == null || fallback.isEmpty || fallback == imageUrl) {
-          return CatalogImagePlaceholder(label: label);
-        }
-        return Image.network(
-          fallback,
-          fit: fit,
-          loadingBuilder: (context, child, progress) => progress == null
-              ? child
-              : CatalogImagePlaceholder(label: label),
-          errorBuilder: (_, _, _) => CatalogImagePlaceholder(label: label),
-        );
-      },
-    );
+    return _image(imageUrl, fallbackUrl);
   }
+}
+
+/// Text-free geometric artwork for remote releases without usable images.
+class CatalogAbstractArtwork extends StatelessWidget {
+  const CatalogAbstractArtwork({super.key});
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(
+    color: Color(0xFF2A2021),
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF181615), Color(0xFF7D2831), Color(0xFF322426)],
+            ),
+          ),
+        ),
+        Positioned(
+          left: -34,
+          top: -42,
+          child: _ArtworkDisc(size: 156, color: Color(0x55FFFDF9)),
+        ),
+        Positioned(
+          right: -26,
+          bottom: -50,
+          child: _ArtworkDisc(size: 146, color: Color(0x99C42537)),
+        ),
+        Positioned(
+          left: 28,
+          right: 28,
+          bottom: 20,
+          height: 1,
+          child: ColoredBox(color: Color(0x66FFFDF9)),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ArtworkDisc extends StatelessWidget {
+  const _ArtworkDisc({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+        border: Border.all(color: const Color(0x66FFFDF9), width: 1),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(size * .22),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0x77FFFDF9), width: 1),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 String? _formatDuration(Duration? duration) {

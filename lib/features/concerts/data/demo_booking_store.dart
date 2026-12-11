@@ -1,8 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../profile/data/local_profile_store.dart';
+import '../../../core/supabase/supabase_service.dart';
+import 'concert_ticketing.dart';
 
 class ConcertBooking {
   const ConcertBooking({
@@ -14,6 +18,17 @@ class ConcertBooking {
     required this.paymentMethod,
     required this.paymentStatus,
     required this.createdAt,
+    this.bookingMode = 'Perorangan',
+    this.seatCodes = const [],
+    this.leadBookerName = '',
+    this.userId = '',
+    this.deviceFingerprint = '',
+    this.qrPayload = '',
+    this.isSplittable = false,
+    this.concertTitle = '',
+    this.artistName = '',
+    this.venue = '',
+    this.concertDateTime,
   });
 
   final String id;
@@ -24,6 +39,17 @@ class ConcertBooking {
   final String paymentMethod;
   final String paymentStatus;
   final DateTime? createdAt;
+  final String bookingMode;
+  final List<String> seatCodes;
+  final String leadBookerName;
+  final String userId;
+  final String deviceFingerprint;
+  final String qrPayload;
+  final bool isSplittable;
+  final String concertTitle;
+  final String artistName;
+  final String venue;
+  final DateTime? concertDateTime;
 
   int get subtotal => quantity * unitPrice;
   int get total => subtotal;
@@ -42,6 +68,14 @@ class ConcertBooking {
     'paymentMethod': paymentMethod,
     'paymentStatus': paymentStatus,
     'createdAt': createdAt?.toIso8601String(),
+    'bookingMode': bookingMode, 'seatCodes': seatCodes,
+    'leadBookerName': leadBookerName, 'userId': userId,
+    'deviceFingerprint': deviceFingerprint, 'qrPayload': qrPayload,
+    'isSplittable': false,
+    'concertTitle': concertTitle,
+    'artistName': artistName,
+    'venue': venue,
+    'concertDateTime': concertDateTime?.toIso8601String(),
   };
 
   factory ConcertBooking.fromJson(Map<String, dynamic> json) => ConcertBooking(
@@ -53,34 +87,51 @@ class ConcertBooking {
     paymentMethod: json['paymentMethod'] as String? ?? '',
     paymentStatus: json['paymentStatus'] as String? ?? 'unverified',
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
+    bookingMode: json['bookingMode'] as String? ?? 'Perorangan',
+    seatCodes: (json['seatCodes'] as List?)?.whereType<String>().toList() ?? const [],
+    leadBookerName: json['leadBookerName'] as String? ?? '',
+    userId: json['userId'] as String? ?? '',
+    deviceFingerprint: json['deviceFingerprint'] as String? ?? '',
+    qrPayload: json['qrPayload'] as String? ?? '',
+    isSplittable: false,
+    concertTitle: json['concertTitle'] as String? ?? '',
+    artistName: json['artistName'] as String? ?? '',
+    venue: json['venue'] as String? ?? '',
+    concertDateTime: DateTime.tryParse(json['concertDateTime'] as String? ?? ''),
   );
 }
 
 /// Persists checkout records on this device only; no payment is processed.
 class DemoBookingStore {
-  static const _key = 'indie_frequency_bookings_v2';
+  DemoBookingStore({this.remoteLockCheck});
 
-  Future<List<ConcertBooking>> getBookings() async {
+  static const _key = 'indie_frequency_bookings_v2';
+  final Future<void> Function(ConcertBooking booking)? remoteLockCheck;
+
+  Future<List<ConcertBooking>> getBookings({String? userId}) async {
     final preferences = await SharedPreferences.getInstance();
     final raw = preferences.getString(_key);
     if (raw == null) return const [];
     try {
-      return (jsonDecode(raw) as List)
+      final requestedUserId = userId ?? SupabaseService.currentUser?.id;
+      final bookings = (jsonDecode(raw) as List)
           .whereType<Map>()
           .map(
             (value) =>
                 ConcertBooking.fromJson(Map<String, dynamic>.from(value)),
           )
-          .toList()
-          .reversed
           .toList();
+      final owned = requestedUserId == null || requestedUserId.isEmpty
+          ? bookings
+          : bookings.where((booking) => booking.userId == requestedUserId).toList();
+      return owned.reversed.toList();
     } on Object {
       return const [];
     }
   }
 
-  Future<ConcertBooking?> getBooking(String id) async {
-    for (final booking in await getBookings()) {
+  Future<ConcertBooking?> getBooking(String id, {String? userId}) async {
+    for (final booking in await getBookings(userId: userId)) {
       if (booking.id == id) return booking;
     }
     return null;
@@ -92,6 +143,14 @@ class DemoBookingStore {
     required int quantity,
     required int unitPrice,
     required String paymentMethod,
+    ConcertBookingMode bookingMode = ConcertBookingMode.perorangan,
+    String userId = '',
+    String leadBookerName = '',
+    int maxTicketsPerUser = 5,
+    String concertTitle = '',
+    String artistName = '',
+    String venue = '',
+    DateTime? concertDateTime,
   }) async {
     final preferences = await SharedPreferences.getInstance();
     final existing = <ConcertBooking>[];
@@ -108,18 +167,41 @@ class DemoBookingStore {
         existing.clear();
       }
     }
+    final fingerprint = await DeviceFingerprintStore().getOrCreate();
+    final count = ConcertTicketingPolicy.quantity(bookingMode, quantity,
+      maxTicketsPerUser: maxTicketsPerUser);
+    if (userId.isNotEmpty && existing.any((b) => b.concertId == concertId && b.userId == userId)) {
+      throw const ConcertTicketLockException('Akun ini sudah memiliki tiket untuk konser tersebut.');
+    }
+    if (existing.any((b) => b.concertId == concertId && b.deviceFingerprint == fingerprint)) {
+      throw const ConcertTicketLockException('Perangkat ini sudah digunakan untuk membeli tiket konser tersebut.');
+    }
     final id =
         'IF-2026-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}-${existing.length + 1}';
     final booking = ConcertBooking(
       id: id,
       concertId: concertId,
       ticketType: ticketType,
-      quantity: quantity,
+      quantity: count,
       unitPrice: unitPrice,
       paymentMethod: paymentMethod,
       paymentStatus: 'unverified_local',
       createdAt: DateTime.now(),
+      bookingMode: bookingMode.name == 'perorangan' ? 'Perorangan' : 'Rombongan / Kolektif',
+      seatCodes: ConcertTicketingPolicy.seats(count),
+      leadBookerName: leadBookerName,
+      concertTitle: concertTitle,
+      artistName: artistName,
+      venue: venue,
+      concertDateTime: concertDateTime,
+      userId: userId,
+      deviceFingerprint: fingerprint,
+      qrPayload: ConcertTicketingPolicy.qrPayload(bookingId: id, concertId: concertId,
+        bookingMode: bookingMode.name, ticketCount: count,
+        seatCodes: ConcertTicketingPolicy.seats(count), userId: userId,
+        deviceFingerprint: fingerprint),
     );
+    await _checkAndRecordRemoteLock(booking);
     existing.add(booking);
     await preferences.setString(
       _key,
@@ -127,5 +209,52 @@ class DemoBookingStore {
     );
     LocalProfileStore.notifyChanged();
     return booking;
+  }
+
+  Future<void> _checkAndRecordRemoteLock(ConcertBooking booking) async {
+    final client = SupabaseService.client;
+    if (remoteLockCheck == null && (client == null || booking.userId.isEmpty)) {
+      return;
+    }
+    try {
+      if (remoteLockCheck != null) {
+        await remoteLockCheck!(booking);
+        return;
+      }
+      if (client == null) return;
+      final accountMatches = await client.from('concert_tickets').select('id')
+          .eq('concert_id', booking.concertId).eq('user_id', booking.userId).limit(1);
+      if (accountMatches.isNotEmpty) {
+        throw const ConcertTicketLockException('Akun ini sudah memiliki tiket untuk konser tersebut.');
+      }
+      final deviceMatches = await client.from('concert_tickets').select('id')
+          .eq('concert_id', booking.concertId).eq('device_fingerprint', booking.deviceFingerprint).limit(1);
+      if (deviceMatches.isNotEmpty) {
+        throw const ConcertTicketLockException('Perangkat ini sudah digunakan untuk membeli tiket konser tersebut.');
+      }
+      await client.from('concert_tickets').insert({
+        'id': booking.id,
+        'concert_id': booking.concertId,
+        'user_id': booking.userId,
+        'device_fingerprint': booking.deviceFingerprint,
+        'booking_mode': booking.bookingMode,
+        'ticket_count': booking.quantity,
+        'seat_codes': booking.seatCodes,
+        'lead_booker_name': booking.leadBookerName,
+        'qr_payload': booking.qrPayload,
+        'payment_status': booking.paymentStatus,
+      });
+    } on ConcertTicketLockException {
+      rethrow;
+    } on PostgrestException catch (error) {
+      if (error.code == '23505') {
+        throw const ConcertTicketLockException(
+          'Akun atau perangkat ini sudah memiliki tiket untuk konser tersebut.',
+        );
+      }
+      debugPrint('Supabase ticket lock unavailable; saving locally: $error');
+    } on Exception catch (error) {
+      debugPrint('Remote ticket lock check failed; saving locally: $error');
+    }
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/router_names.dart';
@@ -7,6 +8,8 @@ import '../../../core/supabase/supabase_service.dart';
 import '../../profile/ticket_navigation.dart';
 import '../data/concert_demo_data.dart';
 import '../data/demo_booking_store.dart';
+import '../data/concert_ticketing.dart';
+import '../widgets/turnstile_challenge.dart';
 
 class DemoOrderSummaryScreen extends StatelessWidget {
   const DemoOrderSummaryScreen({
@@ -129,6 +132,11 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
 
   Future<void> _pay(ConcertEvent event, int quantity) async {
     if (!requireAuthPrompt(context)) return;
+    final verified = await showDialog<bool>(
+      context: context,
+      builder: (_) => const TicketHumanVerificationDialog(),
+    );
+    if (verified != true || !mounted) return;
     setState(() => _paying = true);
     try {
       final booking = await DemoBookingStore().createLocalBooking(
@@ -137,15 +145,24 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
         quantity: quantity,
         unitPrice: event.price,
         paymentMethod: _paymentMethod,
+        bookingMode: quantity == 1 ? ConcertBookingMode.perorangan : ConcertBookingMode.rombongan,
+        userId: SupabaseService.currentUser?.id ?? '',
+        leadBookerName: SupabaseService.currentUser?.userMetadata?['display_name'] as String? ?? 'Pengguna Indie Frequency',
+        maxTicketsPerUser: event.maxTicketsPerUser,
+        concertTitle: event.title,
+        artistName: event.artist,
+        venue: event.venue,
+        concertDateTime: event.dateTime,
       );
       if (!mounted) return;
       context.push(RouteNames.paymentResultPath(event.id, booking.id));
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _paying = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pesanan tidak dapat disimpan. Silakan coba lagi.'),
+        SnackBar(
+          content: Text(error is ConcertTicketLockException
+              ? error.message : 'Pesanan tidak dapat disimpan. Silakan coba lagi.'),
         ),
       );
     }
@@ -271,13 +288,53 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
               style: _checkoutPrimaryButton,
               onPressed: _paying ? null : () => _pay(event, count),
               child: Text(
-                _paying ? 'MENYIMPAN PESANAN...' : 'SIMPAN PESANAN DEMO',
+                _paying ? 'MENYIMPAN PESANAN...' : 'BAYAR',
               ),
             ),
           ],
         ),
     );
   }
+}
+
+class TicketHumanVerificationDialog extends StatefulWidget {
+  const TicketHumanVerificationDialog({super.key});
+  @override
+  State<TicketHumanVerificationDialog> createState() => _HumanVerificationDialogState();
+}
+
+class _HumanVerificationDialogState extends State<TicketHumanVerificationDialog> {
+  bool _verified = false;
+  static const _turnstileSiteKey = String.fromEnvironment('TURNSTILE_SITE_KEY');
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Verifikasi keamanan'),
+    content: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (kIsWeb && _turnstileSiteKey.isNotEmpty) ...[
+        const Text('Selesaikan verifikasi Cloudflare Turnstile.'),
+        TurnstileChallenge(siteKey: _turnstileSiteKey, onVerified: (token) => setState(() {
+          _verified = token.isNotEmpty;
+        })),
+      ] else ...[
+        const Text('Mode demo offline: selesaikan tantangan interaktif.'),
+        CheckboxListTile(
+          key: const ValueKey('ticket-human-challenge'),
+          contentPadding: EdgeInsets.zero,
+          value: _verified,
+          title: const Text('Saya manusia dan ingin melanjutkan'),
+          onChanged: (value) => setState(() => _verified = value ?? false),
+        ),
+      ],
+    ]),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+      FilledButton(
+        key: const ValueKey('ticket-issue-confirm'),
+        onPressed: _verified ? () => Navigator.pop(context, true) : null,
+        child: const Text('Konfirmasi & Terbitkan Tiket'),
+      ),
+    ],
+  );
 }
 
 class DemoPaymentResultScreen extends StatelessWidget {

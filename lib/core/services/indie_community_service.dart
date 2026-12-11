@@ -15,11 +15,86 @@ class IndieCommunityService {
   final SupabaseClient? _clientOverride;
   SupabaseClient? get _client => _clientOverride ?? SupabaseService.client;
 
+  Future<UserFollowCounts> fetchFollowCounts(String profileId) async {
+    final client = _client;
+    if (client == null || profileId.trim().isEmpty) {
+      return const UserFollowCounts(followers: 0, following: 0);
+    }
+    try {
+      final rows = await client.from('profiles').select('id, following_user_ids');
+      var followers = 0;
+      var following = 0;
+      for (final row in rows.whereType<Map>()) {
+        final id = _string(row['id']);
+        final ids = _strings(row['following_user_ids']);
+        if (id == profileId) following = ids.toSet().length;
+        if (ids.contains(profileId)) followers++;
+      }
+      return UserFollowCounts(followers: followers, following: following);
+    } catch (error) {
+      debugPrint('Community follow counts unavailable: $error');
+      return const UserFollowCounts(followers: 0, following: 0);
+    }
+  }
+
+  Future<Map<String, String>?> fetchCurrentReplyAuthor() async {
+    final client = _client;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return null;
+    try {
+      final row = await client.from('profiles')
+          .select('display_name, username, avatar_url')
+          .eq('id', user.id).maybeSingle();
+      final metadata = user.userMetadata ?? const <String, dynamic>{};
+      final name = _string(row?['display_name'], fallback: _string(metadata['display_name'], fallback: user.email?.split('@').first ?? 'Pendengar Indie'));
+      final rawUsername = _string(row?['username'], fallback: _string(metadata['username'], fallback: user.email?.split('@').first ?? user.id));
+      final username = rawUsername.startsWith('@') ? rawUsername : '@$rawUsername';
+      return {
+        'user_id': user.id,
+        'display_name': name,
+        'username': username,
+        'avatar_url': SupabaseService.normalizeAvatarUrl(row?['avatar_url']) ?? '',
+      };
+    } catch (error) {
+      debugPrint('Reply author profile unavailable: $error');
+      return null;
+    }
+  }
+
+  Future<bool> setFollowingByUsername(String username, {required bool followed}) async {
+    final client = _client;
+    final user = client?.auth.currentUser;
+    final targetUsername = username.trim().replaceFirst(RegExp(r'^@'), '');
+    if (client == null || user == null || targetUsername.isEmpty) return false;
+    try {
+      final target = await client.from('profiles').select('id')
+          .eq('username', targetUsername).maybeSingle();
+      final targetId = _string(target?['id']);
+      if (targetId.isEmpty || targetId == user.id) return false;
+      final own = await client.from('profiles').select('following_user_ids')
+          .eq('id', user.id).maybeSingle();
+      if (own == null) return false;
+      final ids = _strings(own['following_user_ids']).toSet();
+      if (followed) {
+        ids.add(targetId);
+      } else {
+        ids.remove(targetId);
+      }
+      await client.from('profiles').update({
+        'following_user_ids': ids.toList(growable: false),
+      }).eq('id', user.id);
+      return true;
+    } catch (error) {
+      debugPrint('Community follow could not be saved: $error');
+      return false;
+    }
+  }
+
   Future<List<UserTasteProfile>> fetchProfiles() async {
     final client = _client;
     if (client == null) return const [];
     try {
-      final rows = await client.from('profiles').select('*').limit(100);
+      final rows = await SupabaseService.fetchDiscoverableProfiles(client: client);
       return List.unmodifiable(rows.whereType<Map>()
           .map((row) => _profile(Map<String, dynamic>.from(row)))
           .where((profile) => profile.id.isNotEmpty));
@@ -78,8 +153,12 @@ class IndieCommunityService {
   }
 
   static UserTasteProfile _profile(Map<String, dynamic> row) {
-    final genres = _strings(row['favorite_genres'] ?? row['preferred_genres'] ?? row['genres']);
-    final followed = _strings(row['followed_artists'] ?? row['favorite_artists']);
+    final genres = SupabaseService.normalizeGenres(
+      row['favorite_genres'] ?? row['preferred_genres'] ?? row['genres'],
+    );
+    final followed = SupabaseService.normalizeArtistNames(
+      row['followed_artists'] ?? row['favorite_artists'],
+    );
     final savedTracks = _strings(row['saved_track_ids'] ?? row['saved_tracks']);
     final id = _string(row['id'] ?? row['user_id']);
     final username = _string(row['username'], fallback: id);
@@ -87,7 +166,9 @@ class IndieCommunityService {
       id: id,
       displayName: _string(row['display_name'] ?? row['full_name'] ?? row['name'], fallback: username),
       username: username.startsWith('@') ? username : '@$username',
-      avatarUrl: _remoteUrl(row['avatar_url'] ?? row['avatarUrl'] ?? row['profile_image_url'] ?? row['image_url']),
+      avatarUrl: SupabaseService.normalizeAvatarUrl(
+        row['avatar_url'] ?? row['avatarUrl'] ?? row['profile_image_url'] ?? row['image_url'],
+      ),
       bio: _nullable(row['bio']),
       preferredGenres: genres,
       followedArtists: followed,
@@ -128,7 +209,9 @@ class IndieCommunityService {
       kind: kind,
       author: name,
       authorHandle: _nullable(authorData['username'] ?? row['author_username']),
-      avatarAsset: _remoteUrl(authorData['avatar_url'] ?? authorData['avatarUrl'] ?? authorData['profile_image_url']),
+      avatarAsset: SupabaseService.normalizeAvatarUrl(
+        authorData['avatar_url'] ?? authorData['avatarUrl'] ?? authorData['profile_image_url'],
+      ),
       timestamp: timestamp == null ? 'Waktu tidak tersedia' : _relativeTime(timestamp),
       caption: caption,
       mediaAsset: image,
@@ -151,7 +234,8 @@ class IndieCommunityService {
     return uri != null && (uri.scheme == 'https' || uri.scheme == 'http') ? raw : null;
   }
   static int _int(Object? value) => value is num ? value.round() : int.tryParse(_string(value)) ?? 0;
-  static List<String> _strings(Object? value) => value is List ? value.whereType<String>().map((item) => item.trim()).where((item) => item.isNotEmpty).toList(growable: false) : const [];
+  static List<String> _strings(Object? value) =>
+      SupabaseService.parsePostgresTextArray(value);
   static String _relativeTime(DateTime date) {
     final elapsed = DateTime.now().difference(date);
     if (elapsed.inMinutes < 1) return 'Baru saja';
@@ -159,6 +243,12 @@ class IndieCommunityService {
     if (elapsed.inDays < 1) return '${elapsed.inHours} jam lalu';
     return '${elapsed.inDays} hari lalu';
   }
+}
+
+class UserFollowCounts {
+  const UserFollowCounts({required this.followers, required this.following});
+  final int followers;
+  final int following;
 }
 
 class _MappedCommunityPost {

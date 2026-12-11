@@ -22,10 +22,13 @@ import '../../shared/widgets/editorial_refresh_wrapper.dart';
 import '../../shared/widgets/spinning_vinyl_loader.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
 import '../../shared/widgets/catalog_music_widgets.dart';
+import '../../shared/widgets/profile_avatar.dart';
 import '../profile/data/local_profile_store.dart';
 import 'data/community_feed_data.dart';
 import '../discover/data/discover_people_data.dart';
+import '../discover/widgets/shared_taste_badges.dart';
 import 'story_viewer_screen.dart';
+import 'widgets/community_reply_avatar.dart';
 
 enum _FeedTab { forYou, following }
 enum _CommunitySearchScope { all, posts, people }
@@ -47,7 +50,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   CommunityAttachmentKind _quickAttachmentKind =
       CommunityAttachmentKind.musicTrack;
   final Set<String> _liked = {};
-  final Map<String, List<String>> _sessionComments = {};
+  final Map<String, List<_CommunityReply>> _sessionComments = {};
   String _query = '';
   bool _searching = false;
   _CommunitySearchScope _searchScope = _CommunitySearchScope.all;
@@ -56,6 +59,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   List<String> _favoriteGenres = const [];
   List<String> _followedArtists = const [];
   Uint8List? _currentUserAvatarBytes;
+  String? _currentUserAvatarUrl;
   List<CommunityPost> _posts = const [];
   List<CommunityStory> _stories = const [];
   List<UserTasteProfile> _profiles = const [];
@@ -93,6 +97,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   Future<void> _loadCurrentUser() async {
     final profile = await LocalProfileStore().load();
     final avatarBytes = await LocalProfileStore().loadAvatarBytes();
+    final avatarUrl = await LocalProfileStore().loadAvatarUrl();
     final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
     await LocalProfileStore().loadSavedCommunityMusicPosts();
     await LocalProfileStore().loadFollowedCommunityPeople();
@@ -111,6 +116,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
           const [];
       _followedArtists = followedArtists;
       _currentUserAvatarBytes = avatarBytes;
+      _currentUserAvatarUrl = avatarUrl ?? profile['avatarUrl'] as String?;
     });
   }
 
@@ -332,12 +338,12 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _currentUserAvatarBytes != null
-                ? CircleAvatar(
-                    radius: 20,
-                    backgroundImage: MemoryImage(_currentUserAvatarBytes!),
-                  )
-                : _remoteCommunityAvatar(null, _currentUserName, 40),
+            ProfileAvatar(
+              size: 40,
+              displayName: _currentUserName,
+              avatarBytes: _currentUserAvatarBytes,
+              avatarUrl: _currentUserAvatarUrl,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: TextField(
@@ -583,6 +589,23 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   }
   Future<void> _setSuggestedFollow(String username, bool followed) async {
     if (!requireAuthPrompt(context)) return;
+    if (!mounted) return;
+    final handle = username.startsWith('@') ? username : '@$username';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.homeSurface,
+        content: Text(followed ? 'Sekarang mengikuti $handle' : 'Berhenti mengikuti $handle'),
+      ));
+    await LocalProfileStore().setCommunityPersonFollowed(
+      username,
+      followed: followed,
+    );
+  }
+
+  Future<void> _persistSuggestedFollow(String username, bool followed) async {
+    if (!requireAuthPrompt(context)) return;
     await LocalProfileStore().setCommunityPersonFollowed(
       username,
       followed: followed,
@@ -603,7 +626,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
         'person': person,
         'followed': followed,
         'onFollowChanged': (bool value) =>
-            _setSuggestedFollow(person.username, value),
+            _persistSuggestedFollow(person.username, value),
       },
     );
   }
@@ -827,6 +850,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     if (!requireAuthPrompt(context)) return;
     final story = await showModalBottomSheet<CommunityStory>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: AppColors.homeSurface,
       builder: (_) => const CreateStorySheet(),
@@ -848,9 +872,22 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
         child: _CommunityCommentsSheet(
           caption: post.caption,
           comments: _sessionComments[post.id] ?? const [],
-          onSubmit: (comment) => setState(() {
-            (_sessionComments[post.id] ??= []).add(comment);
-          }),
+          onSubmit: (comment) async {
+            if (!requireAuthPrompt(context)) return null;
+            final author = await IndieCommunityService.instance.fetchCurrentReplyAuthor();
+            if (author == null || !mounted) return null;
+            final reply = _CommunityReply(
+              userId: author['user_id']!,
+              displayName: author['display_name']!,
+              username: author['username']!,
+              avatarUrl: author['avatar_url']!,
+              avatarBytes: _currentUserAvatarBytes,
+              timestamp: DateTime.now(),
+              text: comment,
+            );
+            setState(() => (_sessionComments[post.id] ??= []).add(reply));
+            return reply;
+          },
         ),
       ),
     ),
@@ -919,8 +956,8 @@ class _CommunityCommentsSheet extends StatefulWidget {
     required this.onSubmit,
   });
   final String caption;
-  final List<String> comments;
-  final ValueChanged<String> onSubmit;
+  final List<_CommunityReply> comments;
+  final Future<_CommunityReply?> Function(String) onSubmit;
 
   @override
   State<_CommunityCommentsSheet> createState() =>
@@ -929,7 +966,7 @@ class _CommunityCommentsSheet extends StatefulWidget {
 
 class _CommunityCommentsSheetState extends State<_CommunityCommentsSheet> {
   late final _controller = TextEditingController();
-  late final List<String> _comments = List.of(widget.comments);
+  late final List<_CommunityReply> _comments = List.of(widget.comments);
 
   @override
   void dispose() {
@@ -937,11 +974,12 @@ class _CommunityCommentsSheetState extends State<_CommunityCommentsSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final value = _controller.text.trim();
     if (value.isEmpty) return;
-    widget.onSubmit(value);
-    setState(() => _comments.add(value));
+    final reply = await widget.onSubmit(value);
+    if (reply == null || !mounted) return;
+    setState(() => _comments.add(reply));
     _controller.clear();
   }
 
@@ -964,8 +1002,33 @@ class _CommunityCommentsSheetState extends State<_CommunityCommentsSheet> {
         else
           for (final comment in _comments)
             Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: Text(comment, style: _text(13, AppColors.homePrimaryText)),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CommunityReplyAvatar(
+                    userId: comment.userId,
+                    displayName: comment.displayName,
+                    avatarUrl: comment.avatarUrl,
+                    avatarBytes: comment.avatarBytes,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Flexible(child: Text(comment.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(12, AppColors.homePrimaryText, weight: FontWeight.w700))),
+                        const SizedBox(width: 6),
+                        Flexible(child: Text(comment.username, maxLines: 1, overflow: TextOverflow.ellipsis, style: _text(10, AppColors.homeSecondaryText))),
+                        const SizedBox(width: 6),
+                        Text('${comment.timestamp.hour.toString().padLeft(2, '0')}:${comment.timestamp.minute.toString().padLeft(2, '0')}', style: _text(9, AppColors.homeSecondaryText)),
+                      ]),
+                      const SizedBox(height: 3),
+                      Text(comment.text, style: _text(13, AppColors.homePrimaryText)),
+                    ],
+                  )),
+                ],
+              ),
             ),
         const SizedBox(height: 10),
         Row(
@@ -995,6 +1058,26 @@ class _CommunityCommentsSheetState extends State<_CommunityCommentsSheet> {
       ],
     ),
   );
+}
+
+class _CommunityReply {
+  const _CommunityReply({
+    required this.userId,
+    required this.displayName,
+    required this.username,
+    required this.avatarUrl,
+    required this.avatarBytes,
+    required this.timestamp,
+    required this.text,
+  });
+
+  final String userId;
+  final String displayName;
+  final String username;
+  final String avatarUrl;
+  final Uint8List? avatarBytes;
+  final DateTime timestamp;
+  final String text;
 }
 
 class CreateStorySheet extends StatefulWidget {
@@ -1869,38 +1952,9 @@ class _CommunityAffinityCard extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    SizedBox(
-                      height: 24,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final tag in _tags)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF3EAE3),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    tag,
-                                    maxLines: 1,
-                                    style: _text(
-                                      9,
-                                      AppColors.homePrimaryText,
-                                      weight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
+                    SharedTasteBadges(
+                      labels: _tags,
+                      horizontalScroll: true,
                     ),
                   ],
                 ),
@@ -1955,30 +2009,12 @@ class _CommunityAffinityCard extends StatelessWidget {
   );
 
   List<String> get _tags {
-    final tags = <String>[...match.sharedGenres, ...match.sharedArtists];
-    return tags;
+    return match.sharedTasteBadges;
   }
 }
 
-String _communityInitials(String value) => value.trim().isEmpty
-    ? '♫'
-    : value.trim().split(RegExp(r'\s+')).take(2).map((part) => part[0]).join().toUpperCase();
-
-Widget _remoteCommunityAvatar(String? url, String name, double size) => CircleAvatar(
-  radius: size / 2,
-  backgroundColor: const Color(0xFFF1EEE8),
-  child: url?.trim().isNotEmpty == true
-      ? ClipOval(
-          child: Image.network(
-            url!,
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => Center(child: Text(_communityInitials(name), style: const TextStyle(color: Color(0xFF55504C), fontWeight: FontWeight.w700))),
-          ),
-        )
-      : Text(_communityInitials(name), style: const TextStyle(color: Color(0xFF55504C), fontWeight: FontWeight.w700)),
-);
+Widget _remoteCommunityAvatar(String? url, String name, double size) =>
+    ProfileAvatar(size: size, displayName: name, avatarUrl: url);
 
 class _CommunityCoverFallback extends StatelessWidget {
   const _CommunityCoverFallback({required this.title});

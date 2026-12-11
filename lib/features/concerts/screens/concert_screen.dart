@@ -12,6 +12,7 @@ import '../../../shared/widgets/editorial_refresh_wrapper.dart';
 import '../../profile/data/local_profile_store.dart';
 import '../../../shared/widgets/app_search_field.dart';
 import '../data/concert_demo_data.dart';
+import '../data/concert_ticketing.dart';
 import '../data/demo_booking_store.dart';
 import '../widgets/concert_event_poster.dart';
 
@@ -27,13 +28,16 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
   String _genre = 'Semua genre';
   late DateTime _visibleMonth;
   DateTime? _selectedDate;
+  List<ConcertEvent> _concerts = const [];
+  bool _showAllUpcoming = false;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     final today = _dateOnly(DateTime.now());
-    final upcoming = _upcomingConcerts(today)
+    _concerts = List<ConcertEvent>.of(liveConcerts);
+    final upcoming = _upcomingEvents(today)
       ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
     _selectedDate = upcoming.isEmpty
         ? null
@@ -49,7 +53,9 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
     final upcoming = concerts.where((event) => !_dateOnly(event.dateTime).isBefore(_dateOnly(DateTime.now()))).toList()
       ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
     setState(() {
+      _concerts = List.unmodifiable(upcoming);
       _loading = false;
+      _showAllUpcoming = false;
       _selectedDate = upcoming.isEmpty ? null : _dateOnly(upcoming.first.dateTime);
       final initialDate = _selectedDate ?? _dateOnly(DateTime.now());
       _visibleMonth = DateTime(initialDate.year, initialDate.month);
@@ -58,7 +64,7 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
 
   List<ConcertEvent> _filteredEvents() {
     final query = _search.text.trim().toLowerCase();
-    return _upcomingConcerts(_dateOnly(DateTime.now()))
+    return _upcomingEvents(_dateOnly(DateTime.now()))
         .where(
           (event) =>
               (_genre == 'Semua genre' || event.genre == _genre) &&
@@ -70,6 +76,11 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
         .toList()
       ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
   }
+
+  List<ConcertEvent> _upcomingEvents([DateTime? today]) => _concerts
+      .where((event) => !_dateOnly(event.dateTime).isBefore(today ?? _dateOnly(DateTime.now())))
+      .toList()
+    ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
 
   void _filtersChanged(VoidCallback update) {
     setState(() {
@@ -104,7 +115,9 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
   Widget build(BuildContext context) {
     final events = _filteredEvents();
     final selectedEvents =
-        _selectedDate == null
+        _showAllUpcoming
+            ? events
+            : _selectedDate == null
               ? <ConcertEvent>[]
               : events
                     .where((event) => _sameDay(event.dateTime, _selectedDate!))
@@ -133,6 +146,13 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                     'Temui musisi independen di panggung dekatmu.',
                     style: _body(14, AppColors.homeSecondaryText),
                   ),
+                  if (events.any((event) => event.isDemoSchedule)) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Jadwal berlabel demo adalah contoh lokal, bukan pengumuman acara terverifikasi.',
+                      style: _body(11, AppColors.homeSecondaryText),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   _ConcertSearch(
                     controller: _search,
@@ -141,7 +161,7 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                   const SizedBox(height: 12),
                   if (_loading)
                     const CatalogLoadingState()
-                  else if (_upcomingConcerts(_dateOnly(DateTime.now())).isEmpty)
+                  else if (_upcomingEvents().isEmpty)
                     const CatalogEmptyState(title: 'Belum Ada Jadwal Konser')
                   else
                     const SizedBox.shrink(),
@@ -164,7 +184,7 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                             items:
                                 [
                                       'Semua genre',
-                                      ...liveConcerts.map((event) => event.genre).where((genre) => genre.trim().isNotEmpty).toSet(),
+                                      ..._concerts.map((event) => event.genre).where((genre) => genre.trim().isNotEmpty).toSet(),
                                     ]
                                     .map(
                                       (genre) => DropdownMenuItem(
@@ -186,23 +206,53 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      key: const ValueKey('concert-show-all-upcoming'),
+                      onPressed: () => setState(() {
+                        _showAllUpcoming = !_showAllUpcoming;
+                        if (_showAllUpcoming) _selectedDate = null;
+                        if (!_showAllUpcoming && _selectedDate == null) {
+                          final upcoming = _upcomingEvents();
+                          _selectedDate = upcoming.isEmpty
+                              ? null
+                              : _dateOnly(upcoming.first.dateTime);
+                        }
+                      }),
+                      icon: Icon(
+                        _showAllUpcoming
+                            ? Icons.check_circle
+                            : Icons.event_available_outlined,
+                        size: 16,
+                      ),
+                      label: Text(
+                        _showAllUpcoming ? 'Lihat per tanggal' : 'Lihat semua jadwal',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   _ConcertCalendar(
                     visibleMonth: _visibleMonth,
                     selectedDate: _selectedDate,
-                    events: _upcomingConcerts(_dateOnly(DateTime.now())),
+                    events: _upcomingEvents(),
                     onMonthChanged: (month) => setState(() {
                       _visibleMonth = DateTime(month.year, month.month);
                     }),
-                    onDateSelected: (date) =>
-                        setState(() => _selectedDate = date),
+                    onDateSelected: (date) => setState(() {
+                      _showAllUpcoming = false;
+                      _selectedDate = date;
+                    }),
                   ),
                   const SizedBox(height: 18),
                   Row(
                     children: [
                       Expanded(
                         child: Text(
-                          _selectedDate == null
-                              ? 'KONSER BERIKUTNYA'
+                          _showAllUpcoming || _selectedDate == null
+                              ? (_showAllUpcoming
+                                    ? 'SEMUA KONSER MENDATANG'
+                                    : 'KONSER BERIKUTNYA')
                               : 'KONSER ${_formatCalendarDate(_selectedDate!).toUpperCase()}',
                           style: _body(
                             12,
@@ -225,9 +275,7 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                         child: Text(
                           _selectedDate == null
                               ? 'Belum ada konser mendatang.'
-                              : _upcomingConcerts(
-                                  _dateOnly(DateTime.now()),
-                                ).any(
+                              : _upcomingEvents().any(
                                   (event) =>
                                       _sameDay(event.dateTime, _selectedDate!),
                                 )
@@ -474,10 +522,6 @@ bool _sameDay(DateTime first, DateTime second) =>
     first.month == second.month &&
     first.day == second.day;
 
-List<ConcertEvent> _upcomingConcerts(DateTime today) => liveConcerts
-    .where((event) => !_dateOnly(event.dateTime).isBefore(today))
-    .toList();
-
 String _dateKey(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
@@ -581,6 +625,13 @@ class _ConcertDetailsScreenState extends State<ConcertDetailsScreen> {
             _Eyebrow('KONSER \u00B7 ${event.genre.toUpperCase()}'),
             const SizedBox(height: 6),
             Text(event.title.toUpperCase(), style: _display(34)),
+            if (event.isDemoSchedule) ...[
+              const SizedBox(height: 6),
+              Text(
+                'CONTOH JADWAL DEMO · KONFIRMASI KE PENYELENGGARA',
+                style: _body(10, AppColors.crimson, weight: FontWeight.w700),
+              ),
+            ],
             const SizedBox(height: 6),
             Row(
               children: [
@@ -747,12 +798,14 @@ class TicketSelectionScreen extends StatefulWidget {
 
 class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
   int _count = 1;
+  ConcertBookingMode _mode = ConcertBookingMode.perorangan;
   static const _ticketType = 'regular';
 
   @override
   Widget build(BuildContext context) {
     final event = concertById(widget.concertId);
     if (event == null || !event.hasTicketPrice) return _UnknownConcert(onBack: () => context.pop());
+    final maxCount = event.maxTicketsPerUser.clamp(2, 5);
     final subtotal = event.price * _count;
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
@@ -819,6 +872,28 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
               ),
             ),
             const SizedBox(height: 22),
+            const _Eyebrow('PILIH MODE PEMESANAN'),
+            const SizedBox(height: 10),
+            RadioGroup<ConcertBookingMode>(
+              groupValue: _mode,
+              onChanged: (value) => setState(() {
+                _mode = value!;
+                _count = value == ConcertBookingMode.perorangan ? 1 : 2;
+              }),
+              child: Column(children: [
+                for (final mode in ConcertBookingMode.values)
+                  Card(
+                    child: RadioListTile<ConcertBookingMode>(
+                      value: mode,
+                      title: Text(mode == ConcertBookingMode.perorangan
+                          ? 'Perorangan · 1 Tiket' : 'Rombongan / Kolektif · 2–$maxCount Tiket'),
+                      subtitle: Text(mode == ConcertBookingMode.perorangan
+                          ? '1 QR individu' : 'Semua tiket dan kursi terikat dalam 1 QR Bundle Non-Splittable. Masuk bersama Lead Booker.'),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -880,7 +955,7 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                           style: _body(13, AppColors.homePrimaryText),
                         ),
                       ),
-                      IconButton(
+                      if (_mode == ConcertBookingMode.rombongan) IconButton(
                         tooltip: 'Kurangi jumlah tiket',
                         style: IconButton.styleFrom(
                           backgroundColor: _count > 1
@@ -908,19 +983,19 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                           ),
                         ),
                       ),
-                      IconButton(
+                      if (_mode == ConcertBookingMode.rombongan) IconButton(
                         tooltip: 'Tambah jumlah tiket',
                         style: IconButton.styleFrom(
-                          backgroundColor: _count < 5
+                          backgroundColor: _count < maxCount
                               ? AppColors.homeAccent
                               : AppColors.homeRaisedSurface,
-                          foregroundColor: _count < 5
+                          foregroundColor: _count < maxCount
                               ? AppColors.homeBackground
                               : AppColors.homeSecondaryText,
                           disabledBackgroundColor: AppColors.homeRaisedSurface,
                           disabledForegroundColor: AppColors.homeSecondaryText,
                         ),
-                        onPressed: _count < 5
+                        onPressed: _count < maxCount
                             ? () => setState(() => _count++)
                             : null,
                         icon: const Icon(Icons.add),
@@ -928,7 +1003,9 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                     ],
                   ),
                   Text(
-                    'Pilih 1 sampai 5 tiket.',
+                    _mode == ConcertBookingMode.perorangan
+                        ? 'Perorangan selalu 1 tiket dengan 1 QR individu.'
+                        : 'Pilih 2 sampai $maxCount tiket. Semua kursi masuk bersama dalam satu QR bundle.',
                     style: _body(11, AppColors.homeSecondaryText),
                   ),
                 ],
@@ -1105,7 +1182,7 @@ class _ConcertListCard extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '${event.artist} Â· ${event.venue}',
+                              '${event.artist} \u2022 ${event.venue}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: _body(11, AppColors.homePrimaryText),
@@ -1113,6 +1190,8 @@ class _ConcertListCard extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               event.hasTicketPrice ? 'Mulai ${formatRupiah(event.price)}' : 'Harga belum tersedia',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: _body(
                                 12,
                                 AppColors.homeAccent,
@@ -1230,6 +1309,8 @@ class _Eyebrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
     style: _body(10, AppColors.homeAccent, weight: FontWeight.w700),
   );
 }

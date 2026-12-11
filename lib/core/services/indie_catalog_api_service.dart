@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'music_genres.dart';
 import '../../features/discover/data/demo_artist_data.dart';
 
 class IndieCatalogTrack {
@@ -35,12 +36,12 @@ class IndieCatalogTrack {
   final String? artistImageUrl;
   final DateTime? releaseDate;
 
-  IndieCatalogTrack copyWith({String? artistImageUrl}) => IndieCatalogTrack(
+  IndieCatalogTrack copyWith({String? artistImageUrl, String? genre}) => IndieCatalogTrack(
     id: id,
     title: title,
     artistName: artistName,
     albumName: albumName,
-    genre: genre,
+    genre: genre ?? this.genre,
     artworkUrl: artworkUrl,
     audioUrl: audioUrl,
     duration: duration,
@@ -169,6 +170,59 @@ class IndieCatalogApiService {
     return request;
   }
 
+  /// Searches each selected genre independently, then merges their catalog
+  /// results so multiple genre selections behave as an OR filter.
+  Future<IndieCatalogSnapshot> searchCatalogByGenres(
+    Iterable<String> genres, {
+    int limit = 20,
+    bool forceRefresh = false,
+  }) {
+    final normalizedGenres = genres
+        .map((genre) => genre.trim().replaceAll(RegExp(r'\s+'), ' '))
+        .where((genre) => genre.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort((a, b) => _key(a).compareTo(_key(b)));
+    if (normalizedGenres.isEmpty) return searchCatalog('indie indonesia', limit: limit, forceRefresh: forceRefresh);
+    final boundedLimit = limit.clamp(1, 50).toInt();
+    final key = 'genres:${normalizedGenres.map(_key).join('|')}|$boundedLimit';
+    if (forceRefresh) _searchCache.remove(key);
+    final cached = _searchCache[key];
+    if (cached != null) return cached;
+    final request = _searchCatalogByGenres(normalizedGenres, boundedLimit, forceRefresh);
+    _searchCache[key] = request;
+    if (_searchCache.length > 32) _searchCache.remove(_searchCache.keys.first);
+    return request;
+  }
+
+  Future<IndieCatalogSnapshot> _searchCatalogByGenres(
+    List<String> genres,
+    int limit,
+    bool forceRefresh,
+  ) async {
+    final snapshots = await Future.wait(
+      genres.map((genre) => searchCatalog(
+        genre,
+        limit: limit,
+        forceRefresh: forceRefresh,
+      )),
+    );
+    final tracks = _mergeTracks(
+      snapshots.expand((snapshot) => snapshot.tracks).toList(),
+    );
+    final artistsByName = <String, DemoArtistProfile>{};
+    for (final artist in snapshots.expand((snapshot) => snapshot.artists)) {
+      artistsByName.putIfAbsent(_key(artist.name), () => artist);
+    }
+    final artists = artistsByName.values.toList()
+      ..sort((a, b) => _key(a.name).compareTo(_key(b.name)));
+    DemoArtistData.registerProfiles(artists);
+    return IndieCatalogSnapshot(
+      artists: List.unmodifiable(artists),
+      tracks: List.unmodifiable(tracks),
+    );
+  }
+
   Future<IndieCatalogSnapshot> _searchCatalog(String query, int limit) async {
     final sources = await Future.wait<Object>([
       _safeSource(() => _fetchJamendoTracks(query: query, limit: limit), const <IndieCatalogTrack>[]),
@@ -217,7 +271,7 @@ class IndieCatalogApiService {
       return _SearchArtist(
         id: _nonEmpty(item['id']),
         name: _string(item['name']),
-        genre: _nonEmpty(item['genre']),
+        genre: _nonEmpty(item['genre']) == null ? null : normalizeCatalogGenre(item['genre']),
         origin: _nonEmpty(item['location'] ?? item['country']),
         imageUrl: _nonEmpty(item['image']),
       );
@@ -241,7 +295,7 @@ class IndieCatalogApiService {
       return _SearchArtist(
         id: _string(item['artistId']),
         name: _string(item['artistName']),
-        genre: _nonEmpty(item['primaryGenreName']),
+        genre: _nonEmpty(item['primaryGenreName']) == null ? null : normalizeCatalogGenre(item['primaryGenreName']),
       );
     }).where((artist) => artist.name.isNotEmpty).toList(growable: false);
   }
@@ -343,7 +397,7 @@ class IndieCatalogApiService {
         title: _string(item['name'], fallback: 'Tanpa judul'),
         artistName: _string(item['artist_name'], fallback: 'Artis independen'),
         albumName: _string(item['album_name']),
-        genre: _firstTag(tags['genres']) ?? _firstTag(tags['instruments']) ?? 'Indie',
+        genre: normalizeCatalogGenre(_firstTag(tags['genres']) ?? _firstTag(tags['instruments'])),
         artworkUrl: _nonEmpty(item['image']),
         audioUrl: _nonEmpty(item['audio']),
         duration: _seconds(item['duration']),
@@ -377,7 +431,7 @@ class IndieCatalogApiService {
         title: _string(item['trackName'], fallback: 'Tanpa judul'),
         artistName: _string(item['artistName'], fallback: 'Artis independen'),
         albumName: _string(item['collectionName']),
-        genre: _string(item['primaryGenreName'], fallback: 'Indie'),
+        genre: normalizeCatalogGenre(_string(item['primaryGenreName'], fallback: 'Indie')),
         artworkUrl: _upscaleArtwork(_nonEmpty(item['artworkUrl100'])),
         audioUrl: _nonEmpty(item['previewUrl']),
         duration: _milliseconds(item['trackTimeMillis']),
@@ -422,7 +476,7 @@ class IndieCatalogApiService {
         name: _string(item['name']),
         origin: _nonEmpty(beginArea['name']) ?? _nonEmpty(area['name']),
         country: _nonEmpty(item['country']),
-        genre: tagNames.isEmpty ? null : tagNames.first,
+        genre: tagNames.isEmpty ? null : normalizeCatalogGenre(tagNames.first),
       );
     }).where((artist) => artist.name.isNotEmpty).toList(growable: false);
   }
@@ -448,7 +502,7 @@ class IndieCatalogApiService {
         artist.hasDedicatedImage = artistThumb != null;
         artist.bio = _nonEmpty(data['strBiographyEN']) ?? artist.bio;
         artist.origin ??= _nonEmpty(data['strCountry']);
-        artist.genre ??= _nonEmpty(data['strGenre']);
+        artist.genre ??= _nonEmpty(data['strGenre']) == null ? null : normalizeCatalogGenre(data['strGenre']);
       }, false);
     }));
   }
@@ -687,7 +741,7 @@ class _ArtistAccumulator {
   DemoArtistProfile toProfile() => DemoArtistProfile(
     name: name,
     image: imageUrl,
-    genre: genre ?? 'Indie',
+    genre: normalizeCatalogGenre(genre),
     location: origin,
     origin: origin,
     bio: bio,

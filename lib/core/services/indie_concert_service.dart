@@ -7,11 +7,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/concerts/data/concert_demo_data.dart';
 import '../services/indie_catalog_api_service.dart';
+import '../services/music_genres.dart';
 import '../supabase/supabase_service.dart';
 
 /// Loads public event metadata from MusicBrainz and the optional Supabase
-/// `concerts` catalog. Missing tables, denied requests, and CORS/network errors
-/// leave the screens with an empty list rather than demo events.
+/// `concerts` catalog. If those sources have no upcoming events, screens use
+/// a clearly labeled local showcase schedule for demo browsing.
 class IndieConcertService {
   IndieConcertService({
     http.Client? httpClient,
@@ -37,6 +38,7 @@ class IndieConcertService {
   final Duration timeout;
   final String _musicBrainzBaseUrl;
   final String _userAgent;
+  final Map<String, List<ConcertEvent>> _artistShowcases = {};
   /// Optional source override for deterministic tests.
   final Future<List<ConcertEvent>> Function()? fetchOverride;
   Future<List<ConcertEvent>>? _request;
@@ -51,8 +53,7 @@ class IndieConcertService {
   Future<List<ConcertEvent>> _fetch() async {
     if (fetchOverride != null) {
       final events = await fetchOverride!();
-      liveConcerts..clear()..addAll(events);
-      return List.unmodifiable(events);
+      return _publishUpcomingSchedule(events);
     }
     final sources = await Future.wait<List<ConcertEvent>>([
       _fetchSupabase(),
@@ -61,11 +62,89 @@ class IndieConcertService {
     final merged = await _enrichConcertArtistImages(
       mergeConcerts(sources[0], sources[1]),
     );
+    return _publishUpcomingSchedule(merged);
+  }
+
+  Future<List<ConcertEvent>> fetchConcertsForArtist(String artistName) async {
+    final needle = _key(artistName);
+    if (needle.isEmpty) return const [];
+    final schedule = await fetchConcerts();
+    final matching = schedule.where((event) =>
+        _key(event.artist) == needle || _key(event.artist).contains(needle) || needle.contains(_key(event.artist))).toList()
+      ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
+    if (matching.isNotEmpty) return List.unmodifiable(matching);
+    final localShowcases = _artistShowcases.putIfAbsent(
+      needle,
+      () => curatedShowcases(DateTime.now(), artistName: artistName),
+    );
+    _publishUpcomingSchedule(schedule);
+    return List.unmodifiable(localShowcases);
+  }
+
+  List<ConcertEvent> _publishUpcomingSchedule(Iterable<ConcertEvent> source) {
+    final today = _dateOnly(DateTime.now());
+    final upcoming = source.where((event) => !_dateOnly(event.dateTime).isBefore(today)).toList();
+    final schedule = upcoming.isEmpty ? curatedShowcases(DateTime.now()) : upcoming;
+    for (final artistEvents in _artistShowcases.values) {
+      schedule.addAll(artistEvents.where((event) => !_dateOnly(event.dateTime).isBefore(today)));
+    }
+    final unique = <String, ConcertEvent>{};
+    for (final event in schedule) {
+      unique.putIfAbsent(event.id, () => event);
+    }
+    schedule
+      ..clear()
+      ..addAll(unique.values);
+    schedule.sort((a, b) => a.dateTime.compareTo(b.dateTime));
     liveConcerts
       ..clear()
-      ..addAll(merged);
-    return List.unmodifiable(merged);
+      ..addAll(schedule);
+    return List.unmodifiable(schedule);
   }
+
+  static List<ConcertEvent> curatedShowcases(DateTime now, {String? artistName}) {
+    final names = artistName?.trim().isNotEmpty == true
+        ? List<String>.filled(5, artistName!.trim())
+        : const ['Kolektif Skena', 'Kolektif Skena', 'Kolektif Skena', 'Kolektif Skena', 'Kolektif Skena'];
+    const days = [3, 7, 14, 21, 30];
+    const titles = [
+      'Panggung Skena Jakarta',
+      'Malam Indie Bandung',
+      'Sesi Akustik Yogyakarta',
+      'Ruang Musik Surabaya',
+      'Nada Kota Denpasar',
+    ];
+    const cities = ['Jakarta', 'Bandung', 'Yogyakarta', 'Surabaya', 'Denpasar'];
+    const venues = ['Ruang Skena Jakarta', 'Panggung Kolektif Bandung', 'Pendopo Musik Jogja', 'Ruang Suara Surabaya', 'Teras Musik Bali'];
+    const genres = ['Indie Rock', 'Indie Pop', 'Folk', 'Alternative', 'Electronic'];
+    return List.generate(days.length, (index) {
+      final date = now.add(Duration(days: days[index]));
+      final eventDate = DateTime(date.year, date.month, date.day, 19);
+      final slug = artistName?.trim().isNotEmpty == true
+          ? Uri.encodeComponent(artistName!.trim().toLowerCase())
+          : 'community';
+      final id = 'demo-showcase-$slug-${_dateKey(eventDate)}';
+      return ConcertEvent(
+        id: id,
+        title: artistName?.trim().isNotEmpty == true
+            ? 'Showcase Lokal: ${artistName!.trim()}' : titles[index],
+        artist: names[index],
+        genre: genres[index],
+        dateLabel: _dateLabel(eventDate),
+        dateTime: eventDate,
+        venue: venues[index],
+        location: cities[index],
+        price: 150000,
+        description: 'Jadwal ilustratif untuk demo lokal Indie Frequency. Konfirmasi jadwal, lokasi, dan harga kepada penyelenggara sebelum hadir.',
+        maxTicketsPerUser: 5,
+        isDemoSchedule: true,
+      );
+    });
+  }
+
+  static DateTime _dateOnly(DateTime value) => DateTime(value.year, value.month, value.day);
+  static String _key(String value) => value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  static String _dateKey(DateTime value) => '${value.year}${value.month.toString().padLeft(2, '0')}${value.day.toString().padLeft(2, '0')}';
 
   Future<List<ConcertEvent>> _enrichConcertArtistImages(
     List<ConcertEvent> events,
@@ -153,7 +232,7 @@ class IndieConcertService {
       id: 'supabase:$id',
       title: title,
       artist: artist.isEmpty ? 'Pengisi acara belum tersedia' : artist,
-      genre: _string(row['genre'], fallback: 'Konser'),
+      genre: normalizeCatalogGenre(row['genre']),
       dateLabel: _dateLabel(date),
       dateTime: date,
       venue: _string(row['venue'] ?? row['venue_name'], fallback: 'Lokasi belum tersedia'),
@@ -165,6 +244,7 @@ class IndieConcertService {
       ageLimit: _stringOrNull(row['age_limit']),
       description: _stringOrNull(row['description']),
       artistDescription: _stringOrNull(row['artist_description']),
+      maxTicketsPerUser: _integer(row['max_tickets_per_user']).clamp(2, 5),
     );
   }
 
@@ -192,7 +272,7 @@ class IndieConcertService {
       id: 'musicbrainz:$id',
       title: title,
       artist: artist.isEmpty ? 'Pengisi acara belum tersedia' : artist,
-      genre: _string(row['disambiguation'], fallback: 'Konser'),
+      genre: normalizeCatalogGenre(row['disambiguation']),
       dateLabel: _dateLabel(date),
       dateTime: date,
       venue: _string(place['name'], fallback: 'Lokasi belum tersedia'),

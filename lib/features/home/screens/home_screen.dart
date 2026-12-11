@@ -116,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _HomeHeader(),
               const SizedBox(height: 20),
               _RadarHero(
-                track: sections.featuredTrack,
+                tracks: sections.heroTracks,
                 artist: sections.featuredArtist,
                 loading: _catalogLoading,
               ),
@@ -284,61 +284,219 @@ class _HeaderIconButton extends StatelessWidget {
   }
 }
 
-class _RadarHero extends StatelessWidget {
-  const _RadarHero({required this.track, required this.artist, required this.loading});
+class _RadarHero extends StatefulWidget {
+  const _RadarHero({required this.tracks, required this.artist, required this.loading});
 
-  final IndieCatalogTrack? track;
+  final List<IndieCatalogTrack> tracks;
   final DemoArtistProfile? artist;
   final bool loading;
 
   @override
+  State<_RadarHero> createState() => _RadarHeroState();
+}
+
+class _RadarHeroState extends State<_RadarHero> {
+  late final PageController _pageController;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RadarHero oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.tracks.length <= 1 && _page != 0) {
+      _page = 0;
+      if (_pageController.hasClients) _pageController.jumpToPage(0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _openArtist(String name, String genre) {
+    final query = Uri(queryParameters: {'name': name, 'genre': genre}).query;
+    context.push('${RouteNames.artistDetails}?$query');
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final title = track?.title ?? artist?.name;
-    final subtitle = track?.artistName ?? artist?.genre;
-    final artwork = artist?.imageUrl ?? track?.artistImageUrl ?? track?.artworkUrl;
-    return Material(
+    final pageCount = widget.tracks.isNotEmpty
+        ? widget.tracks.length
+        : widget.artist == null
+        ? 1
+        : 1;
+    return SizedBox(
       key: const ValueKey('home-featured-hero'),
-      color: const Color(0xFFFFFDF9),
-      borderRadius: BorderRadius.circular(10),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: artist == null ? null : () => context.push(
-          '${RouteNames.artistDetails}?${Uri(queryParameters: {'name': artist!.name, 'genre': artist!.genre}).query}',
-        ),
-        child: Container(
-          decoration: BoxDecoration(border: Border.all(color: const Color(0x1A181615)), borderRadius: BorderRadius.circular(10)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              height: 190,
-              width: double.infinity,
-              child: CatalogArtwork(
-                url: artwork,
-                fallbackUrl: track?.artworkUrl,
-                label: title ?? 'Musik',
+      height: 340,
+      child: Column(
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: PageView.builder(
+                key: const ValueKey('home-highlight-carousel'),
+                controller: _pageController,
+                itemCount: pageCount,
+                onPageChanged: (page) => setState(() => _page = page),
+                itemBuilder: (context, index) {
+                  final track = widget.tracks.isEmpty ? null : widget.tracks[index];
+                  final artist = track == null ? widget.artist : null;
+                  final artistName = track?.artistName ?? artist?.name;
+                  final title = track?.title ?? artist?.name;
+                  final genre = track?.genre ?? artist?.genre ?? 'Indie';
+                  final imageUrl = track?.artworkUrl ?? track?.artistImageUrl ?? artist?.imageUrl;
+                  final canPlay = track?.audioUrl?.trim().isNotEmpty == true;
+
+                  return Material(
+                    key: ValueKey('home-highlight-slide-$index'),
+                    color: const Color(0xFF21191A),
+                    child: InkWell(
+                      onTap: artistName == null
+                          ? null
+                          : () => _openArtist(artistName, genre),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CatalogArtwork(
+                            url: imageUrl,
+                            fallbackUrl: track?.artistImageUrl ?? track?.artworkUrl,
+                            textFreeFallback: true,
+                            label: title ?? 'Musik',
+                          ),
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0x12000000),
+                                  Color(0x40000000),
+                                  Color(0xE6000000),
+                                ],
+                                stops: [0, .42, 1],
+                              ),
+                            ),
+                          ),
+                          if (widget.loading)
+                            const Center(child: CatalogLoadingState())
+                          else if (artistName == null)
+                            const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(20),
+                                child: CatalogEmptyState(
+                                  title: 'Katalog Musisi Belum Tersedia',
+                                ),
+                              ),
+                            )
+                          else
+                            Positioned(
+                              left: 18,
+                              right: 18,
+                              bottom: 17,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF3DDE0),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      genre.toUpperCase(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Color(0xFFC42537),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    artistName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    title ?? 'Temukan rilisan terbaru',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 23,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 9),
+                                  FilledButton.icon(
+                                    key: ValueKey('home-highlight-play-$index'),
+                                    onPressed: () {
+                                      if (track != null && canPlay) {
+                                        InAppAudioPlayerService.instance.playTrack(
+                                          TrackItem.fromCatalog(track),
+                                        );
+                                      } else {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Pratinjau audio belum tersedia.')),
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(Icons.play_arrow_rounded),
+                                    label: const Text('Dengarkan'),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: const Color(0xFFC42537),
+                                      foregroundColor: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: loading ? const CatalogLoadingState() : track == null && artist == null
-                  ? const CatalogEmptyState(title: 'Katalog Musisi Belum Tersedia')
-                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFF3DDE0), borderRadius: BorderRadius.circular(20)), child: Text((track?.genre ?? artist?.genre ?? 'Indie').toUpperCase(), style: const TextStyle(color: Color(0xFFC42537), fontSize: 10, fontWeight: FontWeight.w700))),
-                      const SizedBox(height: 10),
-                      Text(subtitle ?? 'Artis independen', style: const TextStyle(color: Color(0xFF181615), fontSize: 13, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 3),
-                      Text(title ?? 'Temukan rilisan terbaru', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF181615), fontSize: 21, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 12),
-                      if (track?.audioUrl?.trim().isNotEmpty == true)
-                        FilledButton.icon(
-                          onPressed: () => InAppAudioPlayerService.instance.playTrack(TrackItem.fromCatalog(track!)),
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: const Text('Dengarkan'),
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFC42537), foregroundColor: Colors.white),
-                        ),
-                    ]),
+          ),
+          if (pageCount > 1) ...[
+            const SizedBox(height: 9),
+            Row(
+              key: const ValueKey('home-highlight-page-indicator'),
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var index = 0; index < pageCount; index++)
+                  AnimatedContainer(
+                    key: ValueKey('home-highlight-dot-$index'),
+                    duration: const Duration(milliseconds: 180),
+                    width: index == _page ? 18 : 6,
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: index == _page ? AppColors.homeAccent : AppColors.homeBorder,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+              ],
             ),
-          ]),
-        ),
+          ],
+        ],
       ),
     );
   }
@@ -721,9 +879,12 @@ class _ConcertCard extends StatelessWidget {
                   bottom: 9,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         event.dateLabel.split('\u00B7').first.trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: _bodyStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -752,7 +913,7 @@ class _ConcertCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'LIHAT DETAIL  â†’',
+                        'LIHAT DETAIL',
                         style: _bodyStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,

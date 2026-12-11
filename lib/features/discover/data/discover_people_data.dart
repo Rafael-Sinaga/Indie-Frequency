@@ -14,8 +14,12 @@ class DiscoverPerson {
   String get initials => name.trim().isEmpty ? '♫' : name.trim().split(RegExp(r'\s+')).take(2).map((part) => part[0]).join().toUpperCase();
   Color get avatarColor => const Color(0xFFF1EEE8);
   String get group => (match?.sharedArtists.isNotEmpty ?? false) ? 'ARTIS YANG SAMA' : 'SELERA SERUPA';
-  String get reasonArtist => match?.sharedArtists.isNotEmpty == true ? 'Sama-sama menyukai ${match!.sharedArtists.join(', ')}' : 'Belum ada artis yang sama';
-  String get reasonGenre => match?.sharedGenres.isNotEmpty == true ? 'Genre sama: ${match!.sharedGenres.join(', ')}' : 'Genre favorit berbeda';
+  String get reasonArtist => match?.sharedArtists.isNotEmpty == true
+      ? match!.sharedArtists.map((artist) => 'Sama-sama mengikuti ${FriendMatchResult.displayArtistName(artist)}').join(', ')
+      : 'Belum ada artis yang sama';
+  String get reasonGenre => match?.sharedGenres.isNotEmpty == true
+      ? match!.sharedGenres.map((genre) => 'Genre cocok: ${genre.trim()}').join(', ')
+      : 'Genre favorit berbeda';
   List<String> get genres => profile.preferredGenres;
   List<String> get followedArtists => profile.followedArtists;
   String get listeningVibe => profile.bio?.trim().isNotEmpty == true ? profile.bio! : 'Pendengar musik independen';
