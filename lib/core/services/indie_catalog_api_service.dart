@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'music_genres.dart';
+import 'web_jsonp_stub.dart'
+    if (dart.library.html) 'web_jsonp_web.dart' as jsonp;
 import '../../features/discover/data/demo_artist_data.dart';
 
 class IndieCatalogTrack {
@@ -72,6 +74,7 @@ class IndieCatalogApiService {
     String? jamendoClientId,
     String? jamendoBaseUrl,
     String? itunesBaseUrl,
+    String? deezerBaseUrl,
     String? musicBrainzBaseUrl,
     String? theAudioDbBaseUrl,
     String? userAgent,
@@ -81,6 +84,7 @@ class IndieCatalogApiService {
        _jamendoClientId = jamendoClientId ?? defaultJamendoClientId,
        _jamendoBaseUrl = jamendoBaseUrl ?? defaultJamendoBaseUrl,
        _itunesBaseUrl = itunesBaseUrl ?? defaultItunesBaseUrl,
+       _deezerBaseUrl = deezerBaseUrl ?? defaultDeezerBaseUrl,
        _musicBrainzBaseUrl = musicBrainzBaseUrl ?? defaultMusicBrainzBaseUrl,
        _theAudioDbBaseUrl = theAudioDbBaseUrl ?? defaultTheAudioDbBaseUrl,
        _userAgent = userAgent ?? defaultUserAgent;
@@ -98,6 +102,10 @@ class IndieCatalogApiService {
   static const defaultItunesBaseUrl = String.fromEnvironment(
     'ITUNES_BASE_URL',
     defaultValue: 'https://itunes.apple.com',
+  );
+  static const defaultDeezerBaseUrl = String.fromEnvironment(
+    'DEEZER_BASE_URL',
+    defaultValue: 'https://api.deezer.com',
   );
   static const defaultMusicBrainzBaseUrl = String.fromEnvironment(
     'MUSICBRAINZ_BASE_URL',
@@ -118,6 +126,7 @@ class IndieCatalogApiService {
   final String _jamendoClientId;
   final String _jamendoBaseUrl;
   final String _itunesBaseUrl;
+  final String _deezerBaseUrl;
   final String _musicBrainzBaseUrl;
   final String _theAudioDbBaseUrl;
   final String _userAgent;
@@ -149,7 +158,7 @@ class IndieCatalogApiService {
     return request;
   }
 
-  /// Searches tracks and artist entities from iTunes and Jamendo concurrently.
+  /// Searches tracks and artist entities from Deezer, iTunes, and Jamendo.
   /// MusicBrainz remains an optional background catalog source and is excluded
   /// here so browser CORS or rate limits cannot delay visible search results.
   Future<IndieCatalogSnapshot> searchCatalog(
@@ -229,16 +238,31 @@ class IndieCatalogApiService {
       _safeSource(() => _fetchItunesTracks(query: query, limit: limit), const <IndieCatalogTrack>[]),
       _safeSource(() => _fetchJamendoArtists(query: query, limit: limit), const <_SearchArtist>[]),
       _safeSource(() => _fetchItunesArtists(query: query, limit: limit), const <_SearchArtist>[]),
+      _safeSource(() => _fetchDeezerTracks(query: query, limit: limit), const <IndieCatalogTrack>[]),
+      _safeSource(() => _fetchDeezerArtists(query: query, limit: limit), const <_SearchArtist>[]),
     ]);
     final tracks = _mergeTracks([
       ...(sources[0] as List<IndieCatalogTrack>),
       ...(sources[1] as List<IndieCatalogTrack>),
+      ...(sources[4] as List<IndieCatalogTrack>),
     ])..sort((a, b) => _compareSearch(query, a.title, a.artistName, b.title, b.artistName, a.id, b.id));
     final artists = _mergeSearchArtists(
       tracks,
-      [...sources[2] as List<_SearchArtist>, ...sources[3] as List<_SearchArtist>],
-    )..sort((a, b) => _compareArtistSearch(query, a.name, b.name));
-    final profiles = artists.map((artist) => artist.toProfile()).toList(growable: false);
+      [
+        ...sources[2] as List<_SearchArtist>,
+        ...sources[3] as List<_SearchArtist>,
+        ...sources[5] as List<_SearchArtist>,
+      ],
+    );
+    artists.removeWhere((artist) => _isGenericGenreName(artist.name));
+    artists.sort((a, b) => _compareArtistSearch(query, a.name, b.name));
+    await _enrichArtists(artists);
+    final profiles = artists
+        .where((artist) => !_isGenericGenreName(artist.name))
+        .where((artist) => artist.releases.isNotEmpty ||
+            artist.imageUrl != null || artist.bio != null)
+        .map((artist) => artist.toProfile())
+        .toList(growable: false);
     final imageByArtist = {
       for (final profile in profiles) _key(profile.name): profile.imageUrl,
     };
@@ -250,6 +274,33 @@ class IndieCatalogApiService {
       artists: List.unmodifiable(profiles),
       tracks: List.unmodifiable(tracksWithArtistImages),
     );
+  }
+
+  /// Resolves a single artist through track search plus artist bio/image
+  /// enrichment, retaining any already-registered releases as offline fallback.
+  Future<DemoArtistProfile> fetchEnrichedArtistProfile(
+    String artistName, {
+    String fallbackGenre = 'Indie',
+  }) async {
+    final name = artistName.trim();
+    final snapshot = await searchCatalog(name, limit: 25);
+    final exact = snapshot.artists.where(
+      (artist) => _key(artist.name) == _key(name),
+    );
+    if (exact.isNotEmpty) return exact.first;
+
+    final existing = DemoArtistData.find(name);
+    final accumulator = _ArtistAccumulator(name: existing?.name ?? name)
+      ..genre = existing?.genre ?? normalizeCatalogGenre(fallbackGenre)
+      ..origin = existing?.origin ?? existing?.location
+      ..bio = existing?.bio
+      ..imageUrl = existing?.imageUrl
+      ..hasDedicatedImage = existing?.imageUrl != null
+      ..releases.addAll(existing?.releases ?? const []);
+    await _enrichArtists([accumulator]);
+    final profile = accumulator.toProfile();
+    DemoArtistData.registerProfiles([profile]);
+    return profile;
   }
 
   Future<List<_SearchArtist>> _fetchJamendoArtists({
@@ -282,6 +333,7 @@ class IndieCatalogApiService {
     required String query,
     required int limit,
   }) async {
+    if (kIsWeb) return const [];
     final json = await _getJson(_uri(_itunesBaseUrl, 'search', {
       'term': query,
       'entity': 'musicArtist',
@@ -298,6 +350,91 @@ class IndieCatalogApiService {
         genre: _nonEmpty(item['primaryGenreName']) == null ? null : normalizeCatalogGenre(item['primaryGenreName']),
       );
     }).where((artist) => artist.name.isNotEmpty).toList(growable: false);
+  }
+
+  Future<List<IndieCatalogTrack>> _fetchDeezerTracks({
+    required String query,
+    required int limit,
+  }) async {
+    final json = await _getDeezerJson(_uri(_deezerBaseUrl, 'search/track', {
+      'q': query,
+      'limit': '$limit',
+    }));
+    return parseDeezerTracksPayload(json ?? const {});
+  }
+
+  Future<List<_SearchArtist>> _fetchDeezerArtists({
+    required String query,
+    required int limit,
+  }) async {
+    final json = await _getDeezerJson(_uri(_deezerBaseUrl, 'search/artist', {
+      'q': query,
+      'limit': '$limit',
+    }));
+    return parseDeezerArtistPayload(json ?? const {}).map((artist) => _SearchArtist(
+      id: artist.artistId,
+      name: artist.name,
+      genre: artist.genre,
+      origin: artist.origin,
+      imageUrl: artist.imageUrl,
+    )).toList(growable: false);
+  }
+
+  /// Parses Deezer Search API track results into playable preview records.
+  @visibleForTesting
+  static List<IndieCatalogTrack> parseDeezerTracksPayload(
+    Map<String, dynamic> json,
+  ) {
+    final rows = json['data'];
+    if (rows is! List) return const [];
+    return rows.whereType<Map>().map((row) {
+      final item = Map<String, dynamic>.from(row);
+      final artist = _map(item['artist']);
+      final album = _map(item['album']);
+      final artistName = _string(artist['name']);
+      final trackName = _string(item['title']);
+      if (artistName.isEmpty || trackName.isEmpty) return null;
+      return IndieCatalogTrack(
+        id: 'deezer:${_string(item['id'], fallback: '$artistName:$trackName')}',
+        title: trackName,
+        artistName: artistName,
+        albumName: _string(album['title']),
+        genre: 'Indie',
+        artworkUrl: _nonEmpty(album['cover_xl']) ?? _nonEmpty(album['cover_big']),
+        audioUrl: _nonEmpty(item['preview']),
+        duration: _seconds(item['duration']),
+        artistId: _nonEmpty(artist['id']),
+        artistImageUrl: _nonEmpty(artist['picture_xl']) ??
+            _nonEmpty(artist['picture_big']),
+        source: 'Deezer',
+      );
+    }).whereType<IndieCatalogTrack>().toList(growable: false);
+  }
+
+  /// Parses Deezer Search API artist results without emitting blank names.
+  @visibleForTesting
+  static List<DemoArtistProfile> parseDeezerArtistPayload(
+    Map<String, dynamic> json,
+  ) {
+    final rows = json['data'];
+    if (rows is! List) return const [];
+    return rows.whereType<Map>().map((row) {
+      final item = Map<String, dynamic>.from(row);
+      final name = _string(item['name']);
+      if (name.isEmpty) return null;
+      return DemoArtistProfile(
+        name: name,
+        imageUrl: _nonEmpty(item['picture_xl']) ??
+            _nonEmpty(item['picture_big']),
+        genre: 'Indie',
+        location: null,
+        bio: null,
+        releases: const [],
+        gallery: const [],
+        similar: const [],
+        artistId: _nonEmpty(item['id']),
+      );
+    }).whereType<DemoArtistProfile>().toList(growable: false);
   }
 
   List<_ArtistAccumulator> _mergeSearchArtists(
@@ -319,7 +456,7 @@ class IndieCatalogApiService {
         artist.hasDedicatedImage = true;
       }
     }
-    return byName.values.toList(growable: false);
+    return byName.values.toList(growable: true);
   }
 
   Future<IndieCatalogSnapshot> _fetchCatalog({
@@ -412,6 +549,7 @@ class IndieCatalogApiService {
     required String query,
     required int limit,
   }) async {
+    if (kIsWeb) return const [];
     final json = await _getJson(
       _uri(_itunesBaseUrl, 'search', {
         'term': query,
@@ -504,7 +642,62 @@ class IndieCatalogApiService {
         artist.origin ??= _nonEmpty(data['strCountry']);
         artist.genre ??= _nonEmpty(data['strGenre']) == null ? null : normalizeCatalogGenre(data['strGenre']);
       }, false);
+      final wiki = await _fetchWikipediaArtist(artist.name);
+      if (wiki != null) {
+        artist.bio = _nonEmpty(wiki['extract']) ?? artist.bio;
+        if (!artist.hasDedicatedImage) {
+          final thumbnail = _nonEmpty(_map(wiki['thumbnail'])['source']);
+          artist.imageUrl = thumbnail ?? artist.imageUrl;
+          artist.hasDedicatedImage = thumbnail != null || artist.hasDedicatedImage;
+        }
+      }
     }));
+  }
+
+  Future<Map<String, dynamic>?> _fetchWikipediaArtist(String artistName) async {
+    for (final language in const ['id', 'en']) {
+      final json = await _getJson(_uri(
+        'https://$language.wikipedia.org/w',
+        'api.php',
+        {
+          'action': 'query',
+          'generator': 'search',
+          'gsrsearch': '$artistName musik OR band OR penyanyi',
+          'gsrlimit': '8',
+          'prop': 'pageimages|extracts',
+          'exintro': '1',
+          'explaintext': '1',
+          'exsentences': '4',
+          'pithumbsize': '800',
+          'format': 'json',
+          'origin': '*',
+        },
+      ));
+      final pages = _map(_map(json?['query'])['pages']);
+      final candidates = pages.values.whereType<Map>()
+          .map((page) => Map<String, dynamic>.from(page))
+          .where((page) => _wikipediaTitleMatches(artistName, _string(page['title'])))
+          .toList()
+        ..sort((a, b) => _wikipediaTitleScore(artistName, _string(a['title']))
+            .compareTo(_wikipediaTitleScore(artistName, _string(b['title']))));
+      if (candidates.isEmpty) continue;
+      final selected = candidates.first;
+      if (_nonEmpty(selected['extract']) != null ||
+          _nonEmpty(_map(selected['thumbnail'])['source']) != null) {
+        return selected;
+      }
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> _getDeezerJson(Uri uri) async {
+    if (!kIsWeb) return _getJson(uri);
+    try {
+      return await jsonp.fetchJsonp(uri, requestTimeout);
+    } on Object catch (error) {
+      if (kDebugMode) debugPrint('Deezer JSONP request failed: $error');
+      return null;
+    }
   }
 
   Future<Map<String, dynamic>?> _getJson(
@@ -608,6 +801,27 @@ class IndieCatalogApiService {
 
   static String _key(String value) =>
       value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  static bool _isGenericGenreName(String value) => const {
+    'indie', 'indie rock', 'indie pop', 'folk', 'alternative', 'electronic',
+    'lo-fi', 'shoegaze', 'pop', 'rock', 'dangdut',
+  }.contains(_key(value));
+
+  static bool _wikipediaTitleMatches(String artistName, String title) {
+    final artist = _key(artistName);
+    final page = _key(title);
+    return artist.isNotEmpty &&
+        (page == artist || page.startsWith('$artist ') ||
+            (artist.length > 4 && page.contains(artist)));
+  }
+
+  static int _wikipediaTitleScore(String artistName, String title) {
+    final artist = _key(artistName);
+    final page = _key(title);
+    if (page == artist) return 0;
+    if (page.startsWith('$artist ')) return 1;
+    return 2;
+  }
 
   static DateTime? _date(Object? value) {
     final raw = _nonEmpty(value);

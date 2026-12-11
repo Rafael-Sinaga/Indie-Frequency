@@ -68,13 +68,35 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   Future<void> _loadState() async {
     final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
     final prefs = await SharedPreferences.getInstance();
-    final catalog = await IndieCatalogApiService.instance.fetchCatalog(
-      query: widget.name,
+    final artistProfile = await IndieCatalogApiService.instance
+        .fetchEnrichedArtistProfile(
+      widget.name,
+      fallbackGenre: widget.genre,
+    );
+    final catalog = await IndieCatalogApiService.instance.searchCatalog(
+      widget.name,
       limit: 25,
     );
-    final tracks = catalog.tracks.where((track) =>
+    var tracks = catalog.tracks.where((track) =>
       track.artistName.trim().toLowerCase() == widget.name.trim().toLowerCase()).toList()
       ..sort((a, b) => (b.releaseDate ?? DateTime(0)).compareTo(a.releaseDate ?? DateTime(0)));
+    if (tracks.isEmpty && artistProfile.releases.isNotEmpty) {
+      tracks = [
+        for (var index = 0; index < artistProfile.releases.length; index++)
+          IndieCatalogTrack(
+            id: 'release:$_artistKey:$index',
+            title: artistProfile.releases[index].title,
+            artistName: artistProfile.name,
+            albumName: artistProfile.releases[index].subtitle,
+            genre: artistProfile.genre,
+            artworkUrl: artistProfile.releases[index].coverUrl,
+            audioUrl: artistProfile.releases[index].audioUrl,
+            duration: artistProfile.releases[index].duration,
+            source: 'Catalog release',
+            artistId: artistProfile.artistId,
+          ),
+      ];
+    }
     final events = await IndieConcertService.instance.fetchConcertsForArtist(widget.name);
     if (!mounted) return;
     setState(() {

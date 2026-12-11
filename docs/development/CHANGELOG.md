@@ -22,6 +22,14 @@
 
 # Changelog
 
+## 2026-12-11 Deezer and Wikipedia artist search enrichment
+
+- Added a conditional web JSONP client for Deezer search while native platforms use direct HTTP. Search merges Deezer artists, cover art, and playable track previews; browser searches skip iTunes requests.
+- Artist enrichment now tries Indonesian Wikipedia and falls back to English for a matching biography and thumbnail. Generic genre labels and empty artist stubs are removed from artist results.
+- Artist Detail now uses the targeted enriched profile and song search, then builds playable Popular Tracks from the profile's releases when track search has no results.
+- Added payload, Indonesian/English Wikipedia fallback, generic-name filtering, and Artist Detail release-fallback regressions.
+- Validation: `flutter test --reporter expanded` passes all 101 tests. `flutter analyze --no-pub` reports zero errors and four informational notices for the two web adapters using `dart:html`.
+
 ## 2026-12-11 Jaccard labels, account-scoped avatars, and resilient local tickets
 
 - Normalized artist names and genres at profile boundaries; friend matching now guarantees a visible non-zero percentage for any real overlap, excludes self, and displays explicit shared-artist/genre badges in Discover, Community, and public profiles.
