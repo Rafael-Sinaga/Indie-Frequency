@@ -519,7 +519,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                 )
               else
-                _ProfileConcertEmpty(onTap: () => context.go(RouteNames.concerts)),
+                _ProfileConcertsTab(
+                  onExploreConcerts: () => context.go(RouteNames.concerts),
+                ),
             ],
           ),
             ),
@@ -720,15 +722,188 @@ class _ProfilePostTile extends StatelessWidget {
   );
 }
 
+class _ProfileConcertsTab extends StatelessWidget {
+  const _ProfileConcertsTab({required this.onExploreConcerts});
+  final VoidCallback onExploreConcerts;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: LocalProfileStore.revision,
+    builder: (context, _, _) => FutureBuilder<List<ConcertBooking>>(
+      future: DemoBookingStore().getBookings(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const _ProfilePostSkeleton();
+        }
+        final bookings = snapshot.data ?? const <ConcertBooking>[];
+        if (bookings.isEmpty) {
+          return _ProfileConcertEmpty(onTap: onExploreConcerts);
+        }
+        return Column(
+          children: [
+            for (final booking in bookings)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _ProfileBookedConcertCard(booking: booking),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _ProfileBookedConcertCard extends StatelessWidget {
+  const _ProfileBookedConcertCard({required this.booking});
+  final ConcertBooking booking;
+
+  static const _months = [
+    'JAN',
+    'FEB',
+    'MAR',
+    'APR',
+    'MEI',
+    'JUN',
+    'JUL',
+    'AGU',
+    'SEP',
+    'OKT',
+    'NOV',
+    'DES',
+  ];
+
+  String _formatDateTime(DateTime? dt) {
+    if (dt == null) return '';
+    final day = dt.day.toString().padLeft(2, '0');
+    final month = _months[dt.month - 1];
+    final hour = dt.hour.toString().padLeft(2, '0');
+    final minute = dt.minute.toString().padLeft(2, '0');
+    return '$day $month ${dt.year} · $hour.$minute';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final event = concertById(booking.concertId);
+    final rawTitle = (event?.title ?? booking.concertTitle).trim();
+    final title = rawTitle.isEmpty ? 'Konser ${booking.concertId}' : rawTitle;
+    final artist = (event?.artist ?? booking.artistName).trim();
+    final dateText = (event?.dateLabel.trim().isNotEmpty ?? false)
+        ? event!.dateLabel.trim()
+        : _formatDateTime(booking.concertDateTime);
+    final venue = (event?.venue ?? booking.venue).trim();
+    final ticketLabel = '${booking.quantity} tiket';
+
+    return Material(
+      color: AppColors.homeSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.homeBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: ValueKey('profile-concert-booking-${booking.id}'),
+        onTap: () => context.push(RouteNames.ticketDetailPath(booking.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.brandSubtleLight,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.confirmation_number_outlined,
+                  color: AppColors.homeAccent,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _body(14, AppColors.homePrimaryText, weight: FontWeight.w700),
+                    ),
+                    if (artist.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _body(12, AppColors.homeAccent, weight: FontWeight.w600),
+                      ),
+                    ],
+                    if (dateText.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        dateText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _body(11, AppColors.homeSecondaryText),
+                      ),
+                    ],
+                    if (venue.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        venue,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _body(11, AppColors.homeSecondaryText),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.brandSubtleLight,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        ticketLabel,
+                        style: _body(10, AppColors.primary, weight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.qr_code_2_rounded,
+                color: AppColors.homeSecondaryText,
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ProfileConcertEmpty extends StatelessWidget {
   const _ProfileConcertEmpty({required this.onTap});
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      _profileEmpty('Konser yang ditandai akan muncul di sini.', Icons.event_outlined),
+      _profileEmpty(
+        'Belum ada tiket konser yang dipesan. Lihat jadwal konser untuk memesan tiket.',
+        Icons.event_outlined,
+      ),
       const SizedBox(height: 10),
-      TextButton.icon(onPressed: onTap, icon: const Icon(Icons.arrow_forward_rounded, size: 17), label: const Text('Jelajahi konser')),
+      TextButton.icon(
+        onPressed: onTap,
+        icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+        label: const Text('Lihat jadwal konser'),
+      ),
     ],
   );
 }
@@ -779,17 +954,53 @@ class _SavedCommunityPostTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: _body(13, AppColors.homePrimaryText, weight: FontWeight.w700),
       ),
-      subtitle: Text(
-        '${_textValue('subtitle')} • ${_textValue('sharedByHandle')}\n${_textValue('meta')}',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: _body(10, AppColors.homeSecondaryText),
+      subtitle: Builder(
+        builder: (_) {
+          final artistOrSubtitle = _textValue('subtitle').trim();
+          final sharedByHandle = _textValue('sharedByHandle').trim();
+          final meta = _textValue('meta').trim();
+          final topLine = [
+            if (artistOrSubtitle.isNotEmpty) artistOrSubtitle,
+            if (sharedByHandle.isNotEmpty) sharedByHandle,
+          ].join(' • ');
+          final subtitleText = [
+            if (topLine.isNotEmpty) topLine,
+            if (meta.isNotEmpty) meta,
+          ].join('\n');
+          return Text(
+            subtitleText,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: _body(10, AppColors.homeSecondaryText),
+          );
+        },
       ),
-      trailing: IconButton(
-        key: ValueKey('profile-unsave-music-${_textValue('postId')}'),
-        tooltip: 'Hapus dari simpanan',
-        onPressed: onRemove,
-        icon: const Icon(Icons.bookmark_rounded, color: AppColors.crimson),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (post['isLiked'] == true && post['isSaved'] == true)
+            const Padding(
+              padding: EdgeInsets.only(right: 2),
+              child: Icon(
+                Icons.favorite_rounded,
+                size: 16,
+                color: AppColors.crimson,
+              ),
+            ),
+          IconButton(
+            key: ValueKey('profile-unsave-music-${_textValue('postId')}'),
+            tooltip: post['isLiked'] == true && post['isSaved'] != true
+                ? 'Batalkan suka'
+                : 'Hapus dari simpanan',
+            onPressed: onRemove,
+            icon: Icon(
+              post['isLiked'] == true && post['isSaved'] != true
+                  ? Icons.favorite_rounded
+                  : Icons.bookmark_rounded,
+              color: AppColors.crimson,
+            ),
+          ),
+        ],
       ),
       onTap: () => showModalBottomSheet<void>(
         context: context,

@@ -102,6 +102,57 @@ void main() {
     brokenService.dispose();
     IndieCatalogApiService.instance = previousCatalogService;
   });
+
+  test('failed Deezer WebAudioError falls back to iTunes Search API previewUrl', () async {
+    final fallbackClient = MockClient((request) async {
+      if (request.url.host == 'itunes.test') {
+        return http.Response(jsonEncode({
+          'results': [
+            {
+              'trackId': 99,
+              'trackName': 'Demo Song',
+              'artistName': 'Demo Artist',
+              'collectionName': 'Demo Album',
+              'previewUrl': 'https://itunes.cdn.test/preview.m4a',
+              'trackTimeMillis': 180000,
+            },
+          ],
+        }), 200);
+      }
+      if (request.url.host == 'deezer.test') {
+        return http.Response(jsonEncode({
+          'data': [
+            {
+              'id': 88,
+              'title': 'Demo Song',
+              'duration': 180,
+              'preview': 'https://cdnt-preview.dzcdn.net/stale.mp3',
+              'artist': {'name': 'Demo Artist'},
+              'album': {'title': 'Demo Album'},
+            },
+          ],
+        }), 200);
+      }
+      return http.Response('{}', 200);
+    });
+    final previousCatalogService = IndieCatalogApiService.instance;
+    IndieCatalogApiService.instance = IndieCatalogApiService(
+      client: fallbackClient,
+      deezerBaseUrl: 'https://deezer.test',
+      itunesBaseUrl: 'https://itunes.test',
+    );
+    final backend = _FakeBackend()..failNextPlay = true;
+    final service = InAppAudioPlayerService(backend: backend);
+    const deezerUrl = 'https://cdnt-preview.dzcdn.net/broken.mp3?hdnea=exp=9999999999';
+    await service.playTrack(_track(audioUrl: deezerUrl));
+    expect(backend.playedUrls, [deezerUrl, 'https://itunes.cdn.test/preview.m4a']);
+    expect(service.isPlaying, isTrue);
+    expect(service.isLoading, isFalse);
+    expect(service.errorMessage, isNull);
+    await service.stopAndClose();
+    service.dispose();
+    IndieCatalogApiService.instance = previousCatalogService;
+  });
 }
 
 TrackItem _track({String audioUrl = 'https://audio.test/song.mp3', Duration? duration}) => TrackItem(

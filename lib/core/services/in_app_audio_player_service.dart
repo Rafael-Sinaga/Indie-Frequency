@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'indie_catalog_api_service.dart';
 
@@ -189,20 +190,32 @@ class InAppAudioPlayerService extends ChangeNotifier {
       _sourceAttemptInProgress = false;
       _startClock();
       notifyListeners();
+    } on AudioPlayerException {
+      if (generation != _requestGeneration) return;
+      await _retryWithFreshLookup(track, generation, failedUrl: url);
+    } on PlatformException {
+      if (generation != _requestGeneration) return;
+      await _retryWithFreshLookup(track, generation, failedUrl: url);
     } catch (_) {
       if (generation != _requestGeneration) return;
-      await _retryWithFreshLookup(track, generation);
+      await _retryWithFreshLookup(track, generation, failedUrl: url);
     }
   }
 
-  Future<void> _retryWithFreshLookup(TrackItem track, int generation) async {
+  Future<void> _retryWithFreshLookup(
+    TrackItem track,
+    int generation, {
+    String? failedUrl,
+  }) async {
     if (_retryAttemptGeneration == generation) return;
     _retryAttemptGeneration = generation;
+    _sourceAttemptInProgress = true;
     try {
       final freshUrl = await IndieCatalogApiService.instance.resolveFreshAudioUrl(
         title: track.title,
         artist: track.artist,
         currentUrl: null,
+        failedUrl: failedUrl ?? track.audioUrl,
       );
       if (generation != _requestGeneration) return;
       if (freshUrl == null || !_isPlayableUrl(freshUrl)) {
@@ -219,6 +232,16 @@ class InAppAudioPlayerService extends ChangeNotifier {
       _sourceAttemptInProgress = false;
       _startClock();
       notifyListeners();
+    } on AudioPlayerException {
+      if (generation == _requestGeneration) {
+        _sourceAttemptInProgress = false;
+        _handleError('Pratinjau audio tidak tersedia untuk lagu ini.');
+      }
+    } on PlatformException {
+      if (generation == _requestGeneration) {
+        _sourceAttemptInProgress = false;
+        _handleError('Pratinjau audio tidak tersedia untuk lagu ini.');
+      }
     } catch (_) {
       if (generation == _requestGeneration) {
         _sourceAttemptInProgress = false;
@@ -370,7 +393,20 @@ class InAppAudioPlayerService extends ChangeNotifier {
   /// The play future owns the final outcome; surfacing this event immediately
   /// would show an error even when the fallback starts successfully.
   void _handleBackendError(Object error) {
-    if (_sourceAttemptInProgress || isLoading || isPlaying) return;
+    if (_sourceAttemptInProgress) return;
+    final track = currentTrack;
+    if (track != null &&
+        _retryAttemptGeneration != _requestGeneration &&
+        (isLoading || isPlaying)) {
+      unawaited(
+        _retryWithFreshLookup(
+          track,
+          _requestGeneration,
+          failedUrl: track.audioUrl,
+        ),
+      );
+      return;
+    }
     _handleError(error);
   }
 

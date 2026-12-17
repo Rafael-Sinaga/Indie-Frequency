@@ -163,22 +163,72 @@ class DemoBookingStore {
   Future<List<ConcertBooking>> getBookings({String? userId}) async {
     final preferences = await SharedPreferences.getInstance();
     final raw = preferences.getString(_key);
-    if (raw == null) return const [];
     try {
       final requestedUserId = userId ?? SupabaseService.currentUser?.id;
-      final bookings = (jsonDecode(raw) as List)
-          .whereType<Map>()
-          .map(
-            (value) =>
-                ConcertBooking.fromJson(Map<String, dynamic>.from(value)),
-          )
-          .toList();
+      final bookings = raw == null
+          ? const <ConcertBooking>[]
+          : (jsonDecode(raw) as List)
+              .whereType<Map>()
+              .map(
+                (value) =>
+                    ConcertBooking.fromJson(Map<String, dynamic>.from(value)),
+              )
+              .toList();
       final owned = requestedUserId == null || requestedUserId.isEmpty
           ? bookings
           : bookings.where((booking) => booking.userId == requestedUserId).toList();
-      return owned.reversed.toList();
+      final merged = await _mergeRemoteBookings(owned, requestedUserId);
+      return merged.reversed.toList();
     } on Object {
       return const [];
+    }
+  }
+
+  Future<List<ConcertBooking>> _mergeRemoteBookings(
+    List<ConcertBooking> localBookings,
+    String? requestedUserId,
+  ) async {
+    final client = SupabaseService.client;
+    if (client == null || requestedUserId == null || requestedUserId.isEmpty) {
+      return localBookings;
+    }
+    try {
+      final rows = await client
+          .from('concert_tickets')
+          .select()
+          .eq('user_id', requestedUserId);
+      final byId = <String, ConcertBooking>{
+        for (final booking in localBookings) booking.id: booking,
+      };
+      for (final row in (rows as List).whereType<Map>()) {
+        final map = Map<String, dynamic>.from(row);
+        final id = map['id']?.toString() ?? '';
+        final concertId = map['concert_id']?.toString() ?? '';
+        if (id.isEmpty || concertId.isEmpty || byId.containsKey(id)) continue;
+        byId[id] = ConcertBooking(
+          id: id,
+          concertId: concertId,
+          ticketType: map['ticket_type']?.toString() ?? 'regular',
+          quantity: (map['ticket_count'] as num?)?.toInt() ?? 1,
+          unitPrice: (map['unit_price'] as num?)?.toInt() ?? 0,
+          paymentMethod: map['payment_method']?.toString() ?? '',
+          paymentStatus: map['payment_status']?.toString() ?? 'unverified_local',
+          createdAt: DateTime.tryParse(map['created_at']?.toString() ?? ''),
+          bookingMode: map['booking_mode']?.toString() ?? 'Perorangan',
+          seatCodes: (map['seat_codes'] as List?)?.whereType<String>().toList() ?? const [],
+          leadBookerName: map['lead_booker_name']?.toString() ?? '',
+          userId: map['user_id']?.toString() ?? requestedUserId,
+          deviceFingerprint: map['device_fingerprint']?.toString() ?? '',
+          qrPayload: map['qr_payload']?.toString() ?? '',
+          concertTitle: map['concert_title']?.toString() ?? '',
+          artistName: map['artist_name']?.toString() ?? '',
+          venue: map['venue']?.toString() ?? '',
+          concertDateTime: DateTime.tryParse(map['concert_date_time']?.toString() ?? ''),
+        );
+      }
+      return byId.values.toList();
+    } on Object {
+      return localBookings;
     }
   }
 

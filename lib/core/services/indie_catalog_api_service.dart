@@ -179,34 +179,74 @@ class IndieCatalogApiService {
     return request;
   }
 
-  /// Returns a current Deezer preview when [currentUrl] is missing or its
-  /// signed CDN URL has expired. Other usable URLs are preserved.
+  /// Returns a current preview URL when [currentUrl] is missing, its signed
+  /// Deezer CDN URL has expired, or playback of [failedUrl] failed.
+  /// When a Deezer URL fails, prioritizes iTunes Search API `previewUrl`.
   Future<String?> resolveFreshAudioUrl({
     required String title,
     required String artist,
     String? currentUrl,
+    String? failedUrl,
   }) async {
+    final failed = failedUrl?.trim() ?? '';
     final current = currentUrl?.trim() ?? '';
     final currentUri = Uri.tryParse(current);
     if (current.isNotEmpty &&
+        current != failed &&
         currentUri != null &&
         (currentUri.scheme == 'https' || currentUri.scheme == 'http') &&
         !_isExpiredDeezerPreview(current)) {
       return current;
     }
-    final snapshot = await searchCatalog('$title $artist', limit: 5, forceRefresh: true);
-    final playable = snapshot.tracks.where((track) => track.audioUrl?.trim().isNotEmpty == true).toList();
+    final query = '$title $artist'.trim();
     final normalizedTitle = _key(title);
     final normalizedArtist = _key(artist);
+
+    if (failed.isNotEmpty && _isDeezerPreview(failed)) {
+      final itunesTracks = await _safeSource(
+        () => _fetchItunesTracks(query: query, limit: 5),
+        const <IndieCatalogTrack>[],
+      );
+      final itunesPlayable = itunesTracks
+          .where((track) {
+            final url = track.audioUrl?.trim() ?? '';
+            return url.isNotEmpty && url != failed;
+          })
+          .toList(growable: false);
+      final itunesExact = itunesPlayable.where(
+        (track) =>
+            _key(track.title) == normalizedTitle &&
+            _key(track.artistName) == normalizedArtist,
+      );
+      final itunesUrl =
+          itunesExact.map((track) => track.audioUrl!.trim()).firstOrNull ??
+          itunesPlayable.map((track) => track.audioUrl!.trim()).firstOrNull;
+      if (itunesUrl != null) return itunesUrl;
+    }
+
+    final snapshot = await searchCatalog(query, limit: 5, forceRefresh: true);
+    final playable = snapshot.tracks.where((track) {
+      final url = track.audioUrl?.trim() ?? '';
+      if (url.isEmpty || url == failed) return false;
+      if (failed.isNotEmpty && _isDeezerPreview(failed) && _isDeezerPreview(url)) {
+        return false;
+      }
+      return true;
+    }).toList();
     final exact = playable.where((track) =>
         _key(track.title) == normalizedTitle && _key(track.artistName) == normalizedArtist);
     return exact.map((track) => track.audioUrl!.trim()).firstOrNull ??
         playable.map((track) => track.audioUrl!.trim()).firstOrNull;
   }
 
-  static bool _isExpiredDeezerPreview(String rawUrl) {
+  static bool _isDeezerPreview(String rawUrl) {
     final uri = Uri.tryParse(rawUrl);
-    if (uri == null || !uri.host.toLowerCase().contains('dzcdn.net')) return false;
+    return uri != null && uri.host.toLowerCase().contains('dzcdn.net');
+  }
+
+  static bool _isExpiredDeezerPreview(String rawUrl) {
+    if (!_isDeezerPreview(rawUrl)) return false;
+    final uri = Uri.tryParse(rawUrl)!;
     final expiry = int.tryParse(uri.queryParameters['exp'] ?? '');
     return expiry != null && expiry <= DateTime.now().millisecondsSinceEpoch ~/ 1000;
   }

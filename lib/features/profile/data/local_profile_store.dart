@@ -383,6 +383,7 @@ class LocalProfileStore {
       'subtitle': track.artist,
       'meta': track.album ?? '',
       'coverAsset': track.artworkUrl,
+      'audioUrl': track.audioUrl,
       'attachmentKind': 'musicTrack',
       'sharedBy': 'Kamu',
       'isCatalogTrack': true,
