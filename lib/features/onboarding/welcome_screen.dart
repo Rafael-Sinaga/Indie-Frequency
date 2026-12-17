@@ -8,6 +8,7 @@ import '../../app/theme/app_colors.dart';
 import '../../core/supabase/supabase_service.dart';
 import '../profile/data/local_profile_store.dart';
 import 'local_auth_store.dart';
+import '../../shared/widgets/app_feedback_popup.dart';
 import '../../shared/widgets/app_loading_image.dart';
 import 'onboarding_preferences.dart';
 
@@ -62,10 +63,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak dapat menyimpan pilihan saat ini.'),
-        ),
+      AppFeedbackPopup.error(
+        context,
+        title: 'Gagal Menyimpan',
+        message: 'Tidak dapat menyimpan pilihan saat ini.',
       );
     }
   }

@@ -17,10 +17,12 @@ class ConcertTicketingPolicy {
 
   static String qrPayload({required String bookingId, required String concertId,
     required String bookingMode, required int ticketCount, required List<String> seatCodes,
-    required String userId, required String deviceFingerprint}) => jsonEncode({
+    required String userId, required String deviceFingerprint,
+    String challengeToken = ''}) => jsonEncode({
       'type': 'indie_frequency_ticket_bundle', 'booking_id': bookingId,
       'concert_id': concertId, 'booking_mode': bookingMode, 'ticket_count': ticketCount,
       'seat_codes': seatCodes, 'user_id': userId, 'device_fingerprint': deviceFingerprint,
+      if (challengeToken.isNotEmpty) 'challenge_token': challengeToken,
       'splittable': false,
     });
 }

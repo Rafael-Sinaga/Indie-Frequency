@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -9,8 +11,11 @@ import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/auth/auth_gate.dart';
+import '../../core/services/indie_catalog_api_service.dart';
 import '../../core/services/indie_community_service.dart';
+import '../../core/services/in_app_audio_player_service.dart';
 import '../../core/supabase/supabase_service.dart';
+import '../community/data/community_feed_data.dart';
 import '../onboarding/onboarding_preferences.dart';
 import '../discover/data/demo_artist_data.dart';
 import '../concerts/data/concert_demo_data.dart';
@@ -18,9 +23,12 @@ import '../concerts/data/demo_booking_store.dart';
 import '../onboarding/local_auth_store.dart';
 import 'data/local_profile_store.dart';
 import 'data/local_collection_data.dart';
+import '../../shared/widgets/app_feedback_popup.dart';
 import '../../shared/widgets/editorial_refresh_wrapper.dart';
 import '../../shared/widgets/catalog_music_widgets.dart';
 import '../../shared/widgets/profile_avatar.dart';
+import '../../shared/widgets/app_skeleton.dart';
+import '../../shared/widgets/vinyl_music_card.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -34,12 +42,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Uint8List? _avatarBytes;
   String? _avatarUrl;
   late Future<UserFollowCounts> _followCounts;
+  late Future<List<CommunityPost>> _userPosts;
+  int _selectedContentTab = 0;
 
   @override
   void initState() {
     super.initState();
     _profile = _store.load();
     _followCounts = _loadFollowCounts();
+    _userPosts = _loadUserPosts();
     _loadAvatar();
     _store.loadSavedCommunityMusicPosts();
   }
@@ -48,6 +59,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final id = SupabaseService.currentUser?.id;
     if (id == null) return Future.value(const UserFollowCounts(followers: 0, following: 0));
     return IndieCommunityService.instance.fetchFollowCounts(id);
+  }
+
+  Future<List<CommunityPost>> _loadUserPosts() async {
+    final userId = SupabaseService.currentUser?.id;
+    if (userId == null) return const [];
+    final posts = await IndieCommunityService.instance.fetchPosts(ownerId: userId);
+    return posts.where((post) => post.ownerId == userId).toList(growable: false);
   }
 
   Future<void> _loadAvatar() async {
@@ -75,6 +93,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _avatarBytes = bytes;
       _avatarUrl = avatarUrl;
       _followCounts = _loadFollowCounts();
+      _userPosts = _loadUserPosts();
     });
   }
 
@@ -108,7 +127,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final genres = SupabaseService.normalizeGenres(profile['genres']);
           return EditorialRefreshWrapper(
             onRefresh: _handleRefresh,
-            child: ListView(
+            child: AnimatedBuilder(
+              animation: InAppAudioPlayerService.instance,
+              builder: (context, _) => ListView(
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
@@ -116,7 +137,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 20,
                 22,
                 20,
-                MediaQuery.of(context).padding.bottom + 96,
+                MediaQuery.of(context).padding.bottom +
+                    96 +
+                    (InAppAudioPlayerService.instance.currentTrack == null ? 0 : 96),
               ),
               children: [
                 Row(
@@ -144,7 +167,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.all(18),
-                  decoration: _panel(),
+                  decoration: BoxDecoration(
+                    color: AppColors.homeSurface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.homeBorder),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        AppColors.homeAccent.withValues(alpha: .09),
+                        AppColors.homeSurface,
+                        AppColors.homeSurface,
+                      ],
+                    ),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -196,28 +232,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const SizedBox(height: 9),
                     ],
-                    if (SupabaseService.currentUser != null) ...[
-                      FutureBuilder<UserFollowCounts>(
+                    FutureBuilder<List<CommunityPost>>(
+                      future: _userPosts,
+                      builder: (context, postsSnapshot) => FutureBuilder<UserFollowCounts>(
                         future: _followCounts,
-                        builder: (context, counts) {
-                          final value = counts.data;
+                        builder: (context, countsSnapshot) {
+                          final counts = countsSnapshot.data;
                           return Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
                             child: Row(
                               children: [
-                                Text('Pengikut  ${value?.followers ?? 0}', style: _body(12, AppColors.homePrimaryText)),
-                                const SizedBox(width: 18),
-                                Text('Mengikuti  ${value?.following ?? 0}', style: _body(12, AppColors.homePrimaryText)),
+                                Expanded(child: _ProfileStat(value: '${postsSnapshot.data?.length ?? 0}', label: 'Postingan')),
+                                Expanded(child: _ProfileStat(value: '${counts?.followers ?? 0}', label: 'Pengikut')),
+                                Expanded(child: _ProfileStat(value: '${counts?.following ?? 0}', label: 'Mengikuti')),
                               ],
                             ),
                           );
                         },
                       ),
-                    ],
+                    ),
                     if (genres.isEmpty)
-                      Text(
-                        'Belum ada preferensi genre.',
-                        style: _body(12, AppColors.homeSecondaryText),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: ActionChip(
+                          label: const Text('Tambah genre'),
+                          avatar: const Icon(Icons.add_rounded, size: 16),
+                          onPressed: () {
+                            if (!requireAuthPrompt(context, redirectTo: RouteNames.musicPreferences)) return;
+                            _open(RouteNames.musicPreferences);
+                          },
+                        ),
                       )
                     else
                       SizedBox(
@@ -230,7 +274,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               for (
                                 var index = 0;
-                                index < genres.length;
+                                index < genres.length.clamp(0, 4);
                                 index++
                               ) ...[
                                 if (index > 0) const SizedBox(width: 8),
@@ -380,51 +424,312 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   },
                 ),
               ),
-              ValueListenableBuilder<List<Map<String, dynamic>>>(
-                valueListenable: LocalProfileStore.savedCommunityMusicPosts,
-                builder: (context, savedPosts, _) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 18),
-                    _sectionTitle('MUSIK & POSTINGAN TERSIMPAN'),
-                    const SizedBox(height: 8),
-                    if (savedPosts.isEmpty)
-                      Text(
-                        'Musik dan postingan yang disimpan akan muncul di sini.',
-                        style: _body(12, AppColors.homeSecondaryText),
-                      )
-                    else
-                      for (final post in savedPosts)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: _SavedCommunityPostTile(
-                            post: post,
-                            onRemove: () async {
-                              if (!requireAuthPrompt(context)) return;
-                              await _store.setCommunityMusicPostSaved(
-                                post,
-                                saved: false,
-                              );
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context)
-                                ..hideCurrentSnackBar()
-                                ..showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Dihapus dari Simpanan'),
-                                  ),
-                                );
-                            },
+              FutureBuilder<List<CommunityPost>>(
+                future: _userPosts,
+                builder: (context, postSnapshot) {
+                  final posts = postSnapshot.data ?? const <CommunityPost>[];
+                  final anthem = posts.where((post) => post.attachment?.kind == CommunityAttachmentKind.musicTrack).firstOrNull;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 20),
+                      _sectionTitle('LAGU ANDALAN'),
+                      const SizedBox(height: 8),
+                      if (anthem?.attachment case final attachment?)
+                        AppPressScale(
+                          child: VinylMusicCard(
+                            track: TrackItem(
+                              id: attachment.trackId ?? anthem!.id,
+                              title: attachment.title,
+                              artist: attachment.subtitle,
+                              album: attachment.meta,
+                              artworkUrl: attachment.coverAsset,
+                              audioUrl: attachment.audioUrl ?? '',
+                            ),
                           ),
+                        )
+                      else
+                        ValueListenableBuilder<List<Map<String, dynamic>>>(
+                          valueListenable: LocalProfileStore.savedCommunityMusicPosts,
+                          builder: (context, savedPosts, _) => savedPosts.isNotEmpty
+                              ? AppPressScale(
+                                  child: VinylMusicCard(
+                                    track: TrackItem(
+                                      id: savedPosts.first['trackId']?.toString() ?? savedPosts.first['postId']?.toString() ?? 'saved-anthem',
+                                      title: savedPosts.first['title']?.toString() ?? 'Lagu tersimpan',
+                                      artist: savedPosts.first['subtitle']?.toString() ?? '',
+                                      album: savedPosts.first['meta']?.toString(),
+                                      artworkUrl: savedPosts.first['coverAsset']?.toString(),
+                                      audioUrl: savedPosts.first['audioUrl']?.toString() ?? '',
+                                    ),
+                                  ),
+                                )
+                              : _profileEmpty('Belum ada lagu andalan. Simpan kartu lagu dari Komunitas untuk menampilkannya di sini.', Icons.music_note_rounded),
                         ),
-                  ],
-                ),
+                    ],
+                  );
+                },
               ),
+              const SizedBox(height: 22),
+              _ProfileContentTabs(
+                selectedIndex: _selectedContentTab,
+                onSelected: (index) => setState(() => _selectedContentTab = index),
+              ),
+              const SizedBox(height: 14),
+              if (_selectedContentTab == 0)
+                FutureBuilder<List<CommunityPost>>(
+                  future: _userPosts,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) return const _ProfilePostSkeleton();
+                    final posts = snapshot.data ?? const <CommunityPost>[];
+                    if (posts.isEmpty) return _profileEmpty('Postingan musikmu akan muncul di sini.', Icons.forum_outlined);
+                    return Column(
+                      children: [
+                        for (var i = 0; i < posts.length; i++)
+                          _ProfilePostEntrance(
+                            key: ValueKey('profile-post-${posts[i].id}'),
+                            index: i,
+                            child: _ProfilePostTile(post: posts[i]),
+                          ),
+                      ],
+                    );
+                  },
+                )
+              else if (_selectedContentTab == 1)
+                ValueListenableBuilder<List<Map<String, dynamic>>>(
+                  valueListenable: LocalProfileStore.savedCommunityMusicPosts,
+                  builder: (context, savedPosts, _) => savedPosts.isEmpty
+                      ? _profileEmpty('Musik yang kamu simpan akan tampil di sini.', Icons.bookmark_border_rounded)
+                      : Column(
+                          children: [
+                            for (final post in savedPosts)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: _SavedCommunityPostTile(
+                                  post: post,
+                                  onRemove: () async {
+                                    if (!requireAuthPrompt(context)) return;
+                                    await _store.setCommunityMusicPostSaved(post, saved: false);
+                                    if (!context.mounted) return;
+                                    AppFeedbackPopup.info(context, title: 'Simpanan Diperbarui', message: 'Dihapus dari Simpanan.', autoDismissAfter: const Duration(seconds: 2));
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                )
+              else
+                _ProfileConcertEmpty(onTap: () => context.go(RouteNames.concerts)),
             ],
           ),
+            ),
         );
         },
       ),
     ),
+  );
+}
+
+Widget _profileEmpty(String message, IconData icon) => Container(
+  width: double.infinity,
+  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+  decoration: BoxDecoration(
+    color: AppColors.homeSurface,
+    borderRadius: BorderRadius.circular(16),
+    border: Border.all(color: AppColors.homeBorder),
+  ),
+  child: Column(
+    children: [
+      Icon(icon, color: AppColors.homeAccent, size: 23),
+      const SizedBox(height: 8),
+      Text(message, textAlign: TextAlign.center, style: _body(12, AppColors.homeSecondaryText)),
+    ],
+  ),
+);
+
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Text(value, style: _display(18)),
+      const SizedBox(height: 2),
+      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _body(10, AppColors.homeSecondaryText)),
+    ],
+  );
+}
+
+class _ProfileContentTabs extends StatelessWidget {
+  const _ProfileContentTabs({required this.selectedIndex, required this.onSelected});
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 48,
+    child: LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        children: [
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(height: 1, color: AppColors.homeBorder),
+          ),
+          AnimatedAlign(
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : AppMotion.stateDuration,
+            curve: AppMotion.easeOut,
+            alignment: Alignment(-1.0 + selectedIndex.toDouble(), 1.0),
+            child: SizedBox(
+              width: constraints.maxWidth / 3,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Container(height: 2, color: AppColors.homeAccent),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              _tabButton(context, 0, 'Postingan'),
+              _tabButton(context, 1, 'Disukai / Tersimpan'),
+              _tabButton(context, 2, 'Konser'),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _tabButton(BuildContext context, int index, String label) => Expanded(
+    child: Semantics(
+      button: true,
+      selected: selectedIndex == index,
+      child: InkWell(
+        onTap: () => onSelected(index),
+        child: Center(
+          child: AnimatedDefaultTextStyle(
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : AppMotion.stateDuration,
+            style: _body(11, selectedIndex == index ? AppColors.homePrimaryText : AppColors.homeSecondaryText, weight: selectedIndex == index ? FontWeight.w700 : FontWeight.w500),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _ProfilePostSkeleton extends StatelessWidget {
+  const _ProfilePostSkeleton();
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: _panel(),
+    child: const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [AppSkeleton(width: 38, height: 38, borderRadius: 19), SizedBox(width: 10), AppSkeleton(width: 120, height: 12, borderRadius: 6)]),
+        SizedBox(height: 14),
+        AppSkeleton(height: 68, borderRadius: 12),
+        SizedBox(height: 12),
+        AppSkeleton(width: 210, height: 12, borderRadius: 6),
+      ],
+    ),
+  );
+}
+
+class _ProfilePostEntrance extends StatefulWidget {
+  const _ProfilePostEntrance({required this.index, required this.child, super.key});
+  final int index;
+  final Widget child;
+
+  @override
+  State<_ProfilePostEntrance> createState() => _ProfilePostEntranceState();
+}
+
+class _ProfilePostEntranceState extends State<_ProfilePostEntrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
+  late final Animation<double> _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+  late final Animation<Offset> _offset = Tween(begin: const Offset(0, .06), end: Offset.zero).animate(_opacity);
+  Future<void> _enter() async {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+      return;
+    }
+    await Future<void>.delayed(Duration(milliseconds: (widget.index * 40).clamp(0, 360)));
+    if (mounted) _controller.forward();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _enter(); });
+  }
+
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _opacity,
+    child: SlideTransition(position: _offset, child: widget.child),
+  );
+}
+
+class _ProfilePostTile extends StatelessWidget {
+  const _ProfilePostTile({required this.post});
+  final CommunityPost post;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _panel(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            CircleAvatar(radius: 17, backgroundColor: AppColors.brandSubtleLight, child: Text(post.author.isEmpty ? 'I' : post.author[0].toUpperCase(), style: _body(12, AppColors.primary))),
+            const SizedBox(width: 9),
+            Expanded(child: Text(post.authorHandle ?? post.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: _body(12, AppColors.homePrimaryText, weight: FontWeight.w700))),
+            Text(post.timestamp, style: _body(10, AppColors.homeSecondaryText)),
+          ]),
+          if (post.attachment case final attachment?) ...[
+            const SizedBox(height: 12),
+            AppPressScale(
+              child: VinylMusicCard(
+                track: TrackItem(
+                  id: attachment.trackId ?? post.id,
+                  title: attachment.title,
+                  artist: attachment.subtitle,
+                  album: attachment.meta,
+                  artworkUrl: attachment.coverAsset,
+                  audioUrl: attachment.audioUrl ?? '',
+                ),
+              ),
+            ),
+          ],
+          if (post.caption.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(post.caption, style: _body(13, AppColors.homePrimaryText).copyWith(height: 1.45)),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class _ProfileConcertEmpty extends StatelessWidget {
+  const _ProfileConcertEmpty({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      _profileEmpty('Konser yang ditandai akan muncul di sini.', Icons.event_outlined),
+      const SizedBox(height: 10),
+      TextButton.icon(onPressed: onTap, icon: const Icon(Icons.arrow_forward_rounded, size: 17), label: const Text('Jelajahi konser')),
+    ],
   );
 }
 
@@ -540,13 +845,7 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   static const _genreOptions = SupabaseService.supportedGenres;
-  static const _artistOptions = [
-    'Low Hums',
-    'Soren',
-    'Ellis Wren',
-    'Kai Noir',
-    'Mara Vane',
-  ];
+  static const _maxFavoriteArtists = 6;
 
   final _formKey = GlobalKey<FormState>();
   final _store = LocalProfileStore();
@@ -554,9 +853,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _username = TextEditingController();
   final _bio = TextEditingController();
   final _location = TextEditingController();
+  final _artistSearch = TextEditingController();
+  Timer? _artistSearchDebounce;
   Map<String, dynamic> _profile = {};
   final Set<String> _selectedGenres = {};
   final Set<String> _selectedArtists = {};
+  List<DemoArtistProfile> _artistResults = const [];
+  String _genreFilter = '';
+  bool _artistSearchLoading = false;
+  int _artistSearchRequest = 0;
   Uint8List? _avatarBytes;
   String? _avatarUrl;
   String? _avatarMimeType;
@@ -600,11 +905,56 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _selectedGenres
       ..clear()
       ..addAll(SupabaseService.normalizeGenres(value['genres']));
+    final rawArtists = value['followedArtists'] ?? value['favoriteArtists'];
     _selectedArtists
       ..clear()
-      ..addAll(
-        (value['favoriteArtists'] as List?)?.whereType<String>() ?? const [],
-      );
+      ..addAll(rawArtists is List ? rawArtists.whereType<String>() : const <String>[]);
+  }
+
+  void _onArtistSearchChanged(String value) {
+    _artistSearchDebounce?.cancel();
+    final request = ++_artistSearchRequest;
+    final query = value.trim();
+    if (query.length < 2) {
+      setState(() {
+        _artistSearchLoading = false;
+        _artistResults = const [];
+      });
+      return;
+    }
+    setState(() => _artistSearchLoading = true);
+    _artistSearchDebounce = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final snapshot = await IndieCatalogApiService.instance.searchCatalog(
+          query,
+          limit: 20,
+        );
+        if (!mounted || request != _artistSearchRequest) return;
+        setState(() {
+          _artistResults = snapshot.artists;
+          _artistSearchLoading = false;
+        });
+      } catch (_) {
+        if (!mounted || request != _artistSearchRequest) return;
+        setState(() {
+          _artistResults = const [];
+          _artistSearchLoading = false;
+        });
+      }
+    });
+  }
+
+  void _toggleFavoriteArtist(DemoArtistProfile artist) {
+    final existing = _selectedArtists.where(
+      (name) => name.toLowerCase() == artist.name.toLowerCase(),
+    ).firstOrNull;
+    setState(() {
+      if (existing != null) {
+        _selectedArtists.remove(existing);
+      } else if (_selectedArtists.length < _maxFavoriteArtists) {
+        _selectedArtists.add(artist.name);
+      }
+    });
   }
 
   Future<void> _refreshProfileInBackground() async {
@@ -699,12 +1049,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _username.dispose();
     _bio.dispose();
     _location.dispose();
+    _artistSearchDebounce?.cancel();
+    _artistSearch.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     if (!requireAuthPrompt(context, redirectTo: RouteNames.profileEdit)) return;
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      final nameMissing = _name.text.trim().isEmpty;
+      await AppFeedbackPopup.warning(
+        context,
+        title: 'Periksa Profil',
+        message: nameMissing
+            ? 'Nama tampilan wajib diisi sebelum profil dapat disimpan.'
+            : 'Nama pengguna wajib diisi sebelum profil dapat disimpan.',
+      );
+      return;
+    }
+    if (_selectedGenres.isEmpty) {
+      await AppFeedbackPopup.warning(
+        context,
+        title: 'Pilih Genre Favorit',
+        message: 'Pilih minimal satu genre sebelum menyimpan profil.',
+      );
+      return;
+    }
     setState(() => _saving = true);
     _profile['name'] = _name.text.trim();
     _profile['username'] = _username.text.trim().startsWith('@')
@@ -714,17 +1084,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _profile['location'] = _location.text.trim();
     _profile['genres'] = _selectedGenres.toList();
     _profile['favoriteArtists'] = _selectedArtists.toList();
+    _profile['followedArtists'] = _selectedArtists.toList();
     var localSaved = false;
     var cloudSyncFailed = false;
     try {
       await _store.save(_profile);
       localSaved = true;
       if (_avatarBytes != null) {
-        await _store.saveAvatarBytes(
-          _avatarBytes!,
-          mimeType: _avatarMimeType ?? 'image/jpeg',
-        );
-        _avatarUrl = await _store.loadAvatarUrl();
+        try {
+          await _store.saveAvatarBytes(
+            _avatarBytes!,
+            mimeType: _avatarMimeType ?? 'image/jpeg',
+          );
+          _avatarUrl = await _store.loadAvatarUrl();
+        } catch (_) {
+          cloudSyncFailed = true;
+        }
       }
       if (SupabaseService.isAvailable && SupabaseService.currentUser != null) {
         try {
@@ -742,7 +1117,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       }
     } catch (_) {
       if (mounted) {
-        _showProfileToast(
+        await _showProfileToast(
           context,
           'Profil belum berhasil disimpan. Coba lagi.',
           isError: true,
@@ -753,28 +1128,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
     if (!mounted || !localSaved) return;
     if (cloudSyncFailed) {
-      _showProfileToast(
+      await _showProfileToast(
         context,
         'Profil tersimpan di perangkat, tetapi sinkronisasi cloud gagal.',
         isError: true,
       );
+      if (mounted) context.pop();
       return;
     }
-    _showProfileToast(
+    await _showProfileToast(
       context,
       SupabaseService.currentUser == null
-          ? 'Profil tersimpan di perangkat ini.'
-          : 'Profil tersimpan dan disinkronkan.',
+          ? 'Profil berhasil disimpan di perangkat ini.'
+          : 'Profil berhasil disimpan dan disinkronkan.',
+      title: 'Profil berhasil disimpan',
     );
-    if (mounted) {
-      context.pop();
-    }
+    if (mounted) context.pop();
   }
 
   @override
   Widget build(BuildContext context) => _ProfileFormScaffold(
     title: 'EDIT PROFIL',
     loading: _loading,
+    saving: _saving,
+    stickySave: true,
     onSave: _saving ? null : _save,
     children: [
       Form(
@@ -801,19 +1178,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           size: 38,
                         ),
                       ),
-                      Material(
-                        color: AppColors.primary,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          key: const ValueKey('edit-profile-avatar-button'),
-                          customBorder: const CircleBorder(),
-                          onTap: _showAvatarPicker,
-                          child: const Padding(
-                            padding: EdgeInsets.all(8),
-                            child: Icon(
-                              Icons.camera_alt_outlined,
-                              size: 16,
-                              color: Color(0xFFFFFAF6),
+                      AppPressScale(
+                        child: Material(
+                          color: AppColors.primary,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            key: const ValueKey('edit-profile-avatar-button'),
+                            customBorder: const CircleBorder(),
+                            onTap: _showAvatarPicker,
+                            child: const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: Icon(
+                                Icons.camera_alt_outlined,
+                                size: 16,
+                                color: Color(0xFFFFFAF6),
+                              ),
                             ),
                           ),
                         ),
@@ -831,11 +1210,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: _panel(),
+              decoration: _profileSectionPanel(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _sectionTitle('IDENTITAS'),
+                  const SizedBox(height: 4),
+                  Text('Bagikan sedikit tentang dirimu.', style: _body(12, AppColors.homeSecondaryText)),
                   const SizedBox(height: 14),
                   _FormField(
                     controller: _name,
@@ -863,7 +1244,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     maxLines: 3,
                     maxLength: 160,
                     style: _body(14, AppColors.homePrimaryText),
-                    decoration: const InputDecoration(labelText: 'Bio'),
+                    decoration: InputDecoration(
+                      labelText: 'Bio singkat',
+                      filled: true,
+                      fillColor: AppColors.homeBackground,
+                      counterStyle: _body(10, AppColors.homeSecondaryText),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppColors.homeAccent.withValues(alpha: .8))),
+                    ),
                   ),
                 ],
               ),
@@ -871,59 +1260,115 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: _panel(),
+              decoration: _profileSectionPanel(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionTitle('GENRE FAVORIT'),
+                  _sectionTitle('SELERA MUSIK'),
+                  const SizedBox(height: 4),
+                  Text('Pilih vibe dan artis yang sering kamu dengarkan.', style: _body(12, AppColors.homeSecondaryText)),
                   const SizedBox(height: 10),
+                  TextField(
+                    onChanged: (value) => setState(() => _genreFilter = value.trim().toLowerCase()),
+                    decoration: _profileSearchDecoration('Cari genre atau vibe', Icons.tune_rounded),
+                  ),
+                  const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final genre in _genreOptions)
-                        FilterChip(
-                          label: Text(genre),
+                      for (final genre in _genreOptions.where((genre) => genre.toLowerCase().contains(_genreFilter)))
+                        _ProfileGenreChip(
+                          label: genre,
                           selected: _selectedGenres.contains(genre),
-                          showCheckmark: false,
-                          onSelected: (selected) => setState(() {
-                            if (selected) {
-                              _selectedGenres.add(genre);
-                            } else {
-                              _selectedGenres.remove(genre);
-                            }
+                          onTap: () => setState(() {
+                            if (!_selectedGenres.add(genre)) _selectedGenres.remove(genre);
                           }),
                         ),
                     ],
                   ),
+                  if (_genreOptions.where((genre) => genre.toLowerCase().contains(_genreFilter)).isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('Genre tidak ditemukan.', style: _body(11, AppColors.homeSecondaryText)),
+                    ),
                   const SizedBox(height: 18),
                   _sectionTitle('ARTIS FAVORIT'),
+                  const SizedBox(height: 4),
+                  Text('Cari artis dari katalog musik.', style: _body(12, AppColors.homeSecondaryText)),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final artist in _artistOptions)
-                        FilterChip(
-                          label: Text(artist),
-                          selected: _selectedArtists.contains(artist),
-                          showCheckmark: false,
-                          onSelected: (selected) => setState(() {
-                            if (selected) {
-                              _selectedArtists.add(artist);
-                            } else {
-                              _selectedArtists.remove(artist);
-                            }
-                          }),
-                        ),
-                    ],
+                  AnimatedSize(
+                    duration: AppMotion.stateDuration,
+                    curve: AppMotion.easeOut,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final artist in _selectedArtists.toList())
+                          InputChip(
+                            key: ValueKey('selected-favorite-artist-${artist.toLowerCase()}'),
+                            avatar: _artistAvatar(DemoArtistData.find(artist)?.imageUrl, artist, 22),
+                            label: Text(_formatArtistName(artist)),
+                            onDeleted: () => setState(() => _selectedArtists.remove(artist)),
+                            deleteIconColor: AppColors.homeSecondaryText,
+                            backgroundColor: AppColors.homeAccent.withValues(alpha: .1),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _artistSearch,
+                    onChanged: _onArtistSearchChanged,
+                    textInputAction: TextInputAction.search,
+                    decoration: _profileSearchDecoration('Cari nama artis', Icons.search_rounded).copyWith(
+                      suffixIcon: _artistSearch.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Hapus pencarian',
+                              onPressed: () {
+                                _artistSearch.clear();
+                                _onArtistSearchChanged('');
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('${_selectedArtists.length}/$_maxFavoriteArtists artis dipilih', style: _body(10, AppColors.homeSecondaryText)),
+                  const SizedBox(height: 6),
+                  AnimatedSwitcher(
+                    duration: AppMotion.stateDuration,
+                    switchInCurve: AppMotion.easeOut,
+                    child: _artistSearchLoading
+                        ? const _ArtistSearchSkeleton(key: ValueKey('artist-search-loading'))
+                        : _artistSearch.text.trim().length < 2
+                            ? const SizedBox.shrink(key: ValueKey('artist-search-idle'))
+                            : _artistResults.isEmpty
+                                ? Padding(
+                                    key: const ValueKey('artist-search-empty'),
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    child: Text('Artis belum ditemukan. Coba kata kunci lain.', style: _body(12, AppColors.homeSecondaryText)),
+                                  )
+                                : Column(
+                                    key: const ValueKey('artist-search-results'),
+                                    children: [
+                                      for (final artist in _artistResults.take(8))
+                                        _ArtistSearchResultTile(
+                                          artist: artist,
+                                          selected: _selectedArtists.any((name) => name.toLowerCase() == artist.name.toLowerCase()),
+                                          disabled: _selectedArtists.length >= _maxFavoriteArtists && !_selectedArtists.any((name) => name.toLowerCase() == artist.name.toLowerCase()),
+                                          onTap: () => _toggleFavoriteArtist(artist),
+                                        ),
+                                    ],
+                                  ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 14),
             Text(
-              'Perubahan profil tersimpan di perangkat ini.',
+              'Perubahan profil disimpan ke akunmu.',
               textAlign: TextAlign.center,
               style: _body(12, AppColors.homeSecondaryText),
             ),
@@ -963,6 +1408,14 @@ class _EditMusicPreferencesScreenState
   }
 
   Future<void> _save() async {
+    if (_selected.isEmpty) {
+      await AppFeedbackPopup.warning(
+        context,
+        title: 'Pilih Genre Favorit',
+        message: 'Pilih minimal satu genre sebelum menyimpan preferensi.',
+      );
+      return;
+    }
     _profile['genres'] = _selected.toList();
     try {
       await _store.save(_profile);
@@ -975,16 +1428,17 @@ class _EditMusicPreferencesScreenState
         }
       }
       if (!mounted) return;
-      _showProfileToast(
+      await _showProfileToast(
         context,
         remoteFailed
             ? 'Preferensi tersimpan di perangkat; sinkron akun tertunda.'
             : 'Preferensi tersimpan.',
       );
+      if (!mounted) return;
       context.pop();
     } catch (_) {
       if (mounted) {
-        _showProfileToast(
+        await _showProfileToast(
           context,
           'Preferensi belum berhasil disimpan. Coba lagi.',
           isError: true,
@@ -1309,41 +1763,22 @@ class _GenreBadge extends StatelessWidget {
   );
 }
 
-void _showProfileToast(
+Future<void> _showProfileToast(
   BuildContext context,
   String message, {
   bool isError = false,
+  String? title,
 }) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: (isError ? AppColors.error : AppColors.homeAccent)
-                .withValues(alpha: .65),
-          ),
-        ),
-        backgroundColor: AppColors.homeSurface,
-        content: Row(
-          children: [
-            Icon(
-              isError ? Icons.error_outline : Icons.check_circle_outline,
-              color: isError ? AppColors.error : AppColors.homeAccent,
-              size: 20,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(message, style: _body(13, AppColors.homePrimaryText)),
-            ),
-          ],
-        ),
-      ),
+  if (isError) {
+    return AppFeedbackPopup.error(context, title: title ?? 'Gagal Memperbarui', message: message);
+  } else {
+    return AppFeedbackPopup.success(
+      context,
+      title: title ?? 'Berhasil',
+      message: message,
+      autoDismissAfter: const Duration(seconds: 2),
     );
+  }
 }
 
 class _ProfileFormScaffold extends StatelessWidget {
@@ -1352,9 +1787,13 @@ class _ProfileFormScaffold extends StatelessWidget {
     required this.loading,
     required this.onSave,
     required this.children,
+    this.saving = false,
+    this.stickySave = false,
   });
   final String title;
   final bool loading;
+  final bool saving;
+  final bool stickySave;
   final VoidCallback? onSave;
   final List<Widget> children;
   @override
@@ -1363,11 +1802,30 @@ class _ProfileFormScaffold extends StatelessWidget {
     appBar: _profileAppBar(
       context,
       title,
-      action: TextButton(
-        onPressed: loading ? null : onSave,
-        child: const Text('SIMPAN'),
-      ),
+      action: stickySave
+          ? null
+          : TextButton(
+              onPressed: loading ? null : onSave,
+              child: const Text('SIMPAN'),
+            ),
     ),
+    bottomNavigationBar: stickySave && !loading
+        ? SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+              child: AnimatedAppButton(
+                onPressed: saving ? null : onSave,
+                isLoading: saving,
+                backgroundColor: AppColors.homeAccent,
+                foregroundColor: const Color(0xFFFFFAF6),
+                borderRadius: 16,
+                height: 52,
+                child: const Text('SIMPAN PERUBAHAN', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
+          )
+        : null,
     body: SafeArea(
       child: loading
           ? const Center(
@@ -1397,18 +1855,18 @@ class _FormField extends StatelessWidget {
       labelText: label,
       labelStyle: _body(12, AppColors.homeSecondaryText),
       filled: true,
-      fillColor: AppColors.homeSurface,
+      fillColor: AppColors.homeBackground,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: AppColors.homeBorder),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: AppColors.homeBorder),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.homeAccent),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: AppColors.homeAccent.withValues(alpha: .8)),
       ),
     ),
   );
@@ -1436,6 +1894,131 @@ BoxDecoration _panel() => BoxDecoration(
   borderRadius: BorderRadius.circular(20),
   border: Border.all(color: AppColors.homeBorder),
 );
+BoxDecoration _profileSectionPanel() => BoxDecoration(
+  color: AppColors.homeSurface,
+  borderRadius: BorderRadius.circular(20),
+  border: Border.all(color: AppColors.homeBorder.withValues(alpha: .7)),
+);
+
+InputDecoration _profileSearchDecoration(String hint, IconData icon) => InputDecoration(
+  hintText: hint,
+  prefixIcon: Icon(icon, size: 19, color: AppColors.homeSecondaryText),
+  filled: true,
+  fillColor: AppColors.homeBackground,
+  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppColors.homeAccent.withValues(alpha: .8))),
+);
+
+Widget _artistAvatar(String? url, String name, double size) {
+  final imageUrl = url?.trim() ?? '';
+  if (imageUrl.startsWith('http')) {
+    return ClipOval(
+      child: Image.network(
+        imageUrl,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _artistAvatarFallback(name, size),
+      ),
+    );
+  }
+  return _artistAvatarFallback(name, size);
+}
+
+Widget _artistAvatarFallback(String name, double size) => CircleAvatar(
+  radius: size / 2,
+  backgroundColor: AppColors.brandSubtleLight,
+  child: Text(_artistInitials(name), style: _body(size * .34, AppColors.primary, weight: FontWeight.w700)),
+);
+
+class _ProfileGenreChip extends StatelessWidget {
+  const _ProfileGenreChip({required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => AppPressScale(
+    child: AnimatedContainer(
+      duration: AppMotion.stateDuration,
+      curve: AppMotion.easeOut,
+      decoration: BoxDecoration(
+        color: selected ? AppColors.homeAccent.withValues(alpha: .14) : AppColors.homeBackground,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: selected ? AppColors.homeAccent.withValues(alpha: .65) : AppColors.homeBorder),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                const Icon(Icons.check_rounded, size: 14, color: AppColors.homeAccent),
+                const SizedBox(width: 4),
+              ],
+              Text(label, style: _body(11, selected ? AppColors.homeAccent : AppColors.homePrimaryText, weight: selected ? FontWeight.w700 : FontWeight.w500)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _ArtistSearchSkeleton extends StatelessWidget {
+  const _ArtistSearchSkeleton({super.key});
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 8),
+    child: Column(
+      children: [
+        _ArtistSkeletonRow(),
+        SizedBox(height: 8),
+        _ArtistSkeletonRow(),
+      ],
+    ),
+  );
+}
+
+class _ArtistSkeletonRow extends StatelessWidget {
+  const _ArtistSkeletonRow();
+  @override
+  Widget build(BuildContext context) => const Row(
+    children: [
+      AppSkeleton(width: 40, height: 40, borderRadius: 20),
+      SizedBox(width: 10),
+      Expanded(child: AppSkeleton(height: 14, borderRadius: 6)),
+      SizedBox(width: 32),
+      AppSkeleton(width: 28, height: 28, borderRadius: 14),
+    ],
+  );
+}
+
+class _ArtistSearchResultTile extends StatelessWidget {
+  const _ArtistSearchResultTile({required this.artist, required this.selected, required this.disabled, required this.onTap});
+  final DemoArtistProfile artist;
+  final bool selected;
+  final bool disabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: disabled ? .48 : 1,
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      leading: _artistAvatar(artist.imageUrl, artist.name, 40),
+      title: Text(artist.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _body(13, AppColors.homePrimaryText, weight: FontWeight.w700)),
+      subtitle: Text([artist.genre, artist.location].where((part) => part?.trim().isNotEmpty ?? false).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: _body(10, AppColors.homeSecondaryText)),
+      trailing: Icon(selected ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded, color: selected ? AppColors.homeAccent : AppColors.homeSecondaryText),
+      onTap: disabled ? null : onTap,
+    ),
+  );
+}
 Text _sectionTitle(String value) => Text(
   value,
   style: GoogleFonts.oswald(

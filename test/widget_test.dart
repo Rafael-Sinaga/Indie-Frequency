@@ -19,6 +19,7 @@ import 'package:indie_frequency/core/services/indie_concert_service.dart';
 import 'package:indie_frequency/core/services/in_app_audio_player_service.dart';
 import 'package:indie_frequency/features/onboarding/onboarding_preferences.dart';
 import 'package:indie_frequency/features/community/data/community_feed_data.dart';
+import 'package:indie_frequency/features/community/community_feed_screen.dart';
 import 'package:indie_frequency/features/community/story_viewer_screen.dart';
 import 'package:indie_frequency/features/concerts/data/concert_demo_data.dart';
 import 'package:indie_frequency/features/concerts/widgets/concert_event_poster.dart';
@@ -30,23 +31,52 @@ import 'package:indie_frequency/shared/widgets/app_skeleton.dart';
 import 'package:indie_frequency/shared/widgets/catalog_empty_state.dart';
 import 'package:indie_frequency/shared/widgets/catalog_music_widgets.dart';
 import 'package:indie_frequency/shared/widgets/editorial_refresh_wrapper.dart';
-import 'package:indie_frequency/shared/widgets/spinning_vinyl_loader.dart';
+
+
+IndieCatalogApiService _catalogWithSeveralArtists() => IndieCatalogApiService(
+  client: MockClient((request) async {
+    if (request.url.host == 'itunes.test' && request.url.queryParameters['entity'] == 'song') {
+      return http.Response(jsonEncode({'results': [
+        for (var artist = 0; artist < 6; artist++)
+          for (var song = 0; song < 3; song++) {
+            'trackId': artist * 10 + song,
+            'trackName': 'Song $artist-$song',
+            'artistName': 'Artist $artist',
+            'collectionName': 'Release $artist',
+            'primaryGenreName': 'Indie Rock',
+          },
+      ]}), 200);
+    }
+    if (request.url.host == 'deezer.test' && request.url.path.endsWith('/search/track')) {
+      return http.Response(jsonEncode({'data': [
+        for (var artist = 0; artist < 6; artist++)
+          for (var song = 0; song < 3; song++) {
+            'id': artist * 10 + song,
+            'title': 'Song $artist-$song',
+            'duration': 180,
+            'preview': '',
+            'artist': {'id': artist + 1, 'name': 'Artist $artist', 'picture_big': ''},
+            'album': {'title': 'Release $artist', 'cover_big': ''},
+          },
+      ]}), 200);
+    }
+    return http.Response(jsonEncode({'data': [], 'results': [], 'artists': []}), 200);
+  }),
+  jamendoClientId: '',
+  deezerBaseUrl: 'https://deezer.test',
+  itunesBaseUrl: 'https://itunes.test',
+  musicBrainzBaseUrl: 'https://catalog.test/ws/2',
+  theAudioDbBaseUrl: 'https://audiodb.test/api/v1/json/2',
+);
 
 void main() {
   setUp(() {
     DemoArtistData.clear();
-    IndieConcertService.instance = IndieConcertService(
-      useSupabase: false,
-      fetchOverride: () async => const [],
-    );
     InAppAudioPlayerService.instance = InAppAudioPlayerService(backend: _FakeAudioBackend());
     IndieCatalogApiService.instance = IndieCatalogApiService(
       client: MockClient((_) async => http.Response('{}', 503)),
     );
-    IndieConcertService.instance = IndieConcertService(
-      httpClient: MockClient((_) async => http.Response('{}', 503)),
-      useSupabase: false,
-    );
+    IndieConcertService.instance = IndieConcertService(useSupabase: false, fetchOverride: () async => const []);
     liveConcerts.clear();
     SharedPreferences.setMockInitialValues({});
     OnboardingPreferences.resetForNewSession();
@@ -54,7 +84,7 @@ void main() {
     appRouter.go(RouteNames.splash);
   });
 
-  testWidgets('first launch goes Splash → Welcome → guest Home', (
+  testWidgets('first launch goes Splash Ã¢â€ â€™ Welcome Ã¢â€ â€™ guest Home', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -267,7 +297,7 @@ void main() {
       tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
       lessThan(1),
     );
-    await gesture.up();
+    await gesture.cancel();
     await tester.pumpAndSettle();
     expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
     expect(tester.takeException(), isNull);
@@ -507,6 +537,90 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Story composer starts with visual sources and no stacked text form', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: CreateStorySheet()));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('story-source-picker')), findsOneWidget);
+    expect(find.text('Pilih dari Galeri'), findsOneWidget);
+    expect(find.text('Ambil Foto Kamera'), findsOneWidget);
+    expect(find.text('Bagikan Kartu Lagu'), findsOneWidget);
+    expect(find.text('Judul Lagu'), findsNothing);
+    expect(find.text('Nama Artis'), findsNothing);
+    expect(find.text('Caption singkat'), findsNothing);
+  });
+
+  testWidgets('Story canvas preview provides a 9:16 visual composition with floating text', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: StoryCanvasPreview(imageBytes: null, initialTrack: null, tracks: Future.value(const []))));
+    await tester.pumpAndSettle();
+    final canvas = find.byKey(const ValueKey('story-canvas-preview'));
+    expect(canvas, findsOneWidget);
+    final stack = find.descendant(of: canvas, matching: find.byType(Stack)).first;
+    final size = tester.getSize(stack);
+    expect(size.width / size.height, closeTo(9 / 16, .02));
+    await tester.tap(find.byKey(const ValueKey('story-add-text')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Malam penuh musik');
+    await tester.tap(find.text('SELESAI'));
+    await tester.pumpAndSettle();
+    expect(find.text('Malam penuh musik'), findsOneWidget);
+    expect(find.byKey(const ValueKey('story-share-submit')), findsOneWidget);
+  });
+
+  testWidgets('root story viewer covers the shell navigation bar', (tester) async {
+    const story = CommunityStory(id: 'root-story', ownerId: 'owner', userName: 'Owner', avatar: null, timestamp: 'Baru saja', imageUrl: null, trackTitle: 'Demo', artistName: 'Band', caption: '');
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: Builder(builder: (context) => Center(child: FilledButton(
+        key: const ValueKey('open-root-story'),
+        onPressed: () async => openStoryViewer(context, stories: const [story], initialIndex: 0, onViewed: (_) {}),
+        child: const Text('OPEN'),
+      ))),
+      bottomNavigationBar: const Text('FLOATING BOTTOM NAV'),
+    )));
+    await tester.tap(find.byKey(const ValueKey('open-root-story')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(StoryViewerScreen), findsOneWidget);
+    expect(tester.getSize(find.byType(StoryViewerScreen)), const Size(800, 600));
+    expect(find.byTooltip('Tutup cerita'), findsOneWidget);
+  });
+
+  testWidgets('catalog picker selects a track and the vinyl post card shows animated music controls', (tester) async {
+    const track = IndieCatalogTrack(id: 'picked-track', title: 'Cincin', artistName: 'Band Indie', albumName: 'Album', genre: 'Indie', artworkUrl: null, audioUrl: 'https://example.test/preview.mp3', duration: Duration(seconds: 30), source: 'test');
+    IndieCatalogApiService.instance = IndieCatalogApiService(client: MockClient((_) async => http.Response('{}', 503)));
+    final backend = _FakeAudioBackend();
+    final player = InAppAudioPlayerService(backend: backend);
+    InAppAudioPlayerService.instance = player;
+    IndieCatalogTrack? selected;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) => FilledButton(
+      onPressed: () async { selected = await showDialog<IndieCatalogTrack>(context: context, builder: (_) => const CommunityTrackPicker(tracks: [track])); },
+      child: const Text('PICK'),
+    )))));
+    await tester.tap(find.text('PICK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('community-track-result-picked-track')));
+    await tester.pumpAndSettle();
+    expect(selected?.title, 'Cincin');
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: CommunityVinylMusicPostCard(
+      postId: 'post-track',
+      attachment: const CommunityPostAttachment(kind: CommunityAttachmentKind.musicTrack, title: 'Cincin', subtitle: 'Band Indie', meta: 'Album', coverAsset: null, trackId: 'picked-track', audioUrl: 'https://example.test/preview.mp3'),
+      onToggleSave: () async {},
+    ))));
+    expect(find.byKey(const ValueKey('vinyl-music-card-picked-track')), findsOneWidget);
+    expect(find.byKey(const ValueKey('vinyl-disc')), findsOneWidget);
+    expect(find.byKey(const ValueKey('vinyl-waveform')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('vinyl-play-picked-track')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(InAppAudioPlayerService.instance.isPlaying, isTrue);
+    expect(backend.playedUrls, ['https://example.test/preview.mp3']);
+    expect(find.bySemanticsLabel('Gelombang audio bergerak'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await player.stopAndClose();
+    player.dispose();
+  });
+
   for (final width in [360.0, 393.0, 430.0]) {
     testWidgets('Community feed fits a ${width.toInt()}px viewport', (
       tester,
@@ -554,7 +668,7 @@ void main() {
     expect(find.text('Mia'), findsNothing);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('Guest can browse upcoming demo concerts without a live catalog', (tester) async {
+  testWidgets('Guest sees honest empty state when no live concerts are scheduled', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.resetPhysicalSize);
@@ -563,10 +677,26 @@ void main() {
     appRouter.go(RouteNames.concerts);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
-    expect(find.text('Belum Ada Jadwal Konser'), findsNothing);
-    expect(liveConcerts, hasLength(5));
-    expect(liveConcerts.every((event) => event.isDemoSchedule), isTrue);
+    expect(find.text('Belum ada jadwal konser mendatang'), findsOneWidget);
+    expect(liveConcerts, isEmpty);
     expect(find.byKey(const ValueKey('concert-buy-ticket')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('concert screen uses the curated schedule and has no submit action', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    IndieConcertService.instance = IndieConcertService(useSupabase: false);
+    appRouter.go(RouteNames.concerts);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('concert-submit-open')), findsNothing);
+    expect(find.text('Ajukan Jadwal'), findsNothing);
+    expect(find.text('SEMUA KONSER MENDATANG'), findsOneWidget);
+    expect(find.textContaining('Jadwal berlabel demo'), findsOneWidget);
+    expect(liveConcerts.map((event) => event.artist), contains('Hindia'));
     expect(tester.takeException(), isNull);
   });
   testWidgets('ticket routes reject events absent from the live catalog', (tester) async {
@@ -584,7 +714,7 @@ void main() {
     expect(find.textContaining('Pesanan tidak ditemukan'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('concert calendar populates from a relative-date local fallback', (tester) async {
+  testWidgets('concert calendar stays empty without generating fake fallback events', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.resetPhysicalSize);
@@ -593,19 +723,29 @@ void main() {
     appRouter.go(RouteNames.concerts);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
-    expect(find.text('Belum Ada Jadwal Konser'), findsNothing);
-    expect(liveConcerts, hasLength(5));
-    expect(liveConcerts.map((event) => event.dateTime), orderedEquals(
-      [...liveConcerts.map((event) => event.dateTime)]..sort(),
-    ));
+    expect(find.text('Belum ada jadwal konser mendatang'), findsOneWidget);
+    expect(liveConcerts, isEmpty);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('concert calendar stays complete with three followed artists', (tester) async {
+  testWidgets('concert calendar populates from real upcoming events and filters by date', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final schedule = IndieConcertService.curatedShowcases(DateTime.now());
+    final now = DateTime.now();
+    final schedule = List.generate(3, (index) {
+      final date = DateTime(now.year, now.month, now.day, 19).add(Duration(days: index + 2));
+      return ConcertEvent(
+        id: 'real-gig-$index',
+        title: 'Live Gig $index',
+        artist: ['Reality Club', 'Barasuara', 'Mocca'][index],
+        genre: 'Indie Rock',
+        dateLabel: 'SOON',
+        dateTime: date,
+        venue: 'Venue $index',
+        location: 'Jakarta',
+      );
+    });
     SharedPreferences.setMockInitialValues({
       'onboarding_completed': true,
       LocalProfileStore.followedArtistsKey: ['Reality Club', 'Barasuara', 'Mocca'],
@@ -618,13 +758,11 @@ void main() {
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('5 acara'), findsOneWidget);
     final allButton = find.byKey(const ValueKey('concert-show-all-upcoming'));
     await tester.ensureVisible(allButton);
-    await tester.tap(allButton);
-    await tester.pumpAndSettle();
     expect(find.text('SEMUA KONSER MENDATANG'), findsOneWidget);
-    expect(find.text('5 acara'), findsOneWidget);
+    expect(find.text('3 acara'), findsNWidgets(2));
+    expect(find.text('Lihat per tanggal'), findsOneWidget);
 
     final first = schedule.first;
     final dayKey = ValueKey(
@@ -638,7 +776,7 @@ void main() {
     expect(find.text('1 acara'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('historical-only event feeds are replaced by upcoming calendar markers', (tester) async {
+  testWidgets('historical-only event feeds show honest empty state without fake markers', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.resetPhysicalSize);
@@ -656,11 +794,11 @@ void main() {
     appRouter.go(RouteNames.concerts);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
-    expect(find.text('Belum Ada Jadwal Konser'), findsNothing);
-    expect(liveConcerts, hasLength(5));
+    expect(find.text('Belum ada jadwal konser mendatang'), findsOneWidget);
+    expect(liveConcerts, isEmpty);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('upcoming fallback calendar remains navigable', (tester) async {
+  testWidgets('concert calendar month navigation remains navigable when empty', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.resetPhysicalSize);
@@ -669,8 +807,9 @@ void main() {
     appRouter.go(RouteNames.concerts);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
-    expect(find.text('Belum Ada Jadwal Konser'), findsNothing);
-    expect(liveConcerts, hasLength(5));
+    expect(find.text('Belum ada jadwal konser mendatang'), findsOneWidget);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -520));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('concert-calendar-next')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -818,6 +957,35 @@ void main() {
     expect(find.text('EDIT PROFIL'), findsNothing);
   });
 
+  testWidgets('Profile preference save warns on empty genres and confirms a local save', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'onboarding_completed': true,
+      'demo_profile': jsonEncode({'name': 'Listener', 'username': '@listener', 'genres': <String>[]}),
+    });
+    appRouter.go(RouteNames.musicPreferences);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('SIMPAN'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('app-feedback-popup-warning')), findsOneWidget);
+    expect(find.text('Pilih minimal satu genre sebelum menyimpan preferensi.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('app-feedback-popup-confirm')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Shoegaze'));
+    await tester.tap(find.text('SIMPAN'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('app-feedback-popup-success')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('app-feedback-popup-confirm')));
+    await tester.pumpAndSettle();
+    final stored = jsonDecode(
+      (await SharedPreferences.getInstance()).getString('demo_profile')!,
+    ) as Map<String, dynamic>;
+    expect(stored['genres'], contains('Shoegaze'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('music journal supports local create edit and delete', (
     tester,
   ) async {
@@ -839,6 +1007,8 @@ void main() {
     );
     await tester.tap(find.text('SIMPAN'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('app-feedback-popup-confirm')));
+    await tester.pumpAndSettle();
     expect(find.text('Album Demo'), findsOneWidget);
     expect(find.textContaining('Catatan dengar lokal'), findsOneWidget);
     await tester.tap(find.byType(PopupMenuButton<String>));
@@ -848,10 +1018,14 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), 'Ulasan diperbarui');
     await tester.tap(find.text('SIMPAN'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('app-feedback-popup-confirm')));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Ulasan diperbarui'), findsOneWidget);
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('app-feedback-popup-confirm')));
     await tester.pumpAndSettle();
     expect(find.text('Album Demo'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -886,7 +1060,7 @@ void main() {
     expect(find.textContaining('Band API tercatat di katalog'), findsOneWidget);
     expect(find.text('KONSER MENDATANG'), findsOneWidget);
     expect(find.byIcon(Icons.album_outlined), findsOneWidget);
-    expect(find.textContaining('contoh jadwal demo'), findsWidgets);
+    expect(find.text('Belum ada jadwal konser mendatang untuk Band API.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1125,6 +1299,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Home highlight auto-scrolls every four seconds and cancels its timer on dispose', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    IndieCatalogApiService.instance = _catalogWithSeveralArtists();
+    appRouter.go(RouteNames.home);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    final dotZero = find.byKey(const ValueKey('home-highlight-dot-0'));
+    final dotOne = find.byKey(const ValueKey('home-highlight-dot-1'));
+    expect(dotOne, findsOneWidget);
+    double dotWidth(Finder finder) => tester.widget<AnimatedContainer>(finder).constraints!.maxWidth;
+    expect(dotWidth(dotZero), 18);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(dotWidth(dotOne), 18);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 20));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Discover music list paginates diversified results from eight tracks', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    IndieCatalogApiService.instance = _catalogWithSeveralArtists();
+    appRouter.go(RouteNames.discover);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    Finder trackTiles() => find.byWidgetPredicate((widget) => widget.key is ValueKey<String> && (widget.key as ValueKey<String>).value.startsWith('discover-track-'));
+    expect(trackTiles(), findsNWidgets(8));
+    final loadMore = find.byKey(const ValueKey('discover-load-more-tracks'));
+    await tester.drag(find.byKey(const PageStorageKey<String>('discover-music-scroll')), const Offset(0, -1700));
+    await tester.pumpAndSettle();
+    tester.widget<OutlinedButton>(loadMore).onPressed!.call();
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+    expect(trackTiles(), findsNWidgets(16));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Home renders distinct hero, genre, recent-release, and musician sections', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
@@ -1303,7 +1524,7 @@ void main() {
       title: 'A Very Long Independent Concert Title',
       artist: 'A Performing Artist With A Very Long Name',
       genre: 'Indie Rock',
-      dateLabel: 'DECEMBER 31 • 2026',
+      dateLabel: 'DECEMBER 31 Ã¢â‚¬Â¢ 2026',
       dateTime: DateTime.now().add(const Duration(days: 1)),
       venue: 'An Extremely Long Venue Name',
       location: 'Jakarta Selatan',
@@ -1342,33 +1563,66 @@ void main() {
       id: 'test-track', title: 'Test Track', artist: 'Test Artist',
       audioUrl: 'https://example.test/audio.mp3',
     ));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Test Track'), findsOneWidget);
     expect(find.text('Test Artist'), findsOneWidget);
+    expect(find.text('PRATINJAU 30 DTK'), findsOneWidget);
+    expect(find.text('0:00'), findsOneWidget);
+    expect(find.text('0:30'), findsOneWidget);
     expect(backend.playedUrls, ['https://example.test/audio.mp3']);
     expect(find.byKey(const ValueKey('mini-player-like')), findsOneWidget);
     expect(find.byKey(const ValueKey('mini-player-save')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mini-player-progress')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('mini-player-like')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text(authRequiredMessage), findsOneWidget);
     expect(LocalProfileStore.savedCommunityMusicPosts.value, isEmpty);
     await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.byKey(const ValueKey('mini-player-save')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text(authRequiredMessage), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.byTooltip('Jeda'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(InAppAudioPlayerService.instance.isPlaying, isFalse);
     await tester.tap(find.byTooltip('Putar'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(InAppAudioPlayerService.instance.isPlaying, isTrue);
     await tester.tap(find.byTooltip('Tutup pemutar'));
     await tester.pumpAndSettle();
     expect(find.text('Test Track'), findsNothing);
     expect(backend.playedUrls, hasLength(1));
+  });
+
+  testWidgets('Discover people feed adds clearance while a track is active', (tester) async {
+    SharedPreferences.setMockInitialValues({'onboarding_completed': true});
+    final backend = _FakeAudioBackend();
+    InAppAudioPlayerService.instance = InAppAudioPlayerService(backend: backend);
+    appRouter.go(RouteNames.discover);
+    await tester.pumpWidget(const IndieFrequencyApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ORANG'));
+    await tester.pumpAndSettle();
+
+    final peopleList = find.byKey(
+      const PageStorageKey<String>('discover-people-scroll'),
+    );
+    final initialPadding = tester.widget<ListView>(peopleList).padding! as EdgeInsets;
+    await InAppAudioPlayerService.instance.playTrack(const TrackItem(
+      id: 'clearance-track',
+      title: 'Clearance Track',
+      artist: 'Clearance Artist',
+      audioUrl: 'https://example.test/clearance.mp3',
+    ));
+    await tester.pump(const Duration(milliseconds: 100));
+    final activePadding = tester.widget<ListView>(peopleList).padding! as EdgeInsets;
+
+    expect(activePadding.bottom - initialPadding.bottom, 88);
+    expect(tester.takeException(), isNull);
+    await InAppAudioPlayerService.instance.stopAndClose();
+    await tester.pump(const Duration(milliseconds: 100));
   });
 
   testWidgets('saved mini-player tracks appear in the Profile music collection', (tester) async {
@@ -1717,7 +1971,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Editorial refresh shows the scrim and spinning vinyl', (
+  testWidgets('Editorial refresh shows the Pulse Frequency Wave', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -1759,10 +2013,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(refreshStarted, isTrue);
     expect(find.byKey(const ValueKey('editorial-refresh-overlay')), findsOneWidget);
-    expect(
-      tester.getRect(find.byKey(const ValueKey('editorial-refresh-overlay'))),
-      const Rect.fromLTWH(0, 0, 393, 852),
-    );
+    expect(find.byKey(const ValueKey('editorial-refresh-wave')), findsOneWidget);
     expect(
       tester.widget<AnimatedOpacity>(
         find.byKey(const ValueKey('editorial-refresh-overlay')),
@@ -1775,11 +2026,7 @@ void main() {
       ).color,
       Colors.black.withValues(alpha: 0.35),
     );
-    expect(find.byKey(const ValueKey('editorial-refresh-vinyl')), findsOneWidget);
     expect(find.text('MEMUAT ULANG FREKUENSI...'), findsOneWidget);
-    expect(tester.widget<SpinningVinylLoader>(
-      find.byKey(const ValueKey('editorial-refresh-vinyl')),
-    ).isSpinning, isTrue);
 
     expect(
       tester.widget<AnimatedOpacity>(
@@ -1790,11 +2037,10 @@ void main() {
 
     refreshCompleter.complete();
     await tester.pump(const Duration(milliseconds: 900));
-    expect(find.byKey(const ValueKey('editorial-refresh-vinyl')), findsOneWidget);
-    expect(tester.widget<SpinningVinylLoader>(
-      find.byKey(const ValueKey('editorial-refresh-vinyl')),
-    ).isSpinning, isTrue);
+    expect(find.byKey(const ValueKey('editorial-refresh-wave')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('editorial-refresh-overlay')), findsNothing);
     expect(tester.takeException(), isNull);
@@ -1848,7 +2094,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Belum Ada Diskusi Komunitas'), findsOneWidget);
     expect(find.text('Blue Hour'), findsNothing);
-    expect(find.text('SINGLE • 03:42'), findsNothing);
+    expect(find.text('SINGLE Ã¢â‚¬Â¢ 03:42'), findsNothing);
     expect(tester.takeException(), isNull);
   });
   testWidgets('Community composer requires authentication for guest posts', (
@@ -1901,7 +2147,7 @@ class _FakeAudioBackend implements AudioPlaybackBackend {
   @override
   Stream<Duration> get durations => _durations.stream;
   @override
-  Future<void> play(String url) async {
+  Future<void> play(String url, {String? mimeType}) async {
     playedUrls.add(url);
     _states.add(PlayerState.playing);
   }

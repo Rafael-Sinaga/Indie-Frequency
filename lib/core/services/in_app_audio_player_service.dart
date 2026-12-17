@@ -40,7 +40,7 @@ abstract interface class AudioPlaybackBackend {
   Stream<PlayerState> get states;
   Stream<Duration> get positions;
   Stream<Duration> get durations;
-  Future<void> play(String url);
+  Future<void> play(String url, {String? mimeType});
   Future<void> pause();
   Future<void> resume();
   Future<void> seek(Duration position);
@@ -58,7 +58,8 @@ class _AudioPlayersBackend implements AudioPlaybackBackend {
   @override
   Stream<Duration> get durations => player.onDurationChanged;
   @override
-  Future<void> play(String url) => player.play(UrlSource(url));
+  Future<void> play(String url, {String? mimeType}) =>
+      player.play(UrlSource(url, mimeType: mimeType));
   @override
   Future<void> pause() => player.pause();
   @override
@@ -76,67 +77,237 @@ class InAppAudioPlayerService extends ChangeNotifier {
       : _backend = backend ?? _AudioPlayersBackend() {
     _subscriptions.addAll([
       _backend.states.listen((state) {
-        isPlaying = state == PlayerState.playing;
-        if (state != PlayerState.playing) isLoading = false;
+        if (state == PlayerState.completed && isPlaying) {
+          unawaited(_finishPreview());
+          return;
+        }
+        if (state == PlayerState.playing && currentTrack != null) {
+          isPlaying = true;
+          _startClock();
+        } else {
+          isPlaying = false;
+          _stopClock();
+          isLoading = false;
+        }
         notifyListeners();
-      }, onError: _handleError),
+      }, onError: _handleBackendError),
       _backend.positions.listen((value) {
-        position = value;
-        notifyListeners();
-      }, onError: _handleError),
-      _backend.durations.listen((value) {
-        duration = value;
-        notifyListeners();
-      }, onError: _handleError),
+        if (!isPlaying || _sourceDuration <= maxPreviewDuration) return;
+        final relative = value - _previewStartOffset;
+        if (relative > position) {
+          _previewElapsed = relative < Duration.zero ? Duration.zero : relative;
+          position = _previewElapsed > maxPreviewDuration
+              ? maxPreviewDuration
+              : _previewElapsed;
+          if (position >= maxPreviewDuration) unawaited(_finishPreview());
+          notifyListeners();
+        }
+      }, onError: _handleBackendError),
+      _backend.durations.listen(_onDuration, onError: _handleBackendError),
     ]);
   }
+
+  static const Duration maxPreviewDuration = Duration(seconds: 30);
+  static const Duration _longTrackThreshold = Duration(seconds: 60);
+  static const Duration _minimumHighlightOffset = Duration(seconds: 25);
+  static const Duration _endSafetyOffset = Duration(seconds: 35);
 
   static InAppAudioPlayerService instance = InAppAudioPlayerService();
   final AudioPlaybackBackend _backend;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
+  final ValueNotifier<String?> errorMessageNotifier = ValueNotifier(null);
+  final ValueNotifier<TrackItem?> activeTrackNotifier = ValueNotifier(null);
+  Timer? _clockTimer;
+  int _requestGeneration = 0;
+  int _retryAttemptGeneration = -1;
+  Duration _sourceDuration = Duration.zero;
+  Duration _previewStartOffset = Duration.zero;
+  Duration _previewElapsed = Duration.zero;
   TrackItem? currentTrack;
   bool isPlaying = false;
   bool isLoading = false;
+  bool _sourceAttemptInProgress = false;
   Duration position = Duration.zero;
-  Duration duration = Duration.zero;
-  String? errorMessage;
+  Duration duration = maxPreviewDuration;
+  String? get errorMessage => errorMessageNotifier.value;
+
+  static Duration highlightOffsetFor(Duration totalDuration) {
+    if (totalDuration <= _longTrackThreshold) return Duration.zero;
+    final upperMs = totalDuration.inMilliseconds - _endSafetyOffset.inMilliseconds;
+    final proposedMs = (totalDuration.inMilliseconds * .30).round();
+    return Duration(
+      milliseconds: proposedMs.clamp(_minimumHighlightOffset.inMilliseconds, upperMs),
+    );
+  }
 
   Future<void> playTrack(TrackItem track) async {
+    final generation = ++_requestGeneration;
+    _stopClock();
+    _previewElapsed = Duration.zero;
+    try {
+      await _backend.stop().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Continue; some platform backends report stop errors for idle sources.
+    }
+    if (generation != _requestGeneration) return;
     currentTrack = track;
+    activeTrackNotifier.value = track;
     position = Duration.zero;
-    duration = track.duration ?? Duration.zero;
-    errorMessage = null;
+    duration = maxPreviewDuration;
+    _sourceDuration = Duration.zero;
+    _previewStartOffset = Duration.zero;
+    _setError(null);
     isLoading = true;
     isPlaying = false;
+    _sourceAttemptInProgress = true;
     notifyListeners();
-    final uri = Uri.tryParse(track.audioUrl);
-    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
-      _handleError('Audio preview tidak tersedia untuk lagu ini.');
+
+    String? url;
+    try {
+      url = await IndieCatalogApiService.instance.resolveFreshAudioUrl(
+        title: track.title,
+        artist: track.artist,
+        currentUrl: track.audioUrl,
+      );
+    } catch (_) {
+      url = null;
+    }
+    if (generation != _requestGeneration) return;
+    if (url == null || !_isPlayableUrl(url)) {
+      _sourceAttemptInProgress = false;
+      _handleError('Pratinjau audio tidak tersedia untuk lagu ini.');
       return;
     }
     try {
-      await _backend.play(track.audioUrl);
+      await _backend.play(url, mimeType: _mimeTypeForUrl(url));
+      if (generation != _requestGeneration) return;
+      if (_previewStartOffset > Duration.zero) {
+        await _backend.seek(_previewStartOffset);
+      }
       isLoading = false;
       isPlaying = true;
+      _sourceAttemptInProgress = false;
+      _startClock();
+      notifyListeners();
     } catch (_) {
-      _handleError('Audio tidak dapat diputar. Periksa koneksi lalu coba lagi.');
+      if (generation != _requestGeneration) return;
+      await _retryWithFreshLookup(track, generation);
+    }
+  }
+
+  Future<void> _retryWithFreshLookup(TrackItem track, int generation) async {
+    if (_retryAttemptGeneration == generation) return;
+    _retryAttemptGeneration = generation;
+    try {
+      final freshUrl = await IndieCatalogApiService.instance.resolveFreshAudioUrl(
+        title: track.title,
+        artist: track.artist,
+        currentUrl: null,
+      );
+      if (generation != _requestGeneration) return;
+      if (freshUrl == null || !_isPlayableUrl(freshUrl)) {
+        _sourceAttemptInProgress = false;
+        _handleError('Pratinjau audio tidak tersedia untuk lagu ini.');
+        return;
+      }
+      await _backend.stop().timeout(const Duration(seconds: 2));
+      await _backend.play(freshUrl, mimeType: _mimeTypeForUrl(freshUrl));
+      if (generation != _requestGeneration) return;
+      if (_previewStartOffset > Duration.zero) await _backend.seek(_previewStartOffset);
+      isLoading = false;
+      isPlaying = true;
+      _sourceAttemptInProgress = false;
+      _startClock();
+      notifyListeners();
+    } catch (_) {
+      if (generation == _requestGeneration) {
+        _sourceAttemptInProgress = false;
+        _handleError('Pratinjau audio tidak tersedia untuk lagu ini.');
+      }
+    }
+  }
+
+  static bool _isPlayableUrl(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http');
+  }
+
+  static String? _mimeTypeForUrl(String value) {
+    final uri = Uri.tryParse(value);
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) return null;
+    final path = uri.path.toLowerCase();
+    final format = uri.queryParameters['format']?.toLowerCase();
+    if (path.endsWith('.mp3') || format == 'mp32' || uri.host.toLowerCase().contains('dzcdn.net')) {
+      return 'audio/mpeg';
+    }
+    return null;
+  }
+
+  void _onDuration(Duration value) {
+    _sourceDuration = value;
+    duration = maxPreviewDuration;
+    final nextOffset = highlightOffsetFor(value);
+    if (nextOffset != _previewStartOffset) {
+      _previewStartOffset = nextOffset;
+      if (isPlaying) {
+        unawaited(_backend.seek(nextOffset).catchError((_) {}));
+      }
     }
     notifyListeners();
   }
 
+  void _startClock() {
+    if (_clockTimer != null) return;
+    _clockTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (!isPlaying) return;
+      _previewElapsed += const Duration(milliseconds: 100);
+      position = _previewElapsed >= maxPreviewDuration
+          ? maxPreviewDuration
+          : _previewElapsed;
+      notifyListeners();
+      if (_previewElapsed >= maxPreviewDuration) unawaited(_finishPreview());
+    });
+  }
+
+  void _stopClock() {
+    _clockTimer?.cancel();
+    _clockTimer = null;
+  }
+
+  Future<void> _finishPreview() async {
+    if (!isPlaying) return;
+    isPlaying = false;
+    _stopClock();
+    position = Duration.zero;
+    _previewElapsed = Duration.zero;
+    notifyListeners();
+    try {
+      await _backend.pause();
+      if (_previewStartOffset > Duration.zero) await _backend.seek(_previewStartOffset);
+    } catch (_) {
+      // The capped preview is already stopped from the UI's perspective.
+    }
+  }
+
   Future<void> togglePlayPause() async {
-    if (currentTrack == null) return;
-    errorMessage = null;
+    if (currentTrack == null || isLoading) return;
+    _setError(null);
     try {
       if (isPlaying) {
         await _backend.pause();
         isPlaying = false;
+        _stopClock();
       } else {
+        if (position == Duration.zero && _previewElapsed >= maxPreviewDuration) {
+          _previewElapsed = Duration.zero;
+          await _backend.seek(_previewStartOffset);
+        }
         isLoading = true;
         notifyListeners();
         await _backend.resume();
         isLoading = false;
         isPlaying = true;
+        _startClock();
       }
     } catch (_) {
       _handleError('Pemutar audio mengalami kendala.');
@@ -147,45 +318,70 @@ class InAppAudioPlayerService extends ChangeNotifier {
   Future<void> seek(Duration value) async {
     final bounded = value < Duration.zero
         ? Duration.zero
-        : value > duration ? duration : value;
+        : value > maxPreviewDuration ? maxPreviewDuration : value;
     position = bounded;
+    _previewElapsed = bounded;
     notifyListeners();
     try {
-      await _backend.seek(bounded);
+      await _backend.seek(_previewStartOffset + bounded);
+      if (bounded >= maxPreviewDuration) await _finishPreview();
     } catch (_) {
       _handleError('Posisi audio tidak dapat diubah.');
     }
   }
 
   Future<void> stopAndClose() async {
+    ++_requestGeneration;
+    _stopClock();
     try {
       await _backend.stop();
     } catch (_) {
-      // Closing the mini-player remains available even when a source is offline.
+      // Closing the mini-player remains available when a source is offline.
     }
     currentTrack = null;
+    activeTrackNotifier.value = null;
     isPlaying = false;
     isLoading = false;
     position = Duration.zero;
-    duration = Duration.zero;
-    errorMessage = null;
+    duration = maxPreviewDuration;
+    _sourceDuration = Duration.zero;
+    _previewStartOffset = Duration.zero;
+    _previewElapsed = Duration.zero;
+    _setError(null);
     notifyListeners();
   }
 
+  void _setError(String? message) {
+    errorMessageNotifier.value = message;
+  }
+
   void _handleError(Object error) {
-    errorMessage = error is String
+    _setError(error is String
         ? error
-        : 'Audio tidak dapat diputar. Periksa koneksi lalu coba lagi.';
+        : 'Pratinjau audio tidak tersedia untuk lagu ini.');
     isLoading = false;
     isPlaying = false;
+    _stopClock();
     notifyListeners();
+  }
+
+  /// audioplayers can emit a transient Web media-element error for an
+  /// unusable source while [playTrack] is resolving and trying its fallback.
+  /// The play future owns the final outcome; surfacing this event immediately
+  /// would show an error even when the fallback starts successfully.
+  void _handleBackendError(Object error) {
+    if (_sourceAttemptInProgress || isLoading || isPlaying) return;
+    _handleError(error);
   }
 
   @override
   void dispose() {
+    _stopClock();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
+    errorMessageNotifier.dispose();
+    activeTrackNotifier.dispose();
     _backend.dispose();
     super.dispose();
   }

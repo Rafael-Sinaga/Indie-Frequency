@@ -1,6 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:indie_frequency/core/services/indie_concert_service.dart';
 import 'package:indie_frequency/core/services/indie_community_service.dart';
 import 'package:indie_frequency/core/services/indie_catalog_api_service.dart';
@@ -171,14 +169,10 @@ void main() {
     });
   });
 
-  test('concert offline reads provide a demo schedule while community reads stay empty', () async {
-    final concertService = IndieConcertService(
-      httpClient: MockClient((_) async => http.Response('offline', 503)),
-      useSupabase: false,
-    );
-    addTearDown(concertService.dispose);
+  test('offline concert reads use curated examples while community reads stay empty', () async {
+    final concertService = IndieConcertService(useSupabase: false);
     final concerts = await concertService.fetchConcerts();
-    expect(concerts, hasLength(5));
+    expect(concerts, hasLength(6));
     expect(concerts.every((event) => event.isDemoSchedule), isTrue);
 
     final communityService = IndieCommunityService(client: null);

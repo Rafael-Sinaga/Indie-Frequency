@@ -134,10 +134,10 @@ class CatalogTrackTile extends StatelessWidget {
       ),
     ),
     subtitle: Text(
-      [artist, album, _formatDuration(duration), source]
+      [artist, _formatDuration(duration)]
           .where((value) => value?.trim().isNotEmpty ?? false)
           .join(' · '),
-      maxLines: 2,
+      maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(color: AppColors.homeSecondaryText, fontSize: 11),
     ),
@@ -156,7 +156,9 @@ class CatalogTrackTile extends StatelessWidget {
             ))
           : null,
       icon: const Icon(Icons.play_circle_outline_rounded),
-      color: AppColors.homeAccent,
+      color: audioUrl?.trim().isNotEmpty == true
+          ? AppColors.homeAccent
+          : AppColors.homeSecondaryText,
     ),
   );
 }

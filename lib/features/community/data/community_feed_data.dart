@@ -11,6 +11,7 @@ class CommunityPostAttachment {
     required this.meta,
     required this.coverAsset,
     this.trackId,
+    this.audioUrl,
   });
   final CommunityAttachmentKind kind;
   final String title;
@@ -19,6 +20,7 @@ class CommunityPostAttachment {
   /// Remote artwork URL. Null when the source provided no artwork.
   final String? coverAsset;
   final String? trackId;
+  final String? audioUrl;
 }
 
 class CommunityStory {
@@ -34,12 +36,27 @@ class CommunityStory {
     required this.caption,
     this.isViewed = false,
     this.imageBytes,
+    this.createdAt,
+    this.expiresAt,
+    this.authorRole = 'user',
+    this.trackAttachment,
+    this.viewCount = 0,
+    this.isOwnStory = false,
+    this.isSessionOnly = false,
   });
   final String id, ownerId, userName, timestamp, trackTitle, artistName, caption;
   final String? avatar, imageUrl;
   final bool isViewed;
   final Uint8List? imageBytes;
-  CommunityStory copyWith({bool? isViewed}) => CommunityStory(
+  final DateTime? createdAt;
+  final DateTime? expiresAt;
+  final String authorRole;
+  final Map<String, dynamic>? trackAttachment;
+  final int viewCount;
+  final bool isOwnStory;
+  final bool isSessionOnly;
+  bool get isActive => (expiresAt ?? (createdAt ?? DateTime.now()).add(const Duration(hours: 24))).isAfter(DateTime.now());
+  CommunityStory copyWith({bool? isViewed, int? viewCount, bool? isOwnStory, bool? isSessionOnly}) => CommunityStory(
     id: id,
     ownerId: ownerId,
     userName: userName,
@@ -51,7 +68,22 @@ class CommunityStory {
     caption: caption,
     isViewed: isViewed ?? this.isViewed,
     imageBytes: imageBytes,
+    createdAt: createdAt,
+    expiresAt: expiresAt,
+    authorRole: authorRole,
+    trackAttachment: trackAttachment,
+    viewCount: viewCount ?? this.viewCount,
+    isOwnStory: isOwnStory ?? this.isOwnStory,
+    isSessionOnly: isSessionOnly ?? this.isSessionOnly,
   );
+}
+
+class CommunityStoryView {
+  const CommunityStoryView({required this.viewerId, required this.viewerName, required this.viewedAt, this.avatarUrl});
+  final String viewerId;
+  final String viewerName;
+  final DateTime viewedAt;
+  final String? avatarUrl;
 }
 
 class CommunityPost {
@@ -70,6 +102,8 @@ class CommunityPost {
     this.attachment,
     this.authorHandle,
     this.trackId,
+    this.audioUrl,
+    this.ownerId,
   });
   final String id;
   final CommunityPostKind kind;
@@ -81,6 +115,8 @@ class CommunityPost {
   /// Optional remote URL, never a bundled fixture image.
   final String? avatarAsset, mediaAsset, mediaTitle, authorHandle;
   final String? trackId;
+  final String? audioUrl;
+  final String? ownerId;
   final CommunityPostAttachment? attachment;
 
   String get handle => authorHandle ??
@@ -92,6 +128,7 @@ class CommunityPost {
     return {
       'postId': id,
       'trackId': item.trackId ?? trackId,
+      'audioUrl': item.audioUrl ?? audioUrl,
       'title': item.title,
       'subtitle': item.subtitle,
       'meta': item.meta,

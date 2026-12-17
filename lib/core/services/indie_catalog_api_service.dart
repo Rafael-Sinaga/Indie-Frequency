@@ -179,6 +179,38 @@ class IndieCatalogApiService {
     return request;
   }
 
+  /// Returns a current Deezer preview when [currentUrl] is missing or its
+  /// signed CDN URL has expired. Other usable URLs are preserved.
+  Future<String?> resolveFreshAudioUrl({
+    required String title,
+    required String artist,
+    String? currentUrl,
+  }) async {
+    final current = currentUrl?.trim() ?? '';
+    final currentUri = Uri.tryParse(current);
+    if (current.isNotEmpty &&
+        currentUri != null &&
+        (currentUri.scheme == 'https' || currentUri.scheme == 'http') &&
+        !_isExpiredDeezerPreview(current)) {
+      return current;
+    }
+    final snapshot = await searchCatalog('$title $artist', limit: 5, forceRefresh: true);
+    final playable = snapshot.tracks.where((track) => track.audioUrl?.trim().isNotEmpty == true).toList();
+    final normalizedTitle = _key(title);
+    final normalizedArtist = _key(artist);
+    final exact = playable.where((track) =>
+        _key(track.title) == normalizedTitle && _key(track.artistName) == normalizedArtist);
+    return exact.map((track) => track.audioUrl!.trim()).firstOrNull ??
+        playable.map((track) => track.audioUrl!.trim()).firstOrNull;
+  }
+
+  static bool _isExpiredDeezerPreview(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || !uri.host.toLowerCase().contains('dzcdn.net')) return false;
+    final expiry = int.tryParse(uri.queryParameters['exp'] ?? '');
+    return expiry != null && expiry <= DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  }
+
   /// Searches each selected genre independently, then merges their catalog
   /// results so multiple genre selections behave as an OR filter.
   Future<IndieCatalogSnapshot> searchCatalogByGenres(
@@ -738,6 +770,9 @@ class IndieCatalogApiService {
       if (current == null) {
         merged[key] = track;
       } else {
+        final preferIncomingDeezer = _isPlayableDeezerPreview(track) &&
+            !_isPlayableDeezerPreview(current);
+        final preferredAudioTrack = preferIncomingDeezer ? track : current;
         merged[key] = IndieCatalogTrack(
           id: current.id,
           title: current.title,
@@ -745,17 +780,21 @@ class IndieCatalogApiService {
           albumName: current.albumName,
           genre: current.genre == 'Indie' ? track.genre : current.genre,
           artworkUrl: current.artworkUrl ?? track.artworkUrl,
-          audioUrl: current.audioUrl ?? track.audioUrl,
-          duration: current.duration ?? track.duration,
+          audioUrl: preferredAudioTrack.audioUrl ?? current.audioUrl ?? track.audioUrl,
+          duration: preferredAudioTrack.duration ?? current.duration ?? track.duration,
           artistId: current.artistId ?? track.artistId,
           artistImageUrl: current.artistImageUrl ?? track.artistImageUrl,
           releaseDate: current.releaseDate ?? track.releaseDate,
-          source: current.source,
+          source: preferredAudioTrack.source,
         );
       }
     }
     return merged.values.toList(growable: false);
   }
+
+  static bool _isPlayableDeezerPreview(IndieCatalogTrack track) =>
+      track.source.toLowerCase() == 'deezer' &&
+      track.audioUrl?.trim().isNotEmpty == true;
 
   List<_ArtistAccumulator> _mergeArtists(
     List<IndieCatalogTrack> tracks,

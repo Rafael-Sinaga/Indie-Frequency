@@ -8,6 +8,7 @@ import '../../app/router/router_names.dart';
 import '../../core/supabase/supabase_service.dart';
 import '../profile/data/local_profile_store.dart';
 import 'onboarding_preferences.dart';
+import '../../shared/widgets/app_feedback_popup.dart';
 import '../../shared/widgets/app_loading_image.dart';
 
 class AuthEntryScreen extends StatefulWidget {
@@ -41,12 +42,10 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
     setState(() => _saving = true);
     if (!SupabaseService.isAvailable) {
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Login / Daftar belum tersedia saat offline. Lanjutkan sebagai Guest.',
-          ),
-        ),
+      AppFeedbackPopup.warning(
+        context,
+        title: 'Mode Offline',
+        message: 'Login / Daftar belum tersedia saat offline. Lanjutkan sebagai Guest.',
       );
       return;
     }
@@ -104,10 +103,10 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
       if (SupabaseService.currentUser == null) {
         if (!mounted) return;
         setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Belum ada sesi akun aktif. Silakan masuk kembali.'),
-          ),
+        AppFeedbackPopup.warning(
+          context,
+          title: 'Sesi Belum Aktif',
+          message: 'Belum ada sesi akun aktif. Silakan masuk kembali.',
         );
         return;
       }
@@ -121,10 +120,10 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_authErrorMessage(error)),
-        ),
+      AppFeedbackPopup.error(
+        context,
+        title: 'Autentikasi Gagal',
+        message: _authErrorMessage(error),
       );
     }
   }

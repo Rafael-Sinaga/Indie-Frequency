@@ -1,11 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_gate.dart';
 import '../../core/services/in_app_audio_player_service.dart';
 import '../../features/profile/data/local_profile_store.dart';
+import 'app_feedback_popup.dart';
 
-class InAppMiniPlayerBar extends StatelessWidget {
+class InAppMiniPlayerBar extends StatefulWidget {
   const InAppMiniPlayerBar({super.key});
+
+  @override
+  State<InAppMiniPlayerBar> createState() => _InAppMiniPlayerBarState();
+}
+
+class _InAppMiniPlayerBarState extends State<InAppMiniPlayerBar> {
+  String? _lastFeedbackError;
 
   static const _surface = Color(0xFFFFFDF9);
   static const _ink = Color(0xFF181615);
@@ -17,17 +27,37 @@ class InAppMiniPlayerBar extends StatelessWidget {
     animation: InAppAudioPlayerService.instance,
     builder: (context, _) {
       final player = InAppAudioPlayerService.instance;
+      _showErrorPopup(player.errorMessage);
       final track = player.currentTrack;
-      if (track == null) return const SizedBox.shrink();
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
+      if (track == null) {
+        return _transitionPlayer(
+          reduceMotion,
+          const SizedBox.shrink(key: ValueKey('mini-player-hidden')),
+        );
+      }
       final durationMs = player.duration.inMilliseconds;
       final positionMs = player.position.inMilliseconds.clamp(0, durationMs);
       final progress = durationMs == 0 ? 0.0 : positionMs / durationMs;
-      return Material(
-        color: _surface,
-        child: Container(
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: _hairline)),
-          ),
+      return _transitionPlayer(
+        reduceMotion,
+        Container(
+        key: const ValueKey('mini-player-visible'),
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        decoration: BoxDecoration(
+          color: _surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _hairline, width: 1),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1F181615),
+              blurRadius: 18,
+              offset: Offset(0, 6),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 9, 8, 5),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -52,7 +82,39 @@ class InAppMiniPlayerBar extends StatelessWidget {
                             height: 1.25,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _MiniPlayerEqualizer(isPlaying: player.isPlaying),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0x14C42537),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Text(
+                                  'PRATINJAU 30 DTK',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: _red,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.35,
+                                    height: 1,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
                         Text(
                           track.artist,
                           maxLines: 1,
@@ -155,12 +217,135 @@ class InAppMiniPlayerBar extends StatelessWidget {
             ],
           ),
         ),
-      );
+      ));
     },
   );
 
+  Widget _transitionPlayer(bool reduceMotion, Widget child) {
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 240);
+    return AnimatedSwitcher(
+      duration: duration,
+      reverseDuration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: _playerTransition,
+      child: child,
+    );
+  }
+
+  Widget _playerTransition(Widget child, Animation<double> animation) =>
+      FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, .14),
+            end: Offset.zero,
+        ).animate(animation),
+        transformHitTests: false,
+          child: child,
+        ),
+      );
+
+  void _showErrorPopup(String? message) {
+    if (message == null) {
+      _lastFeedbackError = null;
+      return;
+    }
+    if (message == _lastFeedbackError || !mounted) return;
+    _lastFeedbackError = message;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AppFeedbackPopup.warning(
+        context,
+        title: 'Pratinjau Tidak Tersedia',
+        message: 'Pratinjau audio tidak tersedia untuk lagu ini.',
+      );
+    });
+  }
+
   static String _time(Duration value) =>
       '${value.inMinutes}:${value.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+}
+
+class _MiniPlayerEqualizer extends StatefulWidget {
+  const _MiniPlayerEqualizer({required this.isPlaying});
+
+  final bool isPlaying;
+
+  @override
+  State<_MiniPlayerEqualizer> createState() => _MiniPlayerEqualizerState();
+}
+
+class _MiniPlayerEqualizerState extends State<_MiniPlayerEqualizer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 720),
+  );
+
+  bool? _isAnimating;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MiniPlayerEqualizer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isPlaying != widget.isPlaying) _syncAnimation();
+  }
+
+  void _syncAnimation() {
+    final shouldAnimate =
+        widget.isPlaying && !MediaQuery.disableAnimationsOf(context);
+    if (_isAnimating == shouldAnimate) return;
+    _isAnimating = shouldAnimate;
+    if (shouldAnimate) {
+      _controller.repeat();
+    } else {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: widget.isPlaying ? 1 : .55,
+    child: SizedBox(
+    width: 13,
+    height: 12,
+    child: AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: List.generate(3, (index) {
+          final phase = (_controller.value + index / 3) * math.pi * 2;
+          final height = 4 + (math.sin(phase) + 1) * 3;
+          return Container(
+            width: 2,
+            height: height,
+            decoration: BoxDecoration(
+              color: const Color(0xFFC42537),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          );
+        }),
+      ),
+    ),
+    ),
+  );
 }
 
 class _PreferenceActions extends StatefulWidget {

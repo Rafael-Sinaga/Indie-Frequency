@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/router_names.dart';
 import '../../../core/auth/auth_gate.dart';
 import '../../../core/supabase/supabase_service.dart';
+import '../../../shared/widgets/app_feedback_popup.dart';
 import '../../profile/ticket_navigation.dart';
 import '../data/concert_demo_data.dart';
 import '../data/demo_booking_store.dart';
 import '../data/concert_ticketing.dart';
+import '../widgets/slider_puzzle_captcha.dart';
 import '../widgets/turnstile_challenge.dart';
 
 class DemoOrderSummaryScreen extends StatelessWidget {
@@ -26,9 +28,9 @@ class DemoOrderSummaryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final event = concertById(concertId);
-    if (event == null || !event.hasTicketPrice) return const _MissingEventScreen();
+    if (event == null) return const _MissingEventScreen();
     final count = quantity.clamp(1, 5);
-    final unitPrice = event.price;
+    final unitPrice = event.effectiveDemoPrice;
     final total = count * unitPrice;
     final user = SupabaseService.currentUser;
     final attendeeName =
@@ -87,8 +89,10 @@ class DemoOrderSummaryScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Ringkasan ini hanya untuk demo lokal. Biaya layanan saat ini Rp0.',
+                Text(
+                  event.hasTicketPrice
+                      ? 'Ringkasan ini hanya untuk demo lokal. Biaya layanan saat ini Rp0.'
+                      : 'Harga contoh demo ${formatRupiah(unitPrice)} karena sumber acara tidak mencantumkan harga. Bukan harga penyelenggara. Biaya layanan Rp0.',
                   style: _body,
                 ),
               ],
@@ -132,19 +136,21 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
 
   Future<void> _pay(ConcertEvent event, int quantity) async {
     if (!requireAuthPrompt(context)) return;
-    final verified = await showDialog<bool>(
+    final challengeToken = await showDialog<String>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => const TicketHumanVerificationDialog(),
     );
-    if (verified != true || !mounted) return;
+    if (challengeToken == null || challengeToken.isEmpty || !mounted) return;
     setState(() => _paying = true);
     try {
-      final booking = await DemoBookingStore().createLocalBooking(
+      final booking = await ConcertTicketingService().createBooking(
         concertId: event.id,
         ticketType: widget.ticketType,
         quantity: quantity,
-        unitPrice: event.price,
+        unitPrice: event.effectiveDemoPrice,
         paymentMethod: _paymentMethod,
+        challengeToken: challengeToken,
         bookingMode: quantity == 1 ? ConcertBookingMode.perorangan : ConcertBookingMode.rombongan,
         userId: SupabaseService.currentUser?.id ?? '',
         leadBookerName: SupabaseService.currentUser?.userMetadata?['display_name'] as String? ?? 'Pengguna Indie Frequency',
@@ -159,11 +165,12 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _paying = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error is ConcertTicketLockException
-              ? error.message : 'Pesanan tidak dapat disimpan. Silakan coba lagi.'),
-        ),
+      AppFeedbackPopup.error(
+        context,
+        title: 'Pesanan Gagal',
+        message: error is ConcertTicketLockException
+            ? error.message
+            : 'Pesanan tidak dapat disimpan. Silakan coba lagi.',
       );
     }
   }
@@ -171,9 +178,9 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final event = concertById(widget.concertId);
-    if (event == null || !event.hasTicketPrice) return const _MissingEventScreen();
+    if (event == null) return const _MissingEventScreen();
     final count = widget.quantity.clamp(1, 5);
-    final total = event.price * count;
+    final total = event.effectiveDemoPrice * count;
     return _CheckoutFrame(
       title: 'PEMBAYARAN',
       child: ListView(
@@ -298,39 +305,70 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
 }
 
 class TicketHumanVerificationDialog extends StatefulWidget {
-  const TicketHumanVerificationDialog({super.key});
+  const TicketHumanVerificationDialog({
+    this.initialTargetOffsetX,
+    this.now,
+    super.key,
+  });
+
+  final double? initialTargetOffsetX;
+  final DateTime Function()? now;
+
   @override
-  State<TicketHumanVerificationDialog> createState() => _HumanVerificationDialogState();
+  State<TicketHumanVerificationDialog> createState() =>
+      _HumanVerificationDialogState();
 }
 
-class _HumanVerificationDialogState extends State<TicketHumanVerificationDialog> {
-  bool _verified = false;
+class _HumanVerificationDialogState
+    extends State<TicketHumanVerificationDialog> {
+  String? _challengeToken;
   static const _turnstileSiteKey = String.fromEnvironment('TURNSTILE_SITE_KEY');
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Verifikasi keamanan'),
-    content: Column(mainAxisSize: MainAxisSize.min, children: [
-      if (kIsWeb && _turnstileSiteKey.isNotEmpty) ...[
-        const Text('Selesaikan verifikasi Cloudflare Turnstile.'),
-        TurnstileChallenge(siteKey: _turnstileSiteKey, onVerified: (token) => setState(() {
-          _verified = token.isNotEmpty;
-        })),
-      ] else ...[
-        const Text('Mode demo offline: selesaikan tantangan interaktif.'),
-        CheckboxListTile(
-          key: const ValueKey('ticket-human-challenge'),
-          contentPadding: EdgeInsets.zero,
-          value: _verified,
-          title: const Text('Saya manusia dan ingin melanjutkan'),
-          onChanged: (value) => setState(() => _verified = value ?? false),
+    content: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 320),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+          if (kIsWeb && _turnstileSiteKey.isNotEmpty) ...[
+            const Text('Selesaikan verifikasi Cloudflare Turnstile.'),
+            const SizedBox(height: 12),
+            TurnstileChallenge(
+              siteKey: _turnstileSiteKey,
+              onVerified: (token) => setState(() {
+                _challengeToken = token.isNotEmpty ? token : null;
+              }),
+            ),
+          ] else ...[
+            const Text(
+              'Geser potongan puzzle ke slot target untuk memastikan Anda bukan bot.',
+            ),
+            const SizedBox(height: 12),
+            SliderPuzzleCaptcha(
+              key: const ValueKey('ticket-slider-puzzle-captcha'),
+              initialTargetOffsetX: widget.initialTargetOffsetX,
+              now: widget.now,
+              onVerified: (token) => setState(() => _challengeToken = token),
+            ),
+          ],
+          ],
         ),
-      ],
-    ]),
+      ),
+    ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Batal'),
+      ),
       FilledButton(
         key: const ValueKey('ticket-issue-confirm'),
-        onPressed: _verified ? () => Navigator.pop(context, true) : null,
+        onPressed: _challengeToken != null
+            ? () => Navigator.pop(context, _challengeToken)
+            : null,
         child: const Text('Konfirmasi & Terbitkan Tiket'),
       ),
     ],

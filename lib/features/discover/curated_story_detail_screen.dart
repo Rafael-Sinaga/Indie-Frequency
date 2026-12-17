@@ -40,7 +40,7 @@ class CuratedStoryDetailScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(18),
               child: AspectRatio(
                 aspectRatio: 1.18,
                 child: AppLoadingImage(

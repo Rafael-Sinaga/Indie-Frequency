@@ -29,6 +29,7 @@ class ConcertBooking {
     this.artistName = '',
     this.venue = '',
     this.concertDateTime,
+    this.challengeToken = '',
   });
 
   final String id;
@@ -50,6 +51,7 @@ class ConcertBooking {
   final String artistName;
   final String venue;
   final DateTime? concertDateTime;
+  final String challengeToken;
 
   int get subtotal => quantity * unitPrice;
   int get total => subtotal;
@@ -76,6 +78,7 @@ class ConcertBooking {
     'artistName': artistName,
     'venue': venue,
     'concertDateTime': concertDateTime?.toIso8601String(),
+    'challengeToken': challengeToken,
   };
 
   factory ConcertBooking.fromJson(Map<String, dynamic> json) => ConcertBooking(
@@ -98,7 +101,56 @@ class ConcertBooking {
     artistName: json['artistName'] as String? ?? '',
     venue: json['venue'] as String? ?? '',
     concertDateTime: DateTime.tryParse(json['concertDateTime'] as String? ?? ''),
+    challengeToken: json['challengeToken'] as String? ?? '',
   );
+}
+
+/// Facade for concert ticketing transactions with anti-bot challenge token
+/// forwarding.
+class ConcertTicketingService {
+  ConcertTicketingService({DemoBookingStore? store})
+      : _store = store ?? DemoBookingStore();
+
+  final DemoBookingStore _store;
+
+  Future<ConcertBooking> createBooking({
+    required String concertId,
+    required String ticketType,
+    required int quantity,
+    required int unitPrice,
+    required String paymentMethod,
+    required String challengeToken,
+    ConcertBookingMode bookingMode = ConcertBookingMode.perorangan,
+    String userId = '',
+    String leadBookerName = '',
+    int maxTicketsPerUser = 5,
+    String concertTitle = '',
+    String artistName = '',
+    String venue = '',
+    DateTime? concertDateTime,
+  }) {
+    if (challengeToken.trim().isEmpty) {
+      throw const ConcertTicketLockException(
+        'Verifikasi keamanan diperlukan sebelum menerbitkan tiket.',
+      );
+    }
+    return _store.createLocalBooking(
+      concertId: concertId,
+      ticketType: ticketType,
+      quantity: quantity,
+      unitPrice: unitPrice,
+      paymentMethod: paymentMethod,
+      bookingMode: bookingMode,
+      userId: userId,
+      leadBookerName: leadBookerName,
+      maxTicketsPerUser: maxTicketsPerUser,
+      concertTitle: concertTitle,
+      artistName: artistName,
+      venue: venue,
+      concertDateTime: concertDateTime,
+      challengeToken: challengeToken,
+    );
+  }
 }
 
 /// Persists checkout records on this device only; no payment is processed.
@@ -151,6 +203,7 @@ class DemoBookingStore {
     String artistName = '',
     String venue = '',
     DateTime? concertDateTime,
+    String challengeToken = '',
   }) async {
     final preferences = await SharedPreferences.getInstance();
     final existing = <ConcertBooking>[];
@@ -194,12 +247,13 @@ class DemoBookingStore {
       artistName: artistName,
       venue: venue,
       concertDateTime: concertDateTime,
+      challengeToken: challengeToken,
       userId: userId,
       deviceFingerprint: fingerprint,
       qrPayload: ConcertTicketingPolicy.qrPayload(bookingId: id, concertId: concertId,
         bookingMode: bookingMode.name, ticketCount: count,
         seatCodes: ConcertTicketingPolicy.seats(count), userId: userId,
-        deviceFingerprint: fingerprint),
+        deviceFingerprint: fingerprint, challengeToken: challengeToken),
     );
     await _checkAndRecordRemoteLock(booking);
     existing.add(booking);

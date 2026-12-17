@@ -1,6 +1,18 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
+import '../../core/services/indie_story_service.dart';
 import 'data/community_feed_data.dart';
+
+Future<void> openStoryViewer(
+  BuildContext context, {
+  required List<CommunityStory> stories,
+  required int initialIndex,
+  required ValueChanged<String> onViewed,
+}) => Navigator.of(context, rootNavigator: true).push<void>(
+  MaterialPageRoute<void>(
+    builder: (_) => StoryViewerScreen(stories: stories, initialIndex: initialIndex, onViewed: onViewed),
+  ),
+);
 
 class StoryViewerScreen extends StatefulWidget {
   const StoryViewerScreen({
@@ -19,13 +31,28 @@ class StoryViewerScreen extends StatefulWidget {
 }
 
 class _StoryViewerScreenState extends State<StoryViewerScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final List<List<CommunityStory>> _groups;
   late final List<int> _storyIndices;
   late final PageController _groupController;
   late int _groupIndex;
   late AnimationController _progress;
+  late final AnimationController _likeBounce = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+  );
+  late final Animation<double> _likeScale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(begin: 1.0, end: 1.22).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 42,
+    ),
+    TweenSequenceItem(
+      tween: Tween(begin: 1.22, end: 1.0).chain(CurveTween(curve: Curves.easeOutBack)),
+      weight: 58,
+    ),
+  ]).animate(_likeBounce);
   bool _liked = false;
+  bool _isAdvancing = false;
 
   CommunityStory get _story => _groups[_groupIndex][_storyIndices[_groupIndex]];
 
@@ -65,6 +92,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   void _startCurrentStory() {
+    _isAdvancing = false;
+    _likeBounce.stop();
+    _likeBounce.value = 0;
     final story = _story;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.onViewed(story.id);
@@ -73,15 +103,19 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   void _onGroupChanged(int index) {
+    _progress.stop();
     setState(() {
       _groupIndex = index;
       _liked = false;
+      _isAdvancing = false;
     });
     _startCurrentStory();
   }
 
   void _next(int groupIndex) {
-    if (!mounted || groupIndex != _groupIndex) return;
+    if (!mounted || groupIndex != _groupIndex || _isAdvancing) return;
+    _isAdvancing = true;
+    _progress.stop();
     if (_storyIndices[groupIndex] + 1 < _groups[groupIndex].length) {
       setState(() {
         _storyIndices[groupIndex]++;
@@ -94,19 +128,22 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         curve: Curves.easeOut,
       );
     } else {
-      Navigator.pop(context);
+      Navigator.of(context).pop();
     }
   }
 
   void _previous(int groupIndex) {
-    if (groupIndex != _groupIndex) return;
+    if (!mounted || groupIndex != _groupIndex || _isAdvancing) return;
+    _progress.stop();
     if (_storyIndices[groupIndex] > 0) {
+      _isAdvancing = true;
       setState(() {
         _storyIndices[groupIndex]--;
         _liked = false;
       });
       _startCurrentStory();
     } else if (groupIndex > 0) {
+      _isAdvancing = true;
       _storyIndices[groupIndex - 1] = _groups[groupIndex - 1].length - 1;
       _groupController.previousPage(
         duration: const Duration(milliseconds: 220),
@@ -117,9 +154,37 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     }
   }
 
+  Future<void> _showViewers(CommunityStory story) async {
+    final viewers = await IndieStoryService.instance.fetchViewers(story);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('PENONTON CERITA Â· ${viewers.length}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            if (viewers.isEmpty) const Text('Belum ada penonton.'),
+            for (final viewer in viewers)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(backgroundImage: viewer.avatarUrl == null ? null : NetworkImage(viewer.avatarUrl!), child: viewer.avatarUrl == null ? Text(viewer.viewerName.isEmpty ? 'P' : viewer.viewerName.substring(0, 1).toUpperCase()) : null),
+                title: Text(viewer.viewerName),
+                trailing: Text('${viewer.viewedAt.hour.toString().padLeft(2, '0')}:${viewer.viewedAt.minute.toString().padLeft(2, '0')}'),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _progress.dispose();
+    _likeBounce.dispose();
     _groupController.dispose();
     super.dispose();
   }
@@ -150,7 +215,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         if (groupIndex == _groupIndex) _progress.stop();
       },
       onLongPressEnd: (_) {
-        if (groupIndex == _groupIndex) _progress.forward();
+        if (groupIndex == _groupIndex && mounted) _progress.forward();
       },
       child: Stack(
         fit: StackFit.expand,
@@ -209,7 +274,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         backgroundImage: story.avatar?.trim().isNotEmpty == true ? NetworkImage(story.avatar!) : null,
                         child: story.avatar?.trim().isNotEmpty == true
                             ? null
-                            : Text(story.userName.trim().isEmpty ? '♫' : story.userName.trim().substring(0, 1).toUpperCase()),
+                            : Text(story.userName.trim().isEmpty ? 'â™«' : story.userName.trim().substring(0, 1).toUpperCase()),
                       ),
                       const SizedBox(width: 9),
                       Expanded(
@@ -258,15 +323,43 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                     story.caption,
                     style: const TextStyle(color: Colors.white, fontSize: 15),
                   ),
+                  if (story.isOwnStory)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: ValueKey('story-viewers-${story.id}'),
+                        onPressed: () => _showViewers(story),
+                        icon: const Icon(Icons.visibility_outlined, color: Colors.white),
+                        label: Text('Dilihat oleh ${story.viewCount} orang', style: const TextStyle(color: Colors.white)),
+                      ),
+                    ),
                   Align(
                     alignment: Alignment.centerRight,
                     child: IconButton(
                       tooltip: 'Sukai cerita',
-                      onPressed: () => setState(() => _liked = !_liked),
-                      icon: Icon(
-                        _liked ? Icons.favorite : Icons.favorite_border,
-                        color: _liked ? Colors.redAccent : Colors.white,
-                        size: 30,
+                      onPressed: () {
+                        setState(() => _liked = !_liked);
+                        if (!MediaQuery.disableAnimationsOf(context)) {
+                          _likeBounce.forward(from: 0);
+                        }
+                      },
+                      icon: ScaleTransition(
+                        scale: _likeScale,
+                        child: AnimatedSwitcher(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 180),
+                          transitionBuilder: (child, animation) => FadeTransition(
+                            opacity: animation,
+                            child: ScaleTransition(scale: animation, child: child),
+                          ),
+                          child: Icon(
+                            _liked ? Icons.favorite : Icons.favorite_border,
+                            key: ValueKey(_liked),
+                            color: _liked ? Colors.redAccent : Colors.white,
+                            size: 30,
+                          ),
+                        ),
                       ),
                     ),
                   ),

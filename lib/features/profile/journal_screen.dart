@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../../shared/widgets/app_feedback_popup.dart';
 
 class JournalScreen extends StatefulWidget {
   const JournalScreen({super.key});
@@ -68,10 +69,11 @@ class _JournalScreenState extends State<JournalScreen> {
     });
     await _save();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Catatan tersimpan di perangkat ini.'),
-        ),
+      AppFeedbackPopup.success(
+        context,
+        title: 'Catatan Tersimpan',
+        message: 'Catatan tersimpan di perangkat ini.',
+        autoDismissAfter: const Duration(seconds: 2),
       );
     }
   }
@@ -80,9 +82,12 @@ class _JournalScreenState extends State<JournalScreen> {
     setState(() => _entries.removeAt(index));
     await _save();
     if (mounted) {
-      ScaffoldMessenger.of(
+      AppFeedbackPopup.info(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Catatan dihapus.')));
+        title: 'Catatan Dihapus',
+        message: 'Catatan dihapus.',
+        autoDismissAfter: const Duration(seconds: 2),
+      );
     }
   }
 

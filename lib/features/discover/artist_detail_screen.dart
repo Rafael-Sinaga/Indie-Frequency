@@ -12,6 +12,7 @@ import '../../core/services/indie_concert_service.dart';
 import '../../core/services/in_app_audio_player_service.dart';
 import '../../core/services/music_genres.dart';
 import '../profile/data/local_profile_store.dart';
+import '../../shared/widgets/app_feedback_popup.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
 import '../../shared/widgets/catalog_music_widgets.dart';
 import 'data/demo_artist_data.dart';
@@ -136,8 +137,10 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     if (!mounted) return;
     setState(() => _saved = true);
     Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${widget.name} disimpan ke $collection (demo).')),
+    AppFeedbackPopup.success(
+      context,
+      title: 'Tersimpan',
+      message: '${widget.name} disimpan ke $collection (demo).',
     );
   }
 
@@ -187,10 +190,10 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
         : Uri.parse('https://music.youtube.com/search?q=$query');
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
         mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tautan tidak dapat dibuka di perangkat ini.'),
-        ),
+      AppFeedbackPopup.error(
+        context,
+        title: 'Tautan Gagal Dibuka',
+        message: 'Tautan tidak dapat dibuka di perangkat ini.',
       );
     }
   }
@@ -273,8 +276,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                       _section(
                         'KONSER MENDATANG',
                         child: events.isEmpty
-                            ? const Text(
-                                'Belum ada konser di katalog lokal.',
+                            ? Text(
+                                'Belum ada jadwal konser mendatang untuk ${widget.name}.',
                                 style: _bodyStyle,
                               )
                             : Column(
@@ -637,6 +640,11 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                     ),
                     icon: const Icon(Icons.play_circle_outline_rounded),
                     color: AppColors.homeAccent,
+                  )
+                else
+                  const Tooltip(
+                    message: 'Pratinjau audio tidak tersedia',
+                    child: Icon(Icons.music_off_outlined, color: AppColors.homeSecondaryText, size: 20),
                   ),
               ],
             ),
@@ -752,7 +760,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
         style: const TextStyle(color: AppColors.homePrimaryText),
       ),
       subtitle: Text(
-        '${event.dateLabel} Â· ${event.venue}, ${event.location}${event.isDemoSchedule ? ' Â· contoh jadwal demo' : ''}',
+        '${event.dateLabel} Â· ${event.venue}, ${event.location}',
         style: const TextStyle(color: AppColors.homeSecondaryText),
       ),
       trailing: const Icon(Icons.chevron_right, color: AppColors.homeAccent),

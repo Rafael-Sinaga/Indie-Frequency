@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/auth/auth_gate.dart';
 import '../../core/services/indie_community_service.dart';
+import '../../shared/widgets/app_feedback_popup.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
 import '../../shared/widgets/profile_avatar.dart';
 import 'data/discover_people_data.dart';
@@ -44,13 +45,12 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final username = widget.person.username.startsWith('@')
         ? widget.person.username
         : '@${widget.person.username}';
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.homeSurface,
-        content: Text(next ? 'Sekarang mengikuti $username' : 'Berhenti mengikuti $username'),
-      ));
+    AppFeedbackPopup.info(
+      context,
+      title: next ? 'Mengikuti' : 'Berhenti Mengikuti',
+      message: next ? 'Sekarang mengikuti $username' : 'Berhenti mengikuti $username',
+      autoDismissAfter: const Duration(seconds: 2),
+    );
     await widget.onFollowChanged?.call(next);
     if (mounted) setState(() => _followCounts = _loadFollowCounts());
   }
@@ -66,11 +66,11 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         title: Text('PROFIL PENGGUNA', style: GoogleFonts.oswald(fontSize: 18, fontWeight: FontWeight.w700)),
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(context).padding.bottom + 96),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).padding.bottom + 96),
         children: [
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: AppColors.homeSurface, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.homeBorder)),
+            decoration: BoxDecoration(color: AppColors.homeSurface, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: AppColors.homePrimaryText.withValues(alpha: .045), blurRadius: 18, offset: const Offset(0, 6))]),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 _ProfileAvatar(url: person.avatarUrl, name: person.name),

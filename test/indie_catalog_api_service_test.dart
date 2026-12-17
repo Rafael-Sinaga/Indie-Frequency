@@ -204,6 +204,73 @@ void main() {
     expect(artists.single.imageUrl, 'https://cdn.deezer.test/hindia-big.jpg');
   });
 
+  test('expired Deezer CDN preview resolves to a fresh playable URL', () async {
+    final client = MockClient((request) async {
+      if (request.url.host == 'deezer.test') {
+        return _jsonResponse({
+          'data': [
+            {
+              'id': 55,
+              'title': 'Fresh Song',
+              'duration': 180,
+              'preview': 'https://cdn.test/fresh-preview.mp3',
+              'artist': {'name': 'Fresh Artist'},
+              'album': {'title': 'New EP'},
+            },
+          ],
+        });
+      }
+      return _jsonResponse({});
+    });
+    final service = IndieCatalogApiService(client: client, deezerBaseUrl: 'https://deezer.test');
+    expect(
+      await service.resolveFreshAudioUrl(
+        title: 'Fresh Song',
+        artist: 'Fresh Artist',
+        currentUrl: 'https://cdn-xyz.dzcdn.net/track.mp3?exp=1&sig=expired',
+      ),
+      'https://cdn.test/fresh-preview.mp3',
+    );
+  });
+
+  test('duplicate Jamendo and Deezer tracks keep the Deezer highlight preview', () async {
+    final client = MockClient((request) async {
+      if (request.url.host == 'jamendo.test') {
+        return _jsonResponse({
+          'results': [
+            {
+              'id': 'j-10',
+              'name': 'Chorus Track',
+              'artist_name': 'Preview Artist',
+              'album_name': 'Long Play',
+              'duration': 210,
+              'audio': 'https://prod-1.storage.jamendo.com/?trackid=10&format=mp32',
+            },
+          ],
+        });
+      }
+      if (request.url.host == 'deezer.test' && request.url.path.endsWith('/search/track')) {
+        return _jsonResponse({
+          'data': [
+            {
+              'id': 10,
+              'title': 'Chorus Track',
+              'duration': 210,
+              'preview': 'https://cdn.test/chorus.mp3',
+              'artist': {'name': 'Preview Artist'},
+              'album': {'title': 'Long Play'},
+            },
+          ],
+        });
+      }
+      return _jsonResponse({});
+    });
+    final result = await _service(client).searchCatalog('Chorus Track Preview Artist');
+    final track = result.tracks.single;
+    expect(track.source, 'Deezer');
+    expect(track.audioUrl, 'https://cdn.test/chorus.mp3');
+  });
+
   test('Wikipedia enrichment supplies artist biography and image and generic names are excluded', () async {
     final client = MockClient((request) async {
       if (request.url.host == 'jamendo.test') return _jsonResponse({'results': []});

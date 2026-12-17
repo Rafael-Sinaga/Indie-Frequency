@@ -29,7 +29,7 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
   late DateTime _visibleMonth;
   DateTime? _selectedDate;
   List<ConcertEvent> _concerts = const [];
-  bool _showAllUpcoming = false;
+  bool _showAllUpcoming = true;
   bool _loading = true;
 
   @override
@@ -39,25 +39,25 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
     _concerts = List<ConcertEvent>.of(liveConcerts);
     final upcoming = _upcomingEvents(today)
       ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
-    _selectedDate = upcoming.isEmpty
-        ? null
-        : _dateOnly(upcoming.first.dateTime);
-    final initialDate = _selectedDate ?? today;
+    _selectedDate = null;
+    final initialDate = upcoming.isEmpty ? today : upcoming.first.dateTime;
     _visibleMonth = DateTime(initialDate.year, initialDate.month);
     _loadConcerts();
   }
 
   Future<void> _loadConcerts({bool forceRefresh = false}) async {
-    final concerts = await IndieConcertService.instance.fetchConcerts(forceRefresh: forceRefresh);
+    final service = IndieConcertService.instance;
+    final concerts = await service.fetchConcerts(forceRefresh: forceRefresh);
+    debugPrint('Concerts init: Supabase events=${service.lastSupabaseEventCount}');
     if (!mounted) return;
     final upcoming = concerts.where((event) => !_dateOnly(event.dateTime).isBefore(_dateOnly(DateTime.now()))).toList()
       ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
     setState(() {
       _concerts = List.unmodifiable(upcoming);
       _loading = false;
-      _showAllUpcoming = false;
-      _selectedDate = upcoming.isEmpty ? null : _dateOnly(upcoming.first.dateTime);
-      final initialDate = _selectedDate ?? _dateOnly(DateTime.now());
+      _showAllUpcoming = true;
+      _selectedDate = null;
+      final initialDate = upcoming.isEmpty ? _dateOnly(DateTime.now()) : upcoming.first.dateTime;
       _visibleMonth = DateTime(initialDate.year, initialDate.month);
     });
   }
@@ -146,6 +146,7 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                     'Temui musisi independen di panggung dekatmu.',
                     style: _body(14, AppColors.homeSecondaryText),
                   ),
+                  const SizedBox(height: 14),
                   if (events.any((event) => event.isDemoSchedule)) ...[
                     const SizedBox(height: 6),
                     Text(
@@ -162,7 +163,7 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                   if (_loading)
                     const CatalogLoadingState()
                   else if (_upcomingEvents().isEmpty)
-                    const CatalogEmptyState(title: 'Belum Ada Jadwal Konser')
+                    const CatalogEmptyState(title: 'Belum ada jadwal konser mendatang')
                   else
                     const SizedBox.shrink(),
                   const SizedBox(height: 10),
@@ -175,11 +176,15 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: DropdownButtonHideUnderline(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(color: AppColors.homeSurface, borderRadius: BorderRadius.circular(999), border: Border.all(color: AppColors.homeBorder)),
+                          child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             value: _genre,
                             isExpanded: true,
                             dropdownColor: AppColors.homeSurface,
+                            borderRadius: BorderRadius.circular(18),
                             style: _body(13, AppColors.homePrimaryText),
                             items:
                                 [
@@ -196,6 +201,7 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                             onChanged: (value) => _filtersChanged(
                               () => _genre = value ?? 'Semua genre',
                             ),
+                          ),
                           ),
                         ),
                       ),
@@ -307,7 +313,9 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
             ),
             SliverToBoxAdapter(
               child: SizedBox(
-                height: MediaQuery.of(context).padding.bottom + 96,
+                // Shell chrome: 82 px nav + up to 104 px mini player + safe
+                // area and a 28 px reading/tap margin.
+                height: MediaQuery.viewPaddingOf(context).bottom + 82 + 104 + 28,
               ),
             ),
           ],
@@ -672,8 +680,8 @@ class _ConcertDetailsScreenState extends State<ConcertDetailsScreen> {
             ),
             _EventInfo(
               icon: Icons.confirmation_number_outlined,
-              title: event.hasTicketPrice ? 'Tiket mulai ${formatRupiah(event.price)}' : 'Harga tiket belum tersedia',
-              detail: event.hasTicketPrice ? 'Harga per tiket pada data acara' : 'Informasi harga belum tersedia dari sumber acara.',
+              title: event.hasTicketPrice ? 'Tiket mulai ${formatRupiah(event.price)}' : 'Harga sumber belum tersedia',
+              detail: event.hasTicketPrice ? 'Harga per tiket pada data acara' : 'Checkout demo memakai harga contoh ${formatRupiah(event.effectiveDemoPrice)}; bukan harga dari penyelenggara.',
             ),
             const SizedBox(height: 18),
             Text(
@@ -769,9 +777,9 @@ class _ConcertDetailsScreenState extends State<ConcertDetailsScreen> {
                 ],
               ),
             const SizedBox(height: 22),
-            if (event.hasTicketPrice) _PrimaryButton(
+            _PrimaryButton(
               key: const ValueKey('concert-buy-ticket'),
-              label: 'PILIH TIKET  \u00B7  ${formatRupiah(event.price)}',
+              label: 'PILIH TIKET  \u00B7  ${formatRupiah(event.effectiveDemoPrice)}${event.hasTicketPrice ? '' : ' (DEMO)'}',
               onTap: () {
                 if (!requireAuthPrompt(
                   context,
@@ -804,9 +812,9 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     final event = concertById(widget.concertId);
-    if (event == null || !event.hasTicketPrice) return _UnknownConcert(onBack: () => context.pop());
+    if (event == null) return _UnknownConcert(onBack: () => context.pop());
     final maxCount = event.maxTicketsPerUser.clamp(2, 5);
-    final subtotal = event.price * _count;
+    final subtotal = event.effectiveDemoPrice * _count;
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
       appBar: _appBar(context, 'PILIH TIKET'),
@@ -1116,109 +1124,61 @@ class _ConcertListCard extends StatelessWidget {
   Widget build(BuildContext context) => AppPressScale(
     child: Material(
       color: AppColors.homeSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.homeBorder),
-      ),
+      elevation: 2,
+      shadowColor: AppColors.homePrimaryText.withValues(alpha: .08),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         key: ValueKey('concert-event-${event.id}'),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            width: double.infinity,
-            height: 190,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ConcertEventPoster(event: event),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: [0.28, 1],
-                      colors: [Color(0x00F3EAE3), Color(0xEAF3EAE3)],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.homeBackground.withValues(alpha: 0.78),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: _Eyebrow(event.dateLabel),
-                  ),
-                ),
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  bottom: 12,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              event.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.oswald(
-                                fontSize: 22,
-                                height: 27 / 22,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.homePrimaryText,
-                              ),
-                            ),
-                            Text(
-                              '${event.artist} \u2022 ${event.venue}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _body(11, AppColors.homePrimaryText),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              event.hasTicketPrice ? 'Mulai ${formatRupiah(event.price)}' : 'Harga belum tersedia',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _body(
-                                12,
-                                AppColors.homeAccent,
-                                weight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(
-                        Icons.arrow_forward_rounded,
-                        color: AppColors.homeAccent,
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Container(
+              width: 68,
+              height: 78,
+              decoration: BoxDecoration(
+                color: AppColors.homeAccent.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text('${event.dateTime.day}', style: _display(30).copyWith(color: AppColors.homeAccent, height: 1)),
+                Text(_monthShort(event.dateTime.month).toUpperCase(), style: _body(10, AppColors.homeAccent, weight: FontWeight.w700)),
+              ]),
             ),
-          ),
+            const SizedBox(width: 14),
+            Container(width: 1, height: 76, color: AppColors.homeBorder),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(event.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _display(21)),
+              const SizedBox(height: 5),
+              Row(children: [
+                const Icon(Icons.location_on_outlined, size: 15, color: AppColors.homeSecondaryText),
+                const SizedBox(width: 4),
+                Expanded(child: Text('${event.venue} · ${event.artist}', maxLines: 1, overflow: TextOverflow.ellipsis, style: _body(11, AppColors.homeSecondaryText))),
+              ]),
+              const SizedBox(height: 9),
+              Wrap(spacing: 6, runSpacing: 5, children: [
+                _ticketTag(event.genre),
+                _ticketTag(event.isDemoSchedule ? 'DEMO' : event.hasTicketPrice ? 'MULAI ${formatRupiah(event.price)}' : 'INFO TIKET'),
+              ]),
+            ])),
+            const SizedBox(width: 6),
+            const Icon(Icons.arrow_forward_rounded, color: AppColors.homeAccent, size: 18),
+          ]),
         ),
       ),
     ),
   );
 }
 
+String _monthShort(int month) => const ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][month - 1];
+
+Widget _ticketTag(String label) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+  decoration: BoxDecoration(color: AppColors.homeBackground, borderRadius: BorderRadius.circular(999)),
+  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _body(9, AppColors.homeAccent, weight: FontWeight.w700)),
+);
 class _ConcertSearch extends StatelessWidget {
   const _ConcertSearch({required this.controller, required this.onChanged});
   final TextEditingController controller;
@@ -1370,3 +1330,4 @@ TextStyle _body(
   FontWeight weight = FontWeight.w400,
 }) =>
     GoogleFonts.spaceGrotesk(fontSize: size, color: color, fontWeight: weight);
+

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'indie_catalog_api_service.dart';
 import '../../features/community/data/community_feed_data.dart';
 import '../supabase/supabase_service.dart';
 import 'taste_recommendation_service.dart';
@@ -104,12 +105,15 @@ class IndieCommunityService {
     }
   }
 
-  Future<List<CommunityPost>> fetchPosts() async {
+  Future<List<CommunityPost>> fetchPosts({String? ownerId}) async {
     final client = _client;
     if (client == null) return const [];
     try {
-      final rows = await client.from('community_posts').select('*')
-          .order('created_at', ascending: false).limit(100);
+      final rows = ownerId == null
+          ? await client.from('community_posts').select('*')
+              .order('created_at', ascending: false).limit(100)
+          : await client.from('community_posts').select('*')
+              .eq('user_id', ownerId).order('created_at', ascending: false);
       final maps = rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
       final authorIds = maps.map(_authorId).where((id) => id.isNotEmpty).toSet().toList();
       final profiles = <String, Map<String, dynamic>>{};
@@ -133,18 +137,34 @@ class IndieCommunityService {
     }
   }
 
-  Future<bool> createPost(String content, {String? trackTitle, String? artistName}) async {
+  Future<bool> createPost(String content, {String? trackTitle, String? artistName, IndieCatalogTrack? track}) async {
     final client = _client;
     final user = client?.auth.currentUser;
     final text = content.trim();
     if (client == null || user == null || text.isEmpty) return false;
     try {
-      await client.from('community_posts').insert({
+      final attachment = track;
+      final postContent = attachment != null
+          ? '$text\n\n♫ ${attachment.title} · ${attachment.artistName}'
+          : trackTitle?.trim().isNotEmpty == true
+              ? '$text\n\n♫ ${trackTitle!.trim()}${artistName?.trim().isNotEmpty == true ? ' · ${artistName!.trim()}' : ''}'
+              : text;
+      final row = <String, dynamic>{
         'user_id': user.id,
-        'content': trackTitle?.trim().isNotEmpty == true
-            ? '$text\n\n♫ ${trackTitle!.trim()}${artistName?.trim().isNotEmpty == true ? ' · ${artistName!.trim()}' : ''}'
-            : text,
-      });
+        'content': postContent,
+      };
+      if (attachment != null) {
+        row.addAll({
+          'track_id': attachment.id,
+          'track_title': attachment.title,
+          'artist_name': attachment.artistName,
+          'cover_url': attachment.artworkUrl,
+          'audio_url': attachment.audioUrl,
+        });
+      }
+      // Never report a music post as published after dropping its attachment
+      // metadata: that makes it render as plain text on the next feed fetch.
+      await client.from('community_posts').insert(row);
       return true;
     } catch (error) {
       debugPrint('Community post could not be published: $error');
@@ -189,10 +209,10 @@ class IndieCommunityService {
       'collection' => CommunityPostKind.collection,
       _ => CommunityPostKind.thought,
     };
-    final trackTitle = _nullable(row['track_title'] ?? row['media_title']);
-    final artistName = _nullable(row['artist_name']);
+    final trackTitle = _nullable(row['track_title'] ?? row['trackTitle'] ?? row['media_title']);
+    final artistName = _nullable(row['artist_name'] ?? row['artistName']);
     final image = _remoteUrl(row['image_url'] ?? row['media_url'] ?? row['poster_url']);
-    final cover = _remoteUrl(row['cover_url'] ?? row['artwork_url'] ?? image);
+    final cover = _remoteUrl(row['cover_url'] ?? row['coverUrl'] ?? row['artwork_url'] ?? row['artworkUrl'] ?? image);
     final hasAttachment = trackTitle != null || row['collection_name'] != null;
     final attachment = hasAttachment
         ? CommunityPostAttachment(
@@ -201,7 +221,8 @@ class IndieCommunityService {
             subtitle: _string(artistName ?? row['subtitle']),
             meta: _string(row['meta']),
             coverAsset: cover,
-            trackId: _nullable(row['track_id']),
+            trackId: _nullable(row['track_id'] ?? row['trackId']),
+            audioUrl: _nullable(row['audio_url'] ?? row['audioUrl'] ?? row['preview_url'] ?? row['previewUrl']),
           )
         : null;
     final post = CommunityPost(
@@ -220,7 +241,9 @@ class IndieCommunityService {
       likes: _int(row['likes_count'] ?? row['likes']),
       comments: _int(row['comments_count'] ?? row['comments']),
       attachment: attachment,
-      trackId: _nullable(row['track_id']),
+      trackId: _nullable(row['track_id'] ?? row['trackId']),
+      audioUrl: _nullable(row['audio_url'] ?? row['audioUrl'] ?? row['preview_url'] ?? row['previewUrl']),
+      ownerId: _nullable(row['user_id'] ?? row['author_id'] ?? row['profile_id']),
     );
     return _MappedCommunityPost(post, timestamp ?? DateTime.fromMillisecondsSinceEpoch(0));
   }

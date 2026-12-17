@@ -16,7 +16,9 @@ import '../../core/services/indie_community_service.dart';
 import '../../core/services/music_genres.dart';
 import '../../core/services/taste_recommendation_service.dart';
 import '../../core/supabase/supabase_service.dart';
+import '../../shared/widgets/app_feedback_popup.dart';
 import '../../shared/widgets/app_search_field.dart';
+import '../../shared/widgets/app_skeleton.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
 import '../../shared/widgets/catalog_music_widgets.dart';
 import '../../shared/widgets/editorial_refresh_wrapper.dart';
@@ -26,6 +28,7 @@ import 'data/demo_artist_data.dart';
 import 'data/discover_people_data.dart';
 import 'widgets/shared_taste_badges.dart';
 import 'data/genre_spotlight_selection.dart';
+import 'data/track_diversification.dart';
 
 const _discoverGenreQueries = <(String, String, String)>[
   ('Indie', 'Rilisan independen lintas bunyi', 'indie'),
@@ -216,9 +219,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
+                20,
                 AppSpacing.sm,
-                AppSpacing.md,
+                20,
                 AppSpacing.xs,
               ),
               child: _DiscoverCategoryTabs(
@@ -230,7 +233,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ),
             ),
             Expanded(
-              child: Stack(
+              child: ValueListenableBuilder<TrackItem?>(
+                valueListenable:
+                    InAppAudioPlayerService.instance.activeTrackNotifier,
+                builder: (context, activeTrack, _) {
+                  final hasActiveTrack =
+                      activeTrack != null;
+                  return Stack(
                 fit: StackFit.expand,
                 children: [
                   _categoryLayer(
@@ -239,6 +248,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       controller: _searchController,
                       focusNode: _searchFocusNode,
                       catalog: _catalog,
+                      hasActiveTrack: hasActiveTrack,
                       resultQuery: _loadedCatalogQuery,
                       genrePicks: _genrePicks,
                       genreCounts: _genreCounts,
@@ -273,6 +283,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   _categoryLayer(
                     1,
                     _DiscoverPeopleFeed(
+                      hasActiveTrack: hasActiveTrack,
                       refreshVersion: _peopleRefreshVersion,
                       refreshing: _isRefreshing && _selectedCategory == 1,
                       onRefresh: () => _refreshCategory(1),
@@ -281,6 +292,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     ),
                   ),
                 ],
+                  );
+                },
               ),
             ),
           ],
@@ -457,8 +470,8 @@ class _DiscoverRefreshScrollState extends State<_DiscoverRefreshScroll> {
               ),
               liveRegion: true,
               label: _refreshing && isCurrentRefresh
-                  ? 'Menyegarkan Discover'
-                  : 'Discover diperbarui',
+                  ? 'Menyegarkan Jelajah'
+                  : 'Jelajah diperbarui',
               child: Center(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -572,14 +585,12 @@ class _DiscoverCategoryTabs extends StatelessWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: selectedIndex == index
-                            ? AppColors.homeAccent.withValues(alpha: .12)
+                            ? AppColors.homeAccent
                             : AppColors.homeSurface,
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: selectedIndex == index
-                              ? AppColors.homeAccent
-                              : AppColors.homeBorder,
-                        ),
+                        boxShadow: selectedIndex == index
+                            ? [BoxShadow(color: AppColors.homeAccent.withValues(alpha: .16), blurRadius: 12, offset: const Offset(0, 3))]
+                            : null,
                       ),
                       child: AnimatedDefaultTextStyle(
                         duration: AppMotion.stateDuration,
@@ -590,7 +601,7 @@ class _DiscoverCategoryTabs extends StatelessWidget {
                               ? FontWeight.w700
                               : FontWeight.w500,
                           color: selectedIndex == index
-                              ? AppColors.homeAccent
+                              ? AppColors.homeBackground
                               : AppColors.homeSecondaryText,
                         ),
                         child: Text(_labels[index]),
@@ -612,6 +623,7 @@ class _MusicDiscoverFeed extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.catalog,
+    required this.hasActiveTrack,
     required this.resultQuery,
     required this.genrePicks,
     required this.genreCounts,
@@ -630,6 +642,7 @@ class _MusicDiscoverFeed extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final IndieCatalogSnapshot catalog;
+  final bool hasActiveTrack;
   final String resultQuery;
   final Map<String, IndieCatalogTrack?> genrePicks;
   final Map<String, int> genreCounts;
@@ -646,6 +659,13 @@ class _MusicDiscoverFeed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // AppBottomNav uses a 66 px capsule plus 16 px bottom margin. The mini
+    // player is content-sized (roughly 100 px including its outer margin).
+    // Keep the system safe area separate because the shell extends its body.
+    final bottomScrollClearance = MediaQuery.viewPaddingOf(context).bottom +
+        82.0 +
+        (hasActiveTrack ? 104.0 : 0.0) +
+        28.0;
     return _DiscoverRefreshScroll(
       categoryIndex: 0,
       refreshing: refreshing,
@@ -656,11 +676,11 @@ class _MusicDiscoverFeed extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.md,
-          AppSpacing.md,
-          AppSpacing.lg,
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          bottomScrollClearance,
         ),
         children: [
           _DiscoverMasthead(),
@@ -723,6 +743,7 @@ class _MusicDiscoverFeed extends StatelessWidget {
 
 class _DiscoverPeopleFeed extends StatefulWidget {
   const _DiscoverPeopleFeed({
+    required this.hasActiveTrack,
     required this.refreshVersion,
     required this.refreshing,
     required this.onRefresh,
@@ -730,6 +751,7 @@ class _DiscoverPeopleFeed extends StatefulWidget {
     required this.currentUser,
   });
 
+  final bool hasActiveTrack;
   final int refreshVersion;
   final bool refreshing;
   final Future<void> Function() onRefresh;
@@ -770,13 +792,12 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
       }
     });
     final username = person.username.startsWith('@') ? person.username : '@${person.username}';
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.homeSurface,
-        content: Text(next ? 'Sekarang mengikuti $username' : 'Berhenti mengikuti $username'),
-      ));
+    AppFeedbackPopup.info(
+      context,
+      title: next ? 'Mengikuti' : 'Berhenti Mengikuti',
+      message: next ? 'Sekarang mengikuti $username' : 'Berhenti mengikuti $username',
+      autoDismissAfter: const Duration(seconds: 2),
+    );
     await LocalProfileStore().setCommunityPersonFollowed(
       person.username,
       followed: next,
@@ -865,11 +886,11 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
           AppSpacing.md,
           AppSpacing.md,
-          AppSpacing.lg,
+          AppSpacing.lg + (widget.hasActiveTrack ? 88.0 : 0.0),
         ),
         children: [
           Row(
@@ -1831,7 +1852,7 @@ class _DiscoverFilterSheetState extends State<_DiscoverFilterSheet> {
   );
 }
 
-class _MusicSearchResults extends StatelessWidget {
+class _MusicSearchResults extends StatefulWidget {
   const _MusicSearchResults({
     required this.query,
     required this.selectedGenres,
@@ -1847,8 +1868,26 @@ class _MusicSearchResults extends StatelessWidget {
   final bool loading;
 
   @override
+  State<_MusicSearchResults> createState() => _MusicSearchResultsState();
+}
+
+class _MusicSearchResultsState extends State<_MusicSearchResults> {
+  String _resultSignature = '';
+  int _additionalPages = 0;
+
+  @override
   Widget build(BuildContext context) {
+    final query = widget.query;
+    final selectedGenres = widget.selectedGenres;
+    final artists = widget.artists;
+    final tracks = widget.tracks;
+    final loading = widget.loading;
     final key = query.trim().toLowerCase();
+    final signature = '$key|${selectedGenres.toList()..sort()}|${tracks.map((track) => track.id).join(',')}';
+    if (_resultSignature != signature) {
+      _resultSignature = signature;
+      _additionalPages = 0;
+    }
     final genreNames = supportedMusicGenres.map((genre) => genre.toLowerCase()).toSet();
     final seenArtists = <String>{};
     final artistArtwork = <String, String>{};
@@ -1874,7 +1913,7 @@ class _MusicSearchResults extends StatelessWidget {
           (artist.location?.toLowerCase().contains(key) ?? false);
       return matchesQuery && matchesGenre(normalizeCatalogGenre(artist.genre));
     }).toList(growable: false);
-    final visibleTracks = tracks.where((track) {
+    final matchingTracks = tracks.where((track) {
       final matchesQuery = key.isEmpty ||
           track.title.toLowerCase().contains(key) ||
           track.artistName.toLowerCase().contains(key) ||
@@ -1882,9 +1921,16 @@ class _MusicSearchResults extends StatelessWidget {
           track.genre.toLowerCase().contains(key);
       return matchesQuery && matchesGenre(track.genre);
     }).toList(growable: false);
+    final diversifiedTracks = interleaveTracksByArtist(matchingTracks);
+    final initialTracks = initialTrackPage(diversifiedTracks, limit: 6);
+    final initialIds = initialTracks.map((track) => track.id).toSet();
+    final extraTracks = diversifiedTracks
+        .where((track) => !initialIds.contains(track.id))
+        .take(_additionalPages * 6);
+    final visibleTracks = [...initialTracks, ...extraTracks];
 
     if (loading) {
-      return const CatalogLoadingState();
+      return const _MusicSearchSkeleton();
     }
     if (visibleArtists.isEmpty && visibleTracks.isEmpty) {
       return CatalogEmptyState(
@@ -1904,6 +1950,7 @@ class _MusicSearchResults extends StatelessWidget {
             height: 214,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
               itemCount: visibleArtists.length,
               separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
               itemBuilder: (context, index) {
@@ -1931,12 +1978,15 @@ class _MusicSearchResults extends StatelessWidget {
             height: 220,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
               itemCount: visibleTracks.take(8).length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
                 final track = visibleTracks[index];
                 final genre = normalizeCatalogGenre(track.genre);
-                return SizedBox(
+                return AppPressScale(
+                  key: ValueKey('discover-release-press-${track.id}'),
+                  child: SizedBox(
                   width: 164,
                   child: Material(
                     color: const Color(0xFFFFFDF9),
@@ -1969,6 +2019,7 @@ class _MusicSearchResults extends StatelessWidget {
                     ]),
                     ),
                   ),
+                  ),
                 );
               },
             ),
@@ -1976,24 +2027,147 @@ class _MusicSearchResults extends StatelessWidget {
           const SizedBox(height: 20),
           Text('LAGU & RILISAN', style: _sectionHeadingStyle(fontSize: 18)),
           const SizedBox(height: 6),
-          for (final track in visibleTracks)
-            CatalogTrackTile(
-              key: ValueKey('discover-track-${track.id}'),
-              title: track.title,
-              artist: track.artistName,
-              album: track.albumName,
-              artworkUrl: track.artworkUrl,
-              artistImageUrl: track.artistImageUrl,
-              audioUrl: track.audioUrl,
-              duration: track.duration,
-              source: track.source,
-              onTap: () => _openArtistDetail(context, track.artistName, normalizeCatalogGenre(track.genre)),
-              textFreeArtworkFallback: true,
+          ...List.generate(visibleTracks.length, (index) {
+            final track = visibleTracks[index];
+            return _StaggeredEntrance(
+              key: ValueKey('discover-stagger-${track.id}'),
+              index: index,
+              child: AppPressScale(
+                child: CatalogTrackTile(
+                  key: ValueKey('discover-track-${track.id}'),
+                  title: track.title,
+                  artist: track.artistName,
+                  album: track.albumName,
+                  artworkUrl: track.artworkUrl,
+                  artistImageUrl: track.artistImageUrl,
+                  audioUrl: track.audioUrl,
+                  duration: track.duration,
+                  source: track.source,
+                  onTap: () => _openArtistDetail(context, track.artistName, normalizeCatalogGenre(track.genre)),
+                  textFreeArtworkFallback: true,
+                ),
+              ),
+            );
+          }),
+          if (visibleTracks.length < matchingTracks.length) ...[
+            const SizedBox(height: 14),
+            Center(
+              child: OutlinedButton(
+                key: const ValueKey('discover-load-more-tracks'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.homeAccent,
+                  side: BorderSide(color: AppColors.homeAccent.withValues(alpha: .45)),
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                  shape: const StadiumBorder(),
+                  backgroundColor: AppColors.homeSurface,
+                ),
+                onPressed: () => setState(() => _additionalPages++),
+                child: const Text('Tampilkan lebih banyak'),
+              ),
             ),
+          ],
         ],
       ],
     );
   }
+}
+
+class _MusicSearchSkeleton extends StatelessWidget {
+  const _MusicSearchSkeleton();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const AppSkeleton(width: 170, height: 18, borderRadius: 6),
+      const SizedBox(height: 14),
+      for (var index = 0; index < 4; index++) ...[
+        if (index > 0) const SizedBox(height: 14),
+        const Row(
+          children: [
+            AppSkeleton(width: 52, height: 52, borderRadius: 8),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppSkeleton(width: 156, height: 13, borderRadius: 5),
+                  SizedBox(height: 8),
+                  AppSkeleton(width: 108, height: 11, borderRadius: 5),
+                ],
+              ),
+            ),
+            AppSkeleton(width: 32, height: 32, borderRadius: 16),
+          ],
+        ),
+      ],
+    ],
+  );
+}
+
+class _StaggeredEntrance extends StatefulWidget {
+  const _StaggeredEntrance({
+    super.key,
+    required this.index,
+    required this.child,
+  });
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<_StaggeredEntrance> createState() => _StaggeredEntranceState();
+}
+
+class _StaggeredEntranceState extends State<_StaggeredEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  );
+  late final Animation<double> _entrance = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+  Timer? _delay;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+      return;
+    }
+    _delay = Timer(
+      Duration(milliseconds: widget.index.clamp(0, 6).toInt() * 40),
+      () {
+        if (mounted) _controller.forward();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _entrance,
+    child: widget.child,
+    builder: (context, child) => Opacity(
+      opacity: _entrance.value,
+      child: Transform.translate(
+        offset: Offset(0, 8 * (1 - _entrance.value)),
+        child: child,
+      ),
+    ),
+  );
 }
 
 class _GenreSpotlights extends StatelessWidget {
@@ -2026,6 +2200,7 @@ class _GenreSpotlights extends StatelessWidget {
         height: 166,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
           itemCount: _discoverGenreQueries.length,
           separatorBuilder: (_, _) => const SizedBox(width: 10),
           itemBuilder: (context, index) {

@@ -22,6 +22,34 @@
 
 # Changelog
 
+## 2026-12-12 Discover clearance and floating mini-player
+
+- Discover Music and ORANG feeds add 88 dp of bottom scroll clearance while a catalog track is active.
+- The mini-player now renders as a rounded warm editorial card with a subtle border and shadow. Playing previews show an animated three-bar equalizer beside the `PRATINJAU 30 DTK` badge; transport, seek, Like/Save, and dismiss controls remain in place.
+- Added widget coverage for active-track clearance, preview label and timer, and existing playback, preference, and dismiss controls.
+- Validation: `flutter analyze --no-pub` reports 0 errors and four informational web interop notices; `flutter test` passes all 108 tests.
+
+## 2026-12-12 Flutter Web MP3 source fallback
+
+- Extensionless Jamendo `format=mp32` streams and Deezer MP3 previews now pass `audio/mpeg` to `UrlSource` for browser playback.
+- A failed source load now triggers one fresh catalog lookup and retry, preferring a Deezer preview. Duplicate catalog tracks also retain the Deezer preview URL ahead of an extensionless Jamendo stream.
+- Added PlatformException retry/MIME assertions and duplicate-track preview-priority coverage.
+- Validation: `flutter analyze --no-pub` reports zero errors and four informational web interop notices; `flutter test` passes all 107 tests.
+
+## 2026-12-12 consistent audio preview and URL recovery
+
+- The shared player now displays and enforces a 30-second preview window. It seeks into full-length audio at a 30 percent highlight offset clamped between 25 seconds and 35 seconds before the end; short Deezer/iTunes clips start at zero based on decoded source duration.
+- Missing, invalid, or expired Deezer CDN preview URLs are resolved through a fresh catalog lookup. Playback retries once after a load failure, exposes an observable error, and shows a short SnackBar when no preview works. Catalog and artist release controls indicate unavailable previews.
+- Added coverage for preview offset boundaries, pre-cut and full-length playback, automatic stop, expired URL resolution, retry, and unavailable audio.
+- Validation: `flutter analyze --no-pub` reports zero errors and four existing informational web interop notices; `flutter test` passes all 107 tests.
+
+## 2026-12-12 artist concert authenticity and demo checkout
+
+- Artist Detail now uses upcoming MusicBrainz artist-search results and Supabase rows with an exact artist/lineup match. Demo schedules, past events, and unrelated artists are excluded; empty results name the artist.
+- Matching events are registered for detail routing. Events without a source price can exercise local demo checkout at a labeled Rp150,000 example price. Existing verification, duplicate lock, and QR bundle behavior remains local demo behavior.
+- Added concert query regressions for empty, historical, unrelated, demo, matching lineup, registration, and fallback price behavior.
+- Validation: `flutter analyze --no-pub` reports zero errors and four existing informational `dart:html` notices; `flutter test` passes all 102 tests.
+
 ## 2026-12-11 Deezer and Wikipedia artist search enrichment
 
 - Added a conditional web JSONP client for Deezer search while native platforms use direct HTTP. Search merges Deezer artists, cover art, and playable track previews; browser searches skip iTunes requests.
@@ -220,3 +248,48 @@
 - Added unit/widget coverage for booking caps, CAPTCHA gate, both lock rules, and QR bundle shape.
 - Boundary: the client best-effort checks/inserts `concert_tickets` when that optional table exists; there is no deployed ticket schema, atomic issuance function, or server-side Turnstile verifier in this project. Local verification and locks remain demo safeguards; checkout does not take payment or create valid admission tickets. No database schema or RLS changes were made.
 - Validation: `flutter analyze --no-pub` reports 0 errors (2 web interop lint infos); all 81 tests pass.
+# 2026-12-15 — Bandsintown concerts, save feedback, and diagnostics
+
+- Concerts now query Bandsintown for followed and catalog artists with bounded concurrency, a five-minute session cache, a Flutter Web JSONP fallback, and parsing for event, venue, lineup, and ticket-offer links. Optional Ticketmaster, MusicBrainz, and Supabase events are merged; missing or rejected API access shows diagnostics. Bandsintown multi-artist access may require authorization.
+- Profile save feedback uses the root navigator and is awaited before the edit route closes; local profile data remains saved when cloud sync fails. Empty favorite genres now produce a warning.
+- Added Bandsintown parsing/request and profile preference save tests; the concert empty state explicitly says there are no upcoming schedules.
+
+
+## 2026-12-15 Supabase concerts and profile save feedback
+
+- Concert schedule loading now relies on Supabase `concerts`; event submissions insert established table fields and remain session-only with a warning when the backend is not available. Added required-field, date, venue, Indonesia location, and non-negative Rupiah price validation.
+- Profile saves retain local changes when cloud sync fails and show root-navigator feedback before closing the editor.
+- Validation: `flutter analyze` completes with 0 errors/warnings and four existing informational web interop notices; `flutter test` passes all 118 tests.
+
+## 2026-12-15 Home, Discover, stories, and concert fallback
+
+- Home's featured carousel auto-advances and pauses during pointer interaction. Discover music results interleave artists and load eight additional tracks per request.
+- Added shared community stories to Home and Community, with local 24-hour persistence, expiry cleanup, view deduplication, and optional Supabase metadata/view sync. Story images remain local because no Storage bucket contract is configured.
+- Removed the concert submission flow. Empty Supabase schedules now use clearly labeled, date-relative illustrative Indonesian indie examples.
+- Added focused story, track pagination, and carousel tests. Validation: `flutter analyze` reports no issues and `flutter test` passes all 125 tests.
+
+## 2026-12-15 Story canvas and community music cards
+
+- Replaced the Story input sheet with visual source selection and a full-screen 9:16 canvas. Gallery/camera and catalog-song sources open the preview, where floating text and a playable music sticker can be added before sharing.
+- Routed Story viewing through the root navigator so it covers the app shell. Preserved progress, close, tap/hold navigation, viewer list, and reaction controls.
+- Community post composer now searches the music catalog and attaches complete track metadata. Composer and feed cards use the shared preview player; vinyl rotation and waveform animate only during playback. If Supabase lacks attachment columns, the text post still publishes and the full card stays available in the local session feed.
+- Validation: `flutter analyze` reports no issues; `flutter test` passes all 129 tests, including source/canvas, root viewer, catalog selection, and playback card checks.
+
+## 2026-12-17 Profile music identity
+
+- Expanded Profile with a tinted identity header, symmetric post/follower/following stats, concise genre pills, and a pinned playable anthem sourced from the latest music post with a local saved-track fallback.
+- Added animated Profile tabs for user posts, locally saved music, and concert discovery. User posts are filtered from the existing `community_posts` table; no new Supabase columns or tables are required. Like history and concert bookmarks remain unavailable.
+- Validation: targeted `flutter analyze --no-pub` reports no issues.
+
+## 2026-12-17 Edit Profile music preferences
+
+- Replaced the hardcoded favorite-artist choices with debounced results from the existing music catalog service, including artist avatars, loading skeletons, removable selections, and a six-artist limit.
+- Expanded canonical genre/vibe choices and added a filter, animated selection chips, grouped rounded form sections, a bio character counter, and a sticky save button with loading feedback.
+- Selected artists continue syncing through the existing `profiles.followed_artists` column; no schema changes are required.
+- Validation: targeted `flutter analyze --no-pub` reports no issues.
+
+## 2026-12-17 Home editorial refresh
+
+- Added a local-time greeting, Discover shortcut, animated Quick Vibe pills that filter already-loaded catalog/community data, and a peeking hero carousel with its existing auto-scroll behavior.
+- Varied Home sections with square playable release covers, an artist spotlight, date-ticket concert rows, shimmer loading, staggered entrances, and dynamic mini-player scroll clearance. Preview controls follow actual player state.
+- Validation: `flutter analyze --no-pub lib/features/home/screens/home_screen.dart` reports no issues.
