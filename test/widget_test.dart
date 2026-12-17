@@ -1324,7 +1324,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Discover music list paginates diversified results from eight tracks', (tester) async {
+  testWidgets('Discover music list paginates diversified results from six tracks', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.resetPhysicalSize);
@@ -1335,14 +1335,14 @@ void main() {
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
     Finder trackTiles() => find.byWidgetPredicate((widget) => widget.key is ValueKey<String> && (widget.key as ValueKey<String>).value.startsWith('discover-track-'));
-    expect(trackTiles(), findsNWidgets(8));
+    expect(trackTiles(), findsNWidgets(6));
     final loadMore = find.byKey(const ValueKey('discover-load-more-tracks'));
     await tester.drag(find.byKey(const PageStorageKey<String>('discover-music-scroll')), const Offset(0, -1700));
     await tester.pumpAndSettle();
     tester.widget<OutlinedButton>(loadMore).onPressed!.call();
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
-    expect(trackTiles(), findsNWidgets(16));
+    expect(trackTiles(), findsNWidgets(12));
     expect(tester.takeException(), isNull);
   });
 
