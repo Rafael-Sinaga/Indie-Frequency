@@ -60,5 +60,4 @@ class IndieFrequencyApp extends StatelessWidget {
   }
 }
 
-/// Backwards-compatible name for the original widget test entry point.
 typedef MyApp = IndieFrequencyApp;

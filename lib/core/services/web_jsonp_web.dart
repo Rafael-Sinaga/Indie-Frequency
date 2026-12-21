@@ -12,12 +12,15 @@ int _callbackSequence = 0;
 
 Future<Map<String, dynamic>?> fetchJsonp(Uri uri, Duration timeout) {
   final completer = Completer<Map<String, dynamic>?>();
-  final callbackName = 'indieFrequencyJsonp_${DateTime.now().microsecondsSinceEpoch}_${_callbackSequence++}';
-  final requestUri = uri.replace(queryParameters: {
-    ...uri.queryParameters,
-    'output': 'jsonp',
-    'callback': callbackName,
-  });
+  final callbackName =
+      'indieFrequencyJsonp_${DateTime.now().microsecondsSinceEpoch}_${_callbackSequence++}';
+  final requestUri = uri.replace(
+    queryParameters: {
+      ...uri.queryParameters,
+      'output': 'jsonp',
+      'callback': callbackName,
+    },
+  );
   final script = html.ScriptElement()
     ..async = true
     ..src = requestUri.toString();
@@ -57,11 +60,11 @@ Future<Map<String, dynamic>?> fetchJsonp(Uri uri, Duration timeout) {
 
 Future<List<dynamic>?> fetchJsonpList(Uri uri, Duration timeout) {
   final completer = Completer<List<dynamic>?>();
-  final callbackName = 'indieFrequencyJsonp_${DateTime.now().microsecondsSinceEpoch}_${_callbackSequence++}';
-  final requestUri = uri.replace(queryParameters: {
-    ...uri.queryParameters,
-    'callback': callbackName,
-  });
+  final callbackName =
+      'indieFrequencyJsonp_${DateTime.now().microsecondsSinceEpoch}_${_callbackSequence++}';
+  final requestUri = uri.replace(
+    queryParameters: {...uri.queryParameters, 'callback': callbackName},
+  );
   final script = html.ScriptElement()
     ..async = true
     ..src = requestUri.toString();
@@ -83,7 +86,9 @@ Future<List<dynamic>?> fetchJsonpList(Uri uri, Duration timeout) {
       timer.cancel();
       cleanup();
       final converted = value.dartify();
-      completer.complete(converted is List ? List<dynamic>.from(converted) : null);
+      completer.complete(
+        converted is List ? List<dynamic>.from(converted) : null,
+      );
     }).toJS,
   );
   script.onError.listen((_) {

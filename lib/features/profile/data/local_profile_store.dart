@@ -114,9 +114,7 @@ class LocalProfileStore {
     unawaited(() async {
       try {
         await SupabaseService.syncFollowedArtists(artists);
-      } catch (_) {
-        // Local interactions remain usable when remote sync is unavailable.
-      }
+      } catch (_) {}
     }());
   }
 
@@ -225,8 +223,10 @@ class LocalProfileStore {
     return '${base}_${base64Url.encode(utf8.encode(id.trim()))}';
   }
 
-  static String avatarDataUri(Uint8List bytes, {String mimeType = 'image/jpeg'}) =>
-      'data:$mimeType;base64,${base64Encode(bytes)}';
+  static String avatarDataUri(
+    Uint8List bytes, {
+    String mimeType = 'image/jpeg',
+  }) => 'data:$mimeType;base64,${base64Encode(bytes)}';
 
   Future<Uint8List?> loadAvatarBytes({String? userId}) async {
     final preferences = await SharedPreferences.getInstance();
@@ -249,13 +249,18 @@ class LocalProfileStore {
       _accountAvatarKey(_avatarKey, userId),
       base64Encode(bytes),
     );
-    await saveAvatarUrl(avatarDataUri(bytes, mimeType: mimeType), userId: userId);
+    await saveAvatarUrl(
+      avatarDataUri(bytes, mimeType: mimeType),
+      userId: userId,
+    );
     notifyChanged();
   }
 
   Future<String?> loadAvatarUrl({String? userId}) async {
     final preferences = await SharedPreferences.getInstance();
-    final value = preferences.getString(_accountAvatarKey(_avatarUrlKey, userId));
+    final value = preferences.getString(
+      _accountAvatarKey(_avatarUrlKey, userId),
+    );
     return SupabaseService.normalizeAvatarUrl(value);
   }
 
@@ -334,7 +339,10 @@ class LocalProfileStore {
           .toList(growable: false);
       savedCommunityMusicPosts.value = List.unmodifiable(items);
       if (items.length != (jsonDecode(raw) as List).length) {
-        await preferences.setString(savedCommunityMusicPostsKey, jsonEncode(items));
+        await preferences.setString(
+          savedCommunityMusicPostsKey,
+          jsonEncode(items),
+        );
       }
       return items;
     } on FormatException {
@@ -363,8 +371,6 @@ class LocalProfileStore {
     return saved;
   }
 
-  /// Stores mini-player likes and collection saves in the same profile-backed
-  /// saved-music list rendered by Profile.
   Future<void> setCatalogTrackPreference(
     TrackItem track, {
     bool? liked,
@@ -374,7 +380,9 @@ class LocalProfileStore {
     if (track.id.trim().isEmpty) return;
     final preferences = await SharedPreferences.getInstance();
     final current = await loadSavedCommunityMusicPosts();
-    final existing = current.where((item) => item['postId'] == postId).firstOrNull;
+    final existing = current
+        .where((item) => item['postId'] == postId)
+        .firstOrNull;
     final nextRecord = <String, dynamic>{
       if (existing != null) ...existing,
       'postId': postId,
@@ -390,7 +398,8 @@ class LocalProfileStore {
       'isLiked': liked ?? (existing?['isLiked'] == true),
       'isSaved': saved ?? (existing?['isSaved'] == true),
     };
-    final shouldKeep = nextRecord['isLiked'] == true || nextRecord['isSaved'] == true;
+    final shouldKeep =
+        nextRecord['isLiked'] == true || nextRecord['isSaved'] == true;
     final next = current.where((item) => item['postId'] != postId).toList();
     if (shouldKeep) next.insert(0, nextRecord);
     await preferences.setString(savedCommunityMusicPostsKey, jsonEncode(next));
@@ -401,7 +410,8 @@ class LocalProfileStore {
 
   Future<List<String>> loadFollowedCommunityPeople() async {
     final preferences = await SharedPreferences.getInstance();
-    final current = preferences.getStringList(followedCommunityPeopleKey) ??
+    final current =
+        preferences.getStringList(followedCommunityPeopleKey) ??
         const <String>[];
     final seen = <String>{};
     final people = current

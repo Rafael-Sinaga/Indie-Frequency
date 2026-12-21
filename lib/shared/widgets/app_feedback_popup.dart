@@ -6,8 +6,6 @@ import '../../app/theme/app_colors.dart';
 
 enum AppFeedbackVariant { success, error, warning, info }
 
-/// Centered modal pop-up notification replacing bottom SnackBars so feedback
-/// never collides with the floating mini-player or bottom navigation bar.
 class AppFeedbackPopup extends StatefulWidget {
   const AppFeedbackPopup({
     required this.message,
@@ -80,14 +78,13 @@ class AppFeedbackPopup extends StatefulWidget {
     required String message,
     String? title,
     Duration? autoDismissAfter,
-  }) =>
-      show(
-        context,
-        message: message,
-        title: title,
-        variant: AppFeedbackVariant.success,
-        autoDismissAfter: autoDismissAfter,
-      );
+  }) => show(
+    context,
+    message: message,
+    title: title,
+    variant: AppFeedbackVariant.success,
+    autoDismissAfter: autoDismissAfter,
+  );
 
   static Future<void> error(
     BuildContext context, {
@@ -95,41 +92,38 @@ class AppFeedbackPopup extends StatefulWidget {
     String? title,
     String? secondaryActionLabel,
     VoidCallback? onSecondaryAction,
-  }) =>
-      show(
-        context,
-        message: message,
-        title: title,
-        variant: AppFeedbackVariant.error,
-        secondaryActionLabel: secondaryActionLabel,
-        onSecondaryAction: onSecondaryAction,
-      );
+  }) => show(
+    context,
+    message: message,
+    title: title,
+    variant: AppFeedbackVariant.error,
+    secondaryActionLabel: secondaryActionLabel,
+    onSecondaryAction: onSecondaryAction,
+  );
 
   static Future<void> warning(
     BuildContext context, {
     required String message,
     String? title,
-  }) =>
-      show(
-        context,
-        message: message,
-        title: title,
-        variant: AppFeedbackVariant.warning,
-      );
+  }) => show(
+    context,
+    message: message,
+    title: title,
+    variant: AppFeedbackVariant.warning,
+  );
 
   static Future<void> info(
     BuildContext context, {
     required String message,
     String? title,
     Duration? autoDismissAfter,
-  }) =>
-      show(
-        context,
-        message: message,
-        title: title,
-        variant: AppFeedbackVariant.info,
-        autoDismissAfter: autoDismissAfter,
-      );
+  }) => show(
+    context,
+    message: message,
+    title: title,
+    variant: AppFeedbackVariant.info,
+    autoDismissAfter: autoDismissAfter,
+  );
 
   @override
   State<AppFeedbackPopup> createState() => _AppFeedbackPopupState();

@@ -45,7 +45,8 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
       AppFeedbackPopup.warning(
         context,
         title: 'Mode Offline',
-        message: 'Login / Daftar belum tersedia saat offline. Lanjutkan sebagai Guest.',
+        message:
+            'Login / Daftar belum tersedia saat offline. Lanjutkan sebagai Guest.',
       );
       return;
     }
@@ -76,9 +77,7 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
               username: username,
               displayName: displayName,
             ).timeout(const Duration(seconds: 5));
-          } catch (_) {
-            // The trigger or a later authenticated sync can complete this write.
-          }
+          } catch (_) {}
         }
       } else {
         await LocalProfileStore().initializeAccountProfile(
@@ -94,7 +93,8 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
           final emailPrefix = user.email?.split('@').first ?? 'listener';
           await LocalProfileStore().initializeAccountProfile(
             displayName:
-                user.userMetadata?['display_name'] as String? ?? 'Indie Listener',
+                user.userMetadata?['display_name'] as String? ??
+                'Indie Listener',
             username: user.userMetadata?['username'] as String? ?? emailPrefix,
           );
           await LocalProfileStore().syncFromRemote();
@@ -141,7 +141,8 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
           message.contains('already been registered')) {
         return 'Email ini sudah terdaftar. Silakan masuk.';
       }
-      if (message.contains('password')) return 'Kata sandi tidak memenuhi syarat.';
+      if (message.contains('password'))
+        return 'Kata sandi tidak memenuhi syarat.';
       return widget.isRegister
           ? 'Pendaftaran gagal. Periksa data dan coba lagi.'
           : 'Tidak dapat masuk. Periksa koneksi dan data akun.';
@@ -251,7 +252,10 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: crimson.withValues(alpha: .08),
                       borderRadius: BorderRadius.circular(999),
@@ -276,140 +280,146 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
                       color: ink,
                     ),
                   ),
-            const SizedBox(height: 8),
-            Text(
-              SupabaseService.isAvailable
-                  ? 'Masuk atau buat akun Indie Frequency dengan email dan kata sandi.'
-                  : 'Lanjutkan sebagai tamu atau gunakan akun lokal di perangkat ini; fitur server autentikasi tidak tersedia.',
-              style: const TextStyle(
-                color: Color(0xFF665D56),
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  if (widget.isRegister) ...[
-                    TextFormField(
-                      controller: _name,
-                      textInputAction: TextInputAction.next,
-                      decoration: _authInputDecoration(
-                        label: 'Nama',
-                        icon: Icons.person_outline_rounded,
-                        border: inputBorder,
-                        focusedBorder: inputBorder.copyWith(
-                          borderSide: const BorderSide(
-                            color: crimson,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Nama wajib diisi.'
-                          : null,
+                  const SizedBox(height: 8),
+                  Text(
+                    SupabaseService.isAvailable
+                        ? 'Masuk atau buat akun Indie Frequency dengan email dan kata sandi.'
+                        : 'Lanjutkan sebagai tamu atau gunakan akun lokal di perangkat ini; fitur server autentikasi tidak tersedia.',
+                    style: const TextStyle(
+                      color: Color(0xFF665D56),
+                      height: 1.45,
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: _authInputDecoration(
-                      label: 'Email',
-                      icon: Icons.mail_outline_rounded,
-                      border: inputBorder,
-                      focusedBorder: inputBorder.copyWith(
-                        borderSide: const BorderSide(
-                          color: crimson,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                    validator: (value) =>
-                        value == null ||
-                            !RegExp(
-                              r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                            ).hasMatch(value.trim())
-                        ? 'Masukkan email yang valid.'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _password,
-                    obscureText: _obscurePassword,
-                    textInputAction: TextInputAction.done,
-                    decoration: _authInputDecoration(
-                      label: 'Kata sandi',
-                      icon: Icons.lock_outline_rounded,
-                      border: inputBorder,
-                      focusedBorder: inputBorder.copyWith(
-                        borderSide: const BorderSide(
-                          color: crimson,
-                          width: 1.5,
-                        ),
-                      ),
-                    ).copyWith(
-                      suffixIcon: IconButton(
-                        tooltip: _obscurePassword
-                            ? 'Tampilkan kata sandi'
-                            : 'Sembunyikan kata sandi',
-                        onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                          color: const Color(0xFF746B64),
-                        ),
-                      ),
-                    ),
-                    validator: (value) => value == null || value.length < 6
-                        ? 'Gunakan minimal 6 karakter.'
-                        : null,
-                    onFieldSubmitted: (_) => _submit(),
                   ),
                   const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: crimson,
-                        foregroundColor: paper,
-                        shape: const StadiumBorder(),
-                        textStyle: GoogleFonts.spaceGrotesk(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: .8,
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      children: [
+                        if (widget.isRegister) ...[
+                          TextFormField(
+                            controller: _name,
+                            textInputAction: TextInputAction.next,
+                            decoration: _authInputDecoration(
+                              label: 'Nama',
+                              icon: Icons.person_outline_rounded,
+                              border: inputBorder,
+                              focusedBorder: inputBorder.copyWith(
+                                borderSide: const BorderSide(
+                                  color: crimson,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            validator: (value) =>
+                                value == null || value.trim().isEmpty
+                                ? 'Nama wajib diisi.'
+                                : null,
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        TextFormField(
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          decoration: _authInputDecoration(
+                            label: 'Email',
+                            icon: Icons.mail_outline_rounded,
+                            border: inputBorder,
+                            focusedBorder: inputBorder.copyWith(
+                              borderSide: const BorderSide(
+                                color: crimson,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                          validator: (value) =>
+                              value == null ||
+                                  !RegExp(
+                                    r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                                  ).hasMatch(value.trim())
+                              ? 'Masukkan email yang valid.'
+                              : null,
                         ),
-                      ),
-                      onPressed: _saving ? null : _submit,
-                      child: _saving
-                          ? const CircularProgressIndicator(color: paper)
-                          : Text(
-                        _saving ? 'MENYIMPANâ€¦' : title.toUpperCase(),
-                      ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _password,
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          decoration:
+                              _authInputDecoration(
+                                label: 'Kata sandi',
+                                icon: Icons.lock_outline_rounded,
+                                border: inputBorder,
+                                focusedBorder: inputBorder.copyWith(
+                                  borderSide: const BorderSide(
+                                    color: crimson,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ).copyWith(
+                                suffixIcon: IconButton(
+                                  tooltip: _obscurePassword
+                                      ? 'Tampilkan kata sandi'
+                                      : 'Sembunyikan kata sandi',
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    color: const Color(0xFF746B64),
+                                  ),
+                                ),
+                              ),
+                          validator: (value) =>
+                              value == null || value.length < 6
+                              ? 'Gunakan minimal 6 karakter.'
+                              : null,
+                          onFieldSubmitted: (_) => _submit(),
+                        ),
+                        const SizedBox(height: 18),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: crimson,
+                              foregroundColor: paper,
+                              shape: const StadiumBorder(),
+                              textStyle: GoogleFonts.spaceGrotesk(
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: .8,
+                              ),
+                            ),
+                            onPressed: _saving ? null : _submit,
+                            child: _saving
+                                ? const CircularProgressIndicator(color: paper)
+                                : Text(
+                                    _saving
+                                        ? 'MENYIMPANâ€¦'
+                                        : title.toUpperCase(),
+                                  ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
                 ],
               ),
             ),
             const SizedBox(height: 8),
             Center(
               child: TextButton(
-              onPressed: () => context.go(
-                widget.isRegister
-                    ? RouteNames.loginPath(widget.redirectTo ?? RouteNames.home)
-                    : RouteNames.registerPath(
-                        widget.redirectTo ?? RouteNames.home,
-                      ),
-              ),
+                onPressed: () => context.go(
+                  widget.isRegister
+                      ? RouteNames.loginPath(
+                          widget.redirectTo ?? RouteNames.home,
+                        )
+                      : RouteNames.registerPath(
+                          widget.redirectTo ?? RouteNames.home,
+                        ),
+                ),
                 child: Text(
                   widget.isRegister ? 'Sudah punya akun? Masuk' : 'Buat akun',
                   style: GoogleFonts.spaceGrotesk(

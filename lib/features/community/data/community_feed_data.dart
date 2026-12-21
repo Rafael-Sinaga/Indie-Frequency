@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 enum CommunityPostKind { album, concert, thought, collection }
+
 enum CommunityAttachmentKind { musicTrack, collection }
 
 class CommunityPostAttachment {
@@ -17,7 +18,6 @@ class CommunityPostAttachment {
   final String title;
   final String subtitle;
   final String meta;
-  /// Remote artwork URL. Null when the source provided no artwork.
   final String? coverAsset;
   final String? trackId;
   final String? audioUrl;
@@ -44,7 +44,13 @@ class CommunityStory {
     this.isOwnStory = false,
     this.isSessionOnly = false,
   });
-  final String id, ownerId, userName, timestamp, trackTitle, artistName, caption;
+  final String id,
+      ownerId,
+      userName,
+      timestamp,
+      trackTitle,
+      artistName,
+      caption;
   final String? avatar, imageUrl;
   final bool isViewed;
   final Uint8List? imageBytes;
@@ -55,8 +61,16 @@ class CommunityStory {
   final int viewCount;
   final bool isOwnStory;
   final bool isSessionOnly;
-  bool get isActive => (expiresAt ?? (createdAt ?? DateTime.now()).add(const Duration(hours: 24))).isAfter(DateTime.now());
-  CommunityStory copyWith({bool? isViewed, int? viewCount, bool? isOwnStory, bool? isSessionOnly}) => CommunityStory(
+  bool get isActive =>
+      (expiresAt ??
+              (createdAt ?? DateTime.now()).add(const Duration(hours: 24)))
+          .isAfter(DateTime.now());
+  CommunityStory copyWith({
+    bool? isViewed,
+    int? viewCount,
+    bool? isOwnStory,
+    bool? isSessionOnly,
+  }) => CommunityStory(
     id: id,
     ownerId: ownerId,
     userName: userName,
@@ -79,7 +93,12 @@ class CommunityStory {
 }
 
 class CommunityStoryView {
-  const CommunityStoryView({required this.viewerId, required this.viewerName, required this.viewedAt, this.avatarUrl});
+  const CommunityStoryView({
+    required this.viewerId,
+    required this.viewerName,
+    required this.viewedAt,
+    this.avatarUrl,
+  });
   final String viewerId;
   final String viewerName;
   final DateTime viewedAt;
@@ -112,14 +131,14 @@ class CommunityPost {
   final String caption;
   final bool isFollowed;
   final int likes, comments;
-  /// Optional remote URL, never a bundled fixture image.
   final String? avatarAsset, mediaAsset, mediaTitle, authorHandle;
   final String? trackId;
   final String? audioUrl;
   final String? ownerId;
   final CommunityPostAttachment? attachment;
 
-  String get handle => authorHandle ??
+  String get handle =>
+      authorHandle ??
       '@${author.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '.')}';
 
   Map<String, dynamic>? toSavedMusicRecord() {
@@ -148,6 +167,5 @@ class CommunityPost {
   };
 }
 
-/// Empty by design; the community is populated only by connected services.
 const communityMembers = <CommunityStory>[];
 const communityPosts = <CommunityPost>[];

@@ -8,9 +8,6 @@ import '../supabase/supabase_service.dart';
 
 const authRequiredMessage =
     'Untuk mengakses fitur ini, Anda harus login/daftar terlebih dahulu.';
-
-/// Returns true for an authenticated user; otherwise explains the gate and
-/// offers a direct route to the login / registration screen.
 bool requireAuthPrompt(BuildContext context, {String? redirectTo}) {
   if (SupabaseService.currentUser != null) return true;
 
@@ -27,9 +24,7 @@ bool requireAuthPrompt(BuildContext context, {String? redirectTo}) {
             onPressed: () {
               Navigator.of(dialogContext).pop();
               if (!context.mounted) return;
-              context.push(
-                RouteNames.loginPath(redirectTo ?? RouteNames.home),
-              );
+              context.push(RouteNames.loginPath(redirectTo ?? RouteNames.home));
             },
             child: const Text('Masuk / Daftar'),
           ),

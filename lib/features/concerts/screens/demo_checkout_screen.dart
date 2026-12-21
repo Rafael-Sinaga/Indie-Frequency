@@ -34,7 +34,8 @@ class DemoOrderSummaryScreen extends StatelessWidget {
     final total = count * unitPrice;
     final user = SupabaseService.currentUser;
     final attendeeName =
-        user?.userMetadata?['display_name'] as String? ?? 'Pengguna Indie Frequency';
+        user?.userMetadata?['display_name'] as String? ??
+        'Pengguna Indie Frequency';
     return _CheckoutFrame(
       title: 'RINGKASAN PESANAN',
       child: Column(
@@ -53,11 +54,17 @@ class DemoOrderSummaryScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('INDIE FREQUENCY  /  PESANAN GIG', style: _eyebrow),
+                      const Text(
+                        'INDIE FREQUENCY  /  PESANAN GIG',
+                        style: _eyebrow,
+                      ),
                       const SizedBox(height: 10),
                       Text(event.title, style: _heading),
                       const SizedBox(height: 4),
-                      Text('${event.artist} \u00B7 ${event.venue}', style: _body),
+                      Text(
+                        '${event.artist} \u00B7 ${event.venue}',
+                        style: _body,
+                      ),
                       Text(
                         '${_formatDate(event.dateTime)} \u00B7 ${_formatTime(event.dateTime)}',
                         style: _body,
@@ -65,10 +72,19 @@ class DemoOrderSummaryScreen extends StatelessWidget {
                       const SizedBox(height: 18),
                       const _DashedRule(),
                       const SizedBox(height: 12),
-                      _SummaryRow(label: 'Kategori', value: _ticketTypeLabel(ticketType)),
+                      _SummaryRow(
+                        label: 'Kategori',
+                        value: _ticketTypeLabel(ticketType),
+                      ),
                       _SummaryRow(label: 'Jumlah', value: '$count tiket'),
-                      _SummaryRow(label: 'Harga satuan', value: formatRupiah(unitPrice)),
-                      _SummaryRow(label: 'Subtotal', value: formatRupiah(total)),
+                      _SummaryRow(
+                        label: 'Harga satuan',
+                        value: formatRupiah(unitPrice),
+                      ),
+                      _SummaryRow(
+                        label: 'Subtotal',
+                        value: formatRupiah(total),
+                      ),
                       const _SummaryRow(label: 'Biaya layanan', value: 'Rp0'),
                       const SizedBox(height: 8),
                       const _DashedRule(),
@@ -84,7 +100,10 @@ class DemoOrderSummaryScreen extends StatelessWidget {
                       const Text('DATA PEMESAN', style: _eyebrow),
                       const SizedBox(height: 5),
                       Text(attendeeName, style: _receiptBody),
-                      Text(user?.email ?? 'Email akun tidak tersedia', style: _receiptBody),
+                      Text(
+                        user?.email ?? 'Email akun tidak tersedia',
+                        style: _receiptBody,
+                      ),
                     ],
                   ),
                 ),
@@ -151,9 +170,14 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
         unitPrice: event.effectiveDemoPrice,
         paymentMethod: _paymentMethod,
         challengeToken: challengeToken,
-        bookingMode: quantity == 1 ? ConcertBookingMode.perorangan : ConcertBookingMode.rombongan,
+        bookingMode: quantity == 1
+            ? ConcertBookingMode.perorangan
+            : ConcertBookingMode.rombongan,
         userId: SupabaseService.currentUser?.id ?? '',
-        leadBookerName: SupabaseService.currentUser?.userMetadata?['display_name'] as String? ?? 'Pengguna Indie Frequency',
+        leadBookerName:
+            SupabaseService.currentUser?.userMetadata?['display_name']
+                as String? ??
+            'Pengguna Indie Frequency',
         maxTicketsPerUser: event.maxTicketsPerUser,
         concertTitle: event.title,
         artistName: event.artist,
@@ -184,122 +208,120 @@ class _DemoPaymentScreenState extends State<DemoPaymentScreen> {
     return _CheckoutFrame(
       title: 'PEMBAYARAN',
       child: ListView(
-          children: [
-            Text(event.title, style: _heading),
-            const SizedBox(height: 4),
-            Text(
-              '${_ticketTypeLabel(widget.ticketType)} \u00B7 $count tiket',
-              style: _body,
+        children: [
+          Text(event.title, style: _heading),
+          const SizedBox(height: 4),
+          Text(
+            '${_ticketTypeLabel(widget.ticketType)} \u00B7 $count tiket',
+            style: _body,
+          ),
+          const SizedBox(height: 18),
+          const Text('METODE PEMBAYARAN', style: _eyebrow),
+          const SizedBox(height: 8),
+          for (final option in const [
+            (
+              'qris',
+              'QRIS Instan',
+              Icons.qr_code_2_rounded,
+              'Metode pembayaran demo',
             ),
-            const SizedBox(height: 18),
-            const Text('METODE PEMBAYARAN', style: _eyebrow),
-            const SizedBox(height: 8),
-            for (final option in const [
-              (
-                'qris',
-                'QRIS Instan',
-                Icons.qr_code_2_rounded,
-                'Metode pembayaran demo',
-              ),
-              (
-                'virtual_account',
-                'Virtual Account',
-                Icons.account_balance_outlined,
-                'Pembayaran via bank (demo)',
-              ),
-              (
-                'ewallet',
-                'E-Wallet',
-                Icons.account_balance_wallet_outlined,
-                'Dompet digital (demo)',
-              ),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => setState(() => _paymentMethod = option.$1),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
+            (
+              'virtual_account',
+              'Virtual Account',
+              Icons.account_balance_outlined,
+              'Pembayaran via bank (demo)',
+            ),
+            (
+              'ewallet',
+              'E-Wallet',
+              Icons.account_balance_wallet_outlined,
+              'Dompet digital (demo)',
+            ),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() => _paymentMethod = option.$1),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: _paymentMethod == option.$1
+                          ? _receiptCrimson.withValues(alpha: .07)
+                          : _receiptSurface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
                         color: _paymentMethod == option.$1
-                            ? _receiptCrimson.withValues(alpha: .07)
-                            : _receiptSurface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
+                            ? _receiptCrimson
+                            : _receiptBorder,
+                        width: _paymentMethod == option.$1 ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: _receiptCrimson.withValues(alpha: .09),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(option.$3, color: _receiptCrimson),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(option.$2, style: _receiptHeading),
+                              Text(option.$4, style: _receiptBody),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          _paymentMethod == option.$1
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
                           color: _paymentMethod == option.$1
                               ? _receiptCrimson
-                              : _receiptBorder,
-                          width: _paymentMethod == option.$1 ? 1.5 : 1,
+                              : _receiptMuted,
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: _receiptCrimson.withValues(alpha: .09),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            alignment: Alignment.center,
-                            child: Icon(option.$3, color: _receiptCrimson),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(option.$2, style: _receiptHeading),
-                                Text(option.$4, style: _receiptBody),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            _paymentMethod == option.$1
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_unchecked,
-                            color: _paymentMethod == option.$1
-                                ? _receiptCrimson
-                                : _receiptMuted,
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _receiptSurface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _receiptBorder),
-              ),
-              child: _SummaryRow(
-                label: 'TOTAL PEMESANAN',
-                value: formatRupiah(total),
-                strong: true,
-              ),
             ),
-            const SizedBox(height: 12),
-            const Text(
-              'Pilihan dompet digital ini hanya demo lokal. Tidak ada transaksi finansial yang diproses; pesanan dicatat di perangkat ini dan belum berlaku sebagai tiket.',
-              style: _body,
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _receiptSurface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _receiptBorder),
             ),
-            const SizedBox(height: 14),
-            FilledButton(
-              style: _checkoutPrimaryButton,
-              onPressed: _paying ? null : () => _pay(event, count),
-              child: Text(
-                _paying ? 'MENYIMPAN PESANAN...' : 'BAYAR',
-              ),
+            child: _SummaryRow(
+              label: 'TOTAL PEMESANAN',
+              value: formatRupiah(total),
+              strong: true,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Pilihan dompet digital ini hanya demo lokal. Tidak ada transaksi finansial yang diproses; pesanan dicatat di perangkat ini dan belum berlaku sebagai tiket.',
+            style: _body,
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            style: _checkoutPrimaryButton,
+            onPressed: _paying ? null : () => _pay(event, count),
+            child: Text(_paying ? 'MENYIMPAN PESANAN...' : 'BAYAR'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -334,27 +356,27 @@ class _HumanVerificationDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-          if (kIsWeb && _turnstileSiteKey.isNotEmpty) ...[
-            const Text('Selesaikan verifikasi Cloudflare Turnstile.'),
-            const SizedBox(height: 12),
-            TurnstileChallenge(
-              siteKey: _turnstileSiteKey,
-              onVerified: (token) => setState(() {
-                _challengeToken = token.isNotEmpty ? token : null;
-              }),
-            ),
-          ] else ...[
-            const Text(
-              'Geser potongan puzzle ke slot target untuk memastikan Anda bukan bot.',
-            ),
-            const SizedBox(height: 12),
-            SliderPuzzleCaptcha(
-              key: const ValueKey('ticket-slider-puzzle-captcha'),
-              initialTargetOffsetX: widget.initialTargetOffsetX,
-              now: widget.now,
-              onVerified: (token) => setState(() => _challengeToken = token),
-            ),
-          ],
+            if (kIsWeb && _turnstileSiteKey.isNotEmpty) ...[
+              const Text('Selesaikan verifikasi Cloudflare Turnstile.'),
+              const SizedBox(height: 12),
+              TurnstileChallenge(
+                siteKey: _turnstileSiteKey,
+                onVerified: (token) => setState(() {
+                  _challengeToken = token.isNotEmpty ? token : null;
+                }),
+              ),
+            ] else ...[
+              const Text(
+                'Geser potongan puzzle ke slot target untuk memastikan Anda bukan bot.',
+              ),
+              const SizedBox(height: 12),
+              SliderPuzzleCaptcha(
+                key: const ValueKey('ticket-slider-puzzle-captcha'),
+                initialTargetOffsetX: widget.initialTargetOffsetX,
+                now: widget.now,
+                onVerified: (token) => setState(() => _challengeToken = token),
+              ),
+            ],
           ],
         ),
       ),
@@ -574,9 +596,7 @@ class _SummaryRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: strong
-                ? _heading
-                : _body.copyWith(color: _receiptInk),
+            style: strong ? _heading : _body.copyWith(color: _receiptInk),
           ),
         ),
         Text(
@@ -609,7 +629,12 @@ class _TicketMeta extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 3),
-      Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: _receiptHeading),
+      Text(
+        value,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: _receiptHeading,
+      ),
     ],
   );
 }
@@ -634,7 +659,11 @@ class _DashedRulePainter extends CustomPainter {
       ..color = _receiptBorder
       ..strokeWidth = 1;
     for (var x = 0.0; x < size.width; x += 8) {
-      canvas.drawLine(Offset(x, 0), Offset((x + 4).clamp(0, size.width), 0), paint);
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset((x + 4).clamp(0, size.width), 0),
+        paint,
+      );
     }
   }
 
@@ -672,10 +701,22 @@ class _DemoBarcodePainter extends CustomPainter {
     var x = 0.0;
     final chars = value.codeUnits;
     final bits = <int>[
-      1, 0, 1, 1, 0, 1, 0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
       for (final code in chars)
         for (var shift = 7; shift >= 0; shift--) (code >> shift) & 1,
-      1, 1, 0, 1, 0, 1, 1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
     ];
     final unit = size.width / bits.length;
     for (final bit in bits) {
@@ -744,11 +785,7 @@ const _eyebrow = TextStyle(
   fontSize: 11,
   fontWeight: FontWeight.w700,
 );
-const _body = TextStyle(
-  color: _receiptMuted,
-  fontSize: 13,
-  height: 1.5,
-);
+const _body = TextStyle(color: _receiptMuted, fontSize: 13, height: 1.5);
 
 const _receiptPaper = Color(0xFFF7F3EB);
 const _receiptSurface = Color(0xFFFFFDF9);

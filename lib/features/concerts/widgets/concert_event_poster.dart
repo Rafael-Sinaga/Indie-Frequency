@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../data/concert_demo_data.dart';
 
-/// Image-only concert card background with a text-free editorial fallback.
 class ConcertEventPoster extends StatelessWidget {
-  const ConcertEventPoster({required this.event, this.fit = BoxFit.cover, super.key});
+  const ConcertEventPoster({
+    required this.event,
+    this.fit = BoxFit.cover,
+    super.key,
+  });
 
   final ConcertEvent event;
   final BoxFit fit;
@@ -16,9 +19,8 @@ class ConcertEventPoster extends StatelessWidget {
     return Image.network(
       url,
       fit: fit,
-      loadingBuilder: (context, child, progress) => progress == null
-          ? child
-          : const _AbstractConcertArtwork(),
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : const _AbstractConcertArtwork(),
       errorBuilder: (_, _, _) => const _AbstractConcertArtwork(),
     );
   }
@@ -53,11 +55,7 @@ class _AbstractConcertArtwork extends StatelessWidget {
             angle: -.28,
           ),
         ),
-        Positioned(
-          right: -42,
-          top: 10,
-          child: _VinylGrooves(size: 208),
-        ),
+        Positioned(right: -42, top: 10, child: _VinylGrooves(size: 208)),
         Positioned(
           left: 18,
           bottom: -76,
@@ -116,7 +114,9 @@ class _VinylGrooves extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lineColor = subtle ? const Color(0x55FFFDF9) : const Color(0x88FFFDF9);
+    final lineColor = subtle
+        ? const Color(0x55FFFDF9)
+        : const Color(0x88FFFDF9);
     return SizedBox.square(
       dimension: size,
       child: DecoratedBox(

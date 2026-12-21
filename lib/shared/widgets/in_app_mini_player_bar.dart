@@ -42,182 +42,185 @@ class _InAppMiniPlayerBarState extends State<InAppMiniPlayerBar> {
       return _transitionPlayer(
         reduceMotion,
         Container(
-        key: const ValueKey('mini-player-visible'),
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        decoration: BoxDecoration(
-          color: _surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: _hairline, width: 1),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1F181615),
-              blurRadius: 18,
-              offset: Offset(0, 6),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 9, 8, 5),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  _PlayerArtwork(url: track.artworkUrl, title: track.title),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _ink,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _MiniPlayerEqualizer(isPlaying: player.isPlaying),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0x14C42537),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Text(
-                                  'PRATINJAU 30 DTK',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: _red,
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.35,
-                                    height: 1,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          track.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF655F5A),
-                            fontSize: 11,
-                            height: 1.2,
-                          ),
-                        ),
-                        if (player.errorMessage != null)
-                          Text(
-                            player.errorMessage!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: _red, fontSize: 9),
-                          ),
-                      ],
-                    ),
-                  ),
-                  _PreferenceActions(track: track),
-                  IconButton(
-                    key: const ValueKey('mini-player-toggle'),
-                    tooltip: player.isPlaying ? 'Jeda' : 'Putar',
-                    onPressed: player.isLoading ? null : player.togglePlayPause,
-                    color: _red,
-                    icon: Icon(
-                      player.isLoading
-                          ? Icons.hourglass_top_rounded
-                          : player.isPlaying
-                          ? Icons.pause_circle_filled_rounded
-                          : Icons.play_circle_fill_rounded,
-                      size: 29,
-                    ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('mini-player-close'),
-                    tooltip: 'Tutup pemutar',
-                    onPressed: player.stopAndClose,
-                    color: _ink,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 34,
-                    child: Text(
-                      _time(Duration(milliseconds: positionMs)),
-                      style: const TextStyle(
-                        color: Color(0xFF655F5A),
-                        fontSize: 9,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: SizedBox(
-                      height: 18,
-                      child: SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          trackHeight: 2,
-                          thumbShape: const RoundSliderThumbShape(
-                            enabledThumbRadius: 4,
-                          ),
-                          overlayShape: SliderComponentShape.noOverlay,
-                          activeTrackColor: _red,
-                          inactiveTrackColor: const Color(0x26181615),
-                          thumbColor: _red,
-                        ),
-                        child: Slider(
-                          key: const ValueKey('mini-player-progress'),
-                          min: 0,
-                          max: durationMs > 0 ? durationMs.toDouble() : 1,
-                          value: durationMs > 0 ? progress * durationMs : 0,
-                          onChanged: durationMs > 0
-                              ? (value) => player.seek(
-                                  Duration(milliseconds: value.round()),
-                                )
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 34,
-                    child: Text(
-                      _time(player.duration),
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        color: Color(0xFF655F5A),
-                        fontSize: 9,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ],
+          key: const ValueKey('mini-player-visible'),
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          decoration: BoxDecoration(
+            color: _surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _hairline, width: 1),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x1F181615),
+                blurRadius: 18,
+                offset: Offset(0, 6),
               ),
             ],
           ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 9, 8, 5),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    _PlayerArtwork(url: track.artworkUrl, title: track.title),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: _ink,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _MiniPlayerEqualizer(isPlaying: player.isPlaying),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0x14C42537),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: const Text(
+                                    'PRATINJAU 30 DTK',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: _red,
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.35,
+                                      height: 1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            track.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF655F5A),
+                              fontSize: 11,
+                              height: 1.2,
+                            ),
+                          ),
+                          if (player.errorMessage != null)
+                            Text(
+                              player.errorMessage!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: _red, fontSize: 9),
+                            ),
+                        ],
+                      ),
+                    ),
+                    _PreferenceActions(track: track),
+                    IconButton(
+                      key: const ValueKey('mini-player-toggle'),
+                      tooltip: player.isPlaying ? 'Jeda' : 'Putar',
+                      onPressed: player.isLoading
+                          ? null
+                          : player.togglePlayPause,
+                      color: _red,
+                      icon: Icon(
+                        player.isLoading
+                            ? Icons.hourglass_top_rounded
+                            : player.isPlaying
+                            ? Icons.pause_circle_filled_rounded
+                            : Icons.play_circle_fill_rounded,
+                        size: 29,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('mini-player-close'),
+                      tooltip: 'Tutup pemutar',
+                      onPressed: player.stopAndClose,
+                      color: _ink,
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 34,
+                      child: Text(
+                        _time(Duration(milliseconds: positionMs)),
+                        style: const TextStyle(
+                          color: Color(0xFF655F5A),
+                          fontSize: 9,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: SizedBox(
+                        height: 18,
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 2,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 4,
+                            ),
+                            overlayShape: SliderComponentShape.noOverlay,
+                            activeTrackColor: _red,
+                            inactiveTrackColor: const Color(0x26181615),
+                            thumbColor: _red,
+                          ),
+                          child: Slider(
+                            key: const ValueKey('mini-player-progress'),
+                            min: 0,
+                            max: durationMs > 0 ? durationMs.toDouble() : 1,
+                            value: durationMs > 0 ? progress * durationMs : 0,
+                            onChanged: durationMs > 0
+                                ? (value) => player.seek(
+                                    Duration(milliseconds: value.round()),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 34,
+                      child: Text(
+                        _time(player.duration),
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          color: Color(0xFF655F5A),
+                          fontSize: 9,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
-      ));
+      );
     },
   );
 
@@ -244,8 +247,8 @@ class _InAppMiniPlayerBarState extends State<InAppMiniPlayerBar> {
           position: Tween<Offset>(
             begin: const Offset(0, .14),
             end: Offset.zero,
-        ).animate(animation),
-        transformHitTests: false,
+          ).animate(animation),
+          transformHitTests: false,
           child: child,
         ),
       );
@@ -323,27 +326,27 @@ class _MiniPlayerEqualizerState extends State<_MiniPlayerEqualizer>
   Widget build(BuildContext context) => Opacity(
     opacity: widget.isPlaying ? 1 : .55,
     child: SizedBox(
-    width: 13,
-    height: 12,
-    child: AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) => Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: List.generate(3, (index) {
-          final phase = (_controller.value + index / 3) * math.pi * 2;
-          final height = 4 + (math.sin(phase) + 1) * 3;
-          return Container(
-            width: 2,
-            height: height,
-            decoration: BoxDecoration(
-              color: const Color(0xFFC42537),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          );
-        }),
+      width: 13,
+      height: 12,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: List.generate(3, (index) {
+            final phase = (_controller.value + index / 3) * math.pi * 2;
+            final height = 4 + (math.sin(phase) + 1) * 3;
+            return Container(
+              width: 2,
+              height: height,
+              decoration: BoxDecoration(
+                color: const Color(0xFFC42537),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            );
+          }),
+        ),
       ),
-    ),
     ),
   );
 }
@@ -373,11 +376,15 @@ class _PreferenceActionsState extends State<_PreferenceActions> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<List<Map<String, dynamic>>>(
+  Widget build(
+    BuildContext context,
+  ) => ValueListenableBuilder<List<Map<String, dynamic>>>(
     valueListenable: LocalProfileStore.savedCommunityMusicPosts,
     builder: (context, records, _) {
       final postId = 'catalog:${widget.track.id}';
-      final record = records.where((entry) => entry['postId'] == postId).firstOrNull;
+      final record = records
+          .where((entry) => entry['postId'] == postId)
+          .firstOrNull;
       final liked = record?['isLiked'] == true;
       final saved = record?['isSaved'] == true;
       return Row(
@@ -388,14 +395,20 @@ class _PreferenceActionsState extends State<_PreferenceActions> {
             tooltip: liked ? 'Batalkan suka' : 'Sukai lagu',
             onPressed: () => _setPreference(liked: !liked),
             color: liked ? const Color(0xFFC42537) : const Color(0xFF181615),
-            icon: Icon(liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 19),
+            icon: Icon(
+              liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              size: 19,
+            ),
           ),
           IconButton(
             key: const ValueKey('mini-player-save'),
             tooltip: saved ? 'Hapus dari koleksi' : 'Simpan ke koleksi',
             onPressed: () => _setPreference(saved: !saved),
             color: saved ? const Color(0xFFC42537) : const Color(0xFF181615),
-            icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, size: 19),
+            icon: Icon(
+              saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              size: 19,
+            ),
           ),
         ],
       );
@@ -422,9 +435,8 @@ class _PlayerArtwork extends StatelessWidget {
                   width: 48,
                   height: 48,
                   fit: BoxFit.cover,
-                  loadingBuilder: (context, child, progress) => progress == null
-                      ? child
-                      : _fallback(),
+                  loadingBuilder: (context, child, progress) =>
+                      progress == null ? child : _fallback(),
                   errorBuilder: (_, _, _) => _fallback(),
                 )
               : _fallback(),
@@ -462,7 +474,12 @@ class _PlayerArtwork extends StatelessWidget {
     final label = title.trim();
     final monogram = label.isEmpty
         ? '?'
-        : label.split(RegExp(r'\s+')).take(2).map((part) => part[0]).join().toUpperCase();
+        : label
+              .split(RegExp(r'\s+'))
+              .take(2)
+              .map((part) => part[0])
+              .join()
+              .toUpperCase();
     return ColoredBox(
       color: const Color(0xFFF1EEE8),
       child: Center(

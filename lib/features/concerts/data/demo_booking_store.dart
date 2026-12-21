@@ -55,11 +55,8 @@ class ConcertBooking {
 
   int get subtotal => quantity * unitPrice;
   int get total => subtotal;
-  List<String> get ticketIds => List.generate(
-    quantity,
-    (index) => '$id-T${index + 1}',
-    growable: false,
-  );
+  List<String> get ticketIds =>
+      List.generate(quantity, (index) => '$id-T${index + 1}', growable: false);
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -70,9 +67,12 @@ class ConcertBooking {
     'paymentMethod': paymentMethod,
     'paymentStatus': paymentStatus,
     'createdAt': createdAt?.toIso8601String(),
-    'bookingMode': bookingMode, 'seatCodes': seatCodes,
-    'leadBookerName': leadBookerName, 'userId': userId,
-    'deviceFingerprint': deviceFingerprint, 'qrPayload': qrPayload,
+    'bookingMode': bookingMode,
+    'seatCodes': seatCodes,
+    'leadBookerName': leadBookerName,
+    'userId': userId,
+    'deviceFingerprint': deviceFingerprint,
+    'qrPayload': qrPayload,
     'isSplittable': false,
     'concertTitle': concertTitle,
     'artistName': artistName,
@@ -91,7 +91,8 @@ class ConcertBooking {
     paymentStatus: json['paymentStatus'] as String? ?? 'unverified',
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
     bookingMode: json['bookingMode'] as String? ?? 'Perorangan',
-    seatCodes: (json['seatCodes'] as List?)?.whereType<String>().toList() ?? const [],
+    seatCodes:
+        (json['seatCodes'] as List?)?.whereType<String>().toList() ?? const [],
     leadBookerName: json['leadBookerName'] as String? ?? '',
     userId: json['userId'] as String? ?? '',
     deviceFingerprint: json['deviceFingerprint'] as String? ?? '',
@@ -100,16 +101,16 @@ class ConcertBooking {
     concertTitle: json['concertTitle'] as String? ?? '',
     artistName: json['artistName'] as String? ?? '',
     venue: json['venue'] as String? ?? '',
-    concertDateTime: DateTime.tryParse(json['concertDateTime'] as String? ?? ''),
+    concertDateTime: DateTime.tryParse(
+      json['concertDateTime'] as String? ?? '',
+    ),
     challengeToken: json['challengeToken'] as String? ?? '',
   );
 }
 
-/// Facade for concert ticketing transactions with anti-bot challenge token
-/// forwarding.
 class ConcertTicketingService {
   ConcertTicketingService({DemoBookingStore? store})
-      : _store = store ?? DemoBookingStore();
+    : _store = store ?? DemoBookingStore();
 
   final DemoBookingStore _store;
 
@@ -153,7 +154,6 @@ class ConcertTicketingService {
   }
 }
 
-/// Persists checkout records on this device only; no payment is processed.
 class DemoBookingStore {
   DemoBookingStore({this.remoteLockCheck});
 
@@ -168,15 +168,17 @@ class DemoBookingStore {
       final bookings = raw == null
           ? const <ConcertBooking>[]
           : (jsonDecode(raw) as List)
-              .whereType<Map>()
-              .map(
-                (value) =>
-                    ConcertBooking.fromJson(Map<String, dynamic>.from(value)),
-              )
-              .toList();
+                .whereType<Map>()
+                .map(
+                  (value) =>
+                      ConcertBooking.fromJson(Map<String, dynamic>.from(value)),
+                )
+                .toList();
       final owned = requestedUserId == null || requestedUserId.isEmpty
           ? bookings
-          : bookings.where((booking) => booking.userId == requestedUserId).toList();
+          : bookings
+                .where((booking) => booking.userId == requestedUserId)
+                .toList();
       final merged = await _mergeRemoteBookings(owned, requestedUserId);
       return merged.reversed.toList();
     } on Object {
@@ -212,10 +214,13 @@ class DemoBookingStore {
           quantity: (map['ticket_count'] as num?)?.toInt() ?? 1,
           unitPrice: (map['unit_price'] as num?)?.toInt() ?? 0,
           paymentMethod: map['payment_method']?.toString() ?? '',
-          paymentStatus: map['payment_status']?.toString() ?? 'unverified_local',
+          paymentStatus:
+              map['payment_status']?.toString() ?? 'unverified_local',
           createdAt: DateTime.tryParse(map['created_at']?.toString() ?? ''),
           bookingMode: map['booking_mode']?.toString() ?? 'Perorangan',
-          seatCodes: (map['seat_codes'] as List?)?.whereType<String>().toList() ?? const [],
+          seatCodes:
+              (map['seat_codes'] as List?)?.whereType<String>().toList() ??
+              const [],
           leadBookerName: map['lead_booker_name']?.toString() ?? '',
           userId: map['user_id']?.toString() ?? requestedUserId,
           deviceFingerprint: map['device_fingerprint']?.toString() ?? '',
@@ -223,7 +228,9 @@ class DemoBookingStore {
           concertTitle: map['concert_title']?.toString() ?? '',
           artistName: map['artist_name']?.toString() ?? '',
           venue: map['venue']?.toString() ?? '',
-          concertDateTime: DateTime.tryParse(map['concert_date_time']?.toString() ?? ''),
+          concertDateTime: DateTime.tryParse(
+            map['concert_date_time']?.toString() ?? '',
+          ),
         );
       }
       return byId.values.toList();
@@ -271,13 +278,23 @@ class DemoBookingStore {
       }
     }
     final fingerprint = await DeviceFingerprintStore().getOrCreate();
-    final count = ConcertTicketingPolicy.quantity(bookingMode, quantity,
-      maxTicketsPerUser: maxTicketsPerUser);
-    if (userId.isNotEmpty && existing.any((b) => b.concertId == concertId && b.userId == userId)) {
-      throw const ConcertTicketLockException('Akun ini sudah memiliki tiket untuk konser tersebut.');
+    final count = ConcertTicketingPolicy.quantity(
+      bookingMode,
+      quantity,
+      maxTicketsPerUser: maxTicketsPerUser,
+    );
+    if (userId.isNotEmpty &&
+        existing.any((b) => b.concertId == concertId && b.userId == userId)) {
+      throw const ConcertTicketLockException(
+        'Akun ini sudah memiliki tiket untuk konser tersebut.',
+      );
     }
-    if (existing.any((b) => b.concertId == concertId && b.deviceFingerprint == fingerprint)) {
-      throw const ConcertTicketLockException('Perangkat ini sudah digunakan untuk membeli tiket konser tersebut.');
+    if (existing.any(
+      (b) => b.concertId == concertId && b.deviceFingerprint == fingerprint,
+    )) {
+      throw const ConcertTicketLockException(
+        'Perangkat ini sudah digunakan untuk membeli tiket konser tersebut.',
+      );
     }
     final id =
         'IF-2026-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}-${existing.length + 1}';
@@ -290,7 +307,9 @@ class DemoBookingStore {
       paymentMethod: paymentMethod,
       paymentStatus: 'unverified_local',
       createdAt: DateTime.now(),
-      bookingMode: bookingMode.name == 'perorangan' ? 'Perorangan' : 'Rombongan / Kolektif',
+      bookingMode: bookingMode.name == 'perorangan'
+          ? 'Perorangan'
+          : 'Rombongan / Kolektif',
       seatCodes: ConcertTicketingPolicy.seats(count),
       leadBookerName: leadBookerName,
       concertTitle: concertTitle,
@@ -300,10 +319,16 @@ class DemoBookingStore {
       challengeToken: challengeToken,
       userId: userId,
       deviceFingerprint: fingerprint,
-      qrPayload: ConcertTicketingPolicy.qrPayload(bookingId: id, concertId: concertId,
-        bookingMode: bookingMode.name, ticketCount: count,
-        seatCodes: ConcertTicketingPolicy.seats(count), userId: userId,
-        deviceFingerprint: fingerprint, challengeToken: challengeToken),
+      qrPayload: ConcertTicketingPolicy.qrPayload(
+        bookingId: id,
+        concertId: concertId,
+        bookingMode: bookingMode.name,
+        ticketCount: count,
+        seatCodes: ConcertTicketingPolicy.seats(count),
+        userId: userId,
+        deviceFingerprint: fingerprint,
+        challengeToken: challengeToken,
+      ),
     );
     await _checkAndRecordRemoteLock(booking);
     existing.add(booking);
@@ -326,15 +351,27 @@ class DemoBookingStore {
         return;
       }
       if (client == null) return;
-      final accountMatches = await client.from('concert_tickets').select('id')
-          .eq('concert_id', booking.concertId).eq('user_id', booking.userId).limit(1);
+      final accountMatches = await client
+          .from('concert_tickets')
+          .select('id')
+          .eq('concert_id', booking.concertId)
+          .eq('user_id', booking.userId)
+          .limit(1);
       if (accountMatches.isNotEmpty) {
-        throw const ConcertTicketLockException('Akun ini sudah memiliki tiket untuk konser tersebut.');
+        throw const ConcertTicketLockException(
+          'Akun ini sudah memiliki tiket untuk konser tersebut.',
+        );
       }
-      final deviceMatches = await client.from('concert_tickets').select('id')
-          .eq('concert_id', booking.concertId).eq('device_fingerprint', booking.deviceFingerprint).limit(1);
+      final deviceMatches = await client
+          .from('concert_tickets')
+          .select('id')
+          .eq('concert_id', booking.concertId)
+          .eq('device_fingerprint', booking.deviceFingerprint)
+          .limit(1);
       if (deviceMatches.isNotEmpty) {
-        throw const ConcertTicketLockException('Perangkat ini sudah digunakan untuk membeli tiket konser tersebut.');
+        throw const ConcertTicketLockException(
+          'Perangkat ini sudah digunakan untuk membeli tiket konser tersebut.',
+        );
       }
       await client.from('concert_tickets').insert({
         'id': booking.id,

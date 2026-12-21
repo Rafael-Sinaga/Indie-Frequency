@@ -1,6 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Keeps the guest choice for the active process only.
 class OnboardingPreferences {
   const OnboardingPreferences();
 

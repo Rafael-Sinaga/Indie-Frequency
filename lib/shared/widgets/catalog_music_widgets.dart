@@ -63,7 +63,9 @@ class CatalogArtistCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    [genre, origin].where((value) => value?.trim().isNotEmpty ?? false).join(' · '),
+                    [genre, origin]
+                        .where((value) => value?.trim().isNotEmpty ?? false)
+                        .join(' · '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -134,26 +136,31 @@ class CatalogTrackTile extends StatelessWidget {
       ),
     ),
     subtitle: Text(
-      [artist, _formatDuration(duration)]
-          .where((value) => value?.trim().isNotEmpty ?? false)
-          .join(' · '),
+      [
+        artist,
+        _formatDuration(duration),
+      ].where((value) => value?.trim().isNotEmpty ?? false).join(' · '),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(color: AppColors.homeSecondaryText, fontSize: 11),
     ),
     onTap: onTap,
     trailing: IconButton(
-      tooltip: audioUrl?.trim().isNotEmpty == true ? 'Putar cuplikan' : 'Audio tidak tersedia',
+      tooltip: audioUrl?.trim().isNotEmpty == true
+          ? 'Putar cuplikan'
+          : 'Audio tidak tersedia',
       onPressed: audioUrl?.trim().isNotEmpty == true
-          ? () => InAppAudioPlayerService.instance.playTrack(TrackItem(
-              id: '$artist:$title',
-              title: title,
-              artist: artist,
-              album: album,
-              artworkUrl: artworkUrl,
-              audioUrl: audioUrl!,
-              duration: duration,
-            ))
+          ? () => InAppAudioPlayerService.instance.playTrack(
+              TrackItem(
+                id: '$artist:$title',
+                title: title,
+                artist: artist,
+                album: album,
+                artworkUrl: artworkUrl,
+                audioUrl: audioUrl!,
+                duration: duration,
+              ),
+            )
           : null,
       icon: const Icon(Icons.play_circle_outline_rounded),
       color: audioUrl?.trim().isNotEmpty == true
@@ -186,9 +193,8 @@ class CatalogArtwork extends StatelessWidget {
   Widget _image(String imageUrl, String? backupUrl) => Image.network(
     imageUrl,
     fit: fit,
-    loadingBuilder: (context, child, progress) => progress == null
-        ? child
-        : _placeholder(),
+    loadingBuilder: (context, child, progress) =>
+        progress == null ? child : _placeholder(),
     errorBuilder: (_, _, _) {
       final backup = backupUrl?.trim();
       if (backup == null || backup.isEmpty || backup == imageUrl) {
@@ -211,7 +217,6 @@ class CatalogArtwork extends StatelessWidget {
   }
 }
 
-/// Text-free geometric artwork for remote releases without usable images.
 class CatalogAbstractArtwork extends StatelessWidget {
   const CatalogAbstractArtwork({super.key});
 

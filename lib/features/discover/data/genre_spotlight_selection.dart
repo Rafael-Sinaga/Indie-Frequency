@@ -1,6 +1,5 @@
 import '../../../core/services/indie_catalog_api_service.dart';
 
-/// Keeps each genre card on a different normalized song/artist combination.
 Map<String, IndieCatalogTrack?> selectDistinctGenreSpotlightTracks(
   Map<String, List<IndieCatalogTrack>> resultsByGenre, {
   List<IndieCatalogTrack> fallbackTracks = const [],
@@ -12,7 +11,8 @@ Map<String, IndieCatalogTrack?> selectDistinctGenreSpotlightTracks(
       (track) => _sameGenre(track.genre, entry.key),
     );
     final candidates = [...entry.value, ...sameGenreFallbacks];
-    final selected = _firstUnused(candidates, used, requireArtwork: true) ??
+    final selected =
+        _firstUnused(candidates, used, requireArtwork: true) ??
         _firstUnused(candidates, used);
     picks[entry.key] = selected;
   }
@@ -26,7 +26,8 @@ IndieCatalogTrack? _firstUnused(
 }) {
   for (final track in candidates) {
     final key = '${_normalize(track.title)}|${_normalize(track.artistName)}';
-    final hasArtwork = track.artistImageUrl?.trim().isNotEmpty == true ||
+    final hasArtwork =
+        track.artistImageUrl?.trim().isNotEmpty == true ||
         track.artworkUrl?.trim().isNotEmpty == true;
     if (key != '|' && !used.contains(key) && (!requireArtwork || hasArtwork)) {
       used.add(key);
@@ -46,9 +47,8 @@ bool _sameGenre(String actual, String requested) {
           requestedKey.contains(actualKey));
 }
 
-String _genreKey(String value) => value
-    .trim()
-    .toLowerCase()
-    .replaceAll(RegExp(r'[^a-z0-9]+'), '');
+String _genreKey(String value) =>
+    value.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '');
 
-String _normalize(String value) => value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+String _normalize(String value) =>
+    value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');

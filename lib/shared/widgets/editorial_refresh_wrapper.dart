@@ -7,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../app/theme/app_colors.dart';
 
-/// Pull-to-refresh behavior with an editorial overlay instead of a Material spinner.
 class EditorialRefreshWrapper extends StatefulWidget {
   const EditorialRefreshWrapper({
     super.key,
@@ -72,7 +71,8 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
     if (notification.metrics.axis != Axis.vertical) return false;
 
     if (notification is ScrollStartNotification) {
-      _trackingTopPull = notification.dragDetails != null &&
+      _trackingTopPull =
+          notification.dragDetails != null &&
           notification.metrics.pixels <= notification.metrics.minScrollExtent;
       _topPullDistance = 0;
       _hapticTriggered = false;
@@ -86,12 +86,11 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
     }
     if (!_trackingTopPull) return false;
     if (notification.metrics.pixels > notification.metrics.minScrollExtent) {
-      final isReadingScroll = notification is ScrollUpdateNotification &&
+      final isReadingScroll =
+          notification is ScrollUpdateNotification &&
           notification.dragDetails != null &&
           (notification.scrollDelta ?? 0) > 0;
       _resetTopPull();
-      // Forward the reversing delta so RefreshIndicator can unwind its own
-      // drag progress before the end notification cancels the gesture.
       return isReadingScroll;
     }
 
@@ -190,10 +189,7 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
       _hideRefreshOverlay();
       return;
     }
-    if (status == null &&
-        !_refreshing &&
-        !_completing &&
-        _pullProgress == 0) {
+    if (status == null && !_refreshing && !_completing && _pullProgress == 0) {
       _armed = false;
       _hideRefreshOverlay();
     }
@@ -381,7 +377,8 @@ class _PulseFrequencyWavePainter extends CustomPainter {
     final path = Path();
     for (var step = 0; step <= 36; step++) {
       final x = size.width * step / 36;
-      final y = size.height / 2 +
+      final y =
+          size.height / 2 +
           math.sin((x / size.width * math.pi * 4) + (loading ? phase : 0)) *
               amplitude;
       if (step == 0) {

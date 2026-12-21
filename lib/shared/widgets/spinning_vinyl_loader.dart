@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// A small vector record animation used for loading and music previews.
 class SpinningVinylLoader extends StatefulWidget {
   const SpinningVinylLoader({
     super.key,
@@ -90,8 +89,16 @@ class _VinylPainter extends CustomPainter {
       shinePaint,
     );
 
-    canvas.drawCircle(center, radius * .36, Paint()..color = const Color(0xFFC52E3E));
-    canvas.drawCircle(center, radius * .075, Paint()..color = const Color(0xFFFFFAF6));
+    canvas.drawCircle(
+      center,
+      radius * .36,
+      Paint()..color = const Color(0xFFC52E3E),
+    );
+    canvas.drawCircle(
+      center,
+      radius * .075,
+      Paint()..color = const Color(0xFFFFFAF6),
+    );
   }
 
   @override

@@ -1,7 +1,11 @@
 import 'package:flutter/widgets.dart';
 
 class TurnstileChallenge extends StatelessWidget {
-  const TurnstileChallenge({required this.siteKey, required this.onVerified, super.key});
+  const TurnstileChallenge({
+    required this.siteKey,
+    required this.onVerified,
+    super.key,
+  });
   final String siteKey;
   final ValueChanged<String> onVerified;
   @override

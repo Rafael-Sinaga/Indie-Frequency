@@ -7,17 +7,27 @@ import 'dart:ui_web' as ui;
 import 'package:flutter/widgets.dart';
 
 @JS('turnstile.render')
-external JSString _renderTurnstile(JSObject container, _TurnstileOptions options);
+external JSString _renderTurnstile(
+  JSObject container,
+  _TurnstileOptions options,
+);
 
 @JS()
 @anonymous
 @staticInterop
 class _TurnstileOptions {
-  external factory _TurnstileOptions({required String sitekey, required JSFunction callback});
+  external factory _TurnstileOptions({
+    required String sitekey,
+    required JSFunction callback,
+  });
 }
 
 class TurnstileChallenge extends StatefulWidget {
-  const TurnstileChallenge({required this.siteKey, required this.onVerified, super.key});
+  const TurnstileChallenge({
+    required this.siteKey,
+    required this.onVerified,
+    super.key,
+  });
   final String siteKey;
   final ValueChanged<String> onVerified;
   @override
@@ -47,7 +57,8 @@ class _TurnstileChallengeState extends State<TurnstileChallenge> {
 
   void _loadWidget(html.DivElement container) {
     final script = html.ScriptElement()
-      ..src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+      ..src =
+          'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
       ..async = true
       ..defer = true;
     script.onLoad.listen((_) {
@@ -56,15 +67,15 @@ class _TurnstileChallengeState extends State<TurnstileChallenge> {
         final value = token.toDart;
         if (mounted && value.isNotEmpty) widget.onVerified(value);
       }).toJS;
-      _renderTurnstile(container as JSObject,
-        _TurnstileOptions(sitekey: widget.siteKey, callback: callback));
+      _renderTurnstile(
+        container as JSObject,
+        _TurnstileOptions(sitekey: widget.siteKey, callback: callback),
+      );
     });
     html.document.head?.append(script);
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 80,
-    child: HtmlElementView(viewType: _viewType),
-  );
+  Widget build(BuildContext context) =>
+      SizedBox(height: 80, child: HtmlElementView(viewType: _viewType));
 }

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -70,17 +70,24 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
     final prefs = await SharedPreferences.getInstance();
     final artistProfile = await IndieCatalogApiService.instance
-        .fetchEnrichedArtistProfile(
-      widget.name,
-      fallbackGenre: widget.genre,
-    );
+        .fetchEnrichedArtistProfile(widget.name, fallbackGenre: widget.genre);
     final catalog = await IndieCatalogApiService.instance.searchCatalog(
       widget.name,
       limit: 25,
     );
-    var tracks = catalog.tracks.where((track) =>
-      track.artistName.trim().toLowerCase() == widget.name.trim().toLowerCase()).toList()
-      ..sort((a, b) => (b.releaseDate ?? DateTime(0)).compareTo(a.releaseDate ?? DateTime(0)));
+    var tracks =
+        catalog.tracks
+            .where(
+              (track) =>
+                  track.artistName.trim().toLowerCase() ==
+                  widget.name.trim().toLowerCase(),
+            )
+            .toList()
+          ..sort(
+            (a, b) => (b.releaseDate ?? DateTime(0)).compareTo(
+              a.releaseDate ?? DateTime(0),
+            ),
+          );
     if (tracks.isEmpty && artistProfile.releases.isNotEmpty) {
       tracks = [
         for (var index = 0; index < artistProfile.releases.length; index++)
@@ -98,7 +105,9 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
           ),
       ];
     }
-    final events = await IndieConcertService.instance.fetchConcertsForArtist(widget.name);
+    final events = await IndieConcertService.instance.fetchConcertsForArtist(
+      widget.name,
+    );
     if (!mounted) return;
     setState(() {
       _artistTracks = tracks;
@@ -201,9 +210,11 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final artist = _artist;
-    final events = _artistEvents
-        .where((event) => !event.dateTime.isBefore(DateTime.now()))
-        .toList()..sort((a, b) => a.dateTime.compareTo(b.dateTime));
+    final events =
+        _artistEvents
+            .where((event) => !event.dateTime.isBefore(DateTime.now()))
+            .toList()
+          ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
     final releases = _albumReleases(artist);
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
@@ -238,26 +249,32 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                       _section(
                         'LAGU POPULER',
                         child: _artistTracks.isEmpty
-                            ? const CatalogEmptyState(title: 'Belum Ada Lagu di Katalog')
-                            : Column(children: [
-                                for (final track in _artistTracks.take(5))
-                                  CatalogTrackTile(
-                                    title: track.title,
-                                    artist: track.artistName,
-                                    album: track.albumName,
-                                    artworkUrl: track.artworkUrl,
-                                    artistImageUrl: track.artistImageUrl,
-                                    audioUrl: track.audioUrl,
-                                    duration: track.duration,
-                                    source: track.source,
-                                    textFreeArtworkFallback: true,
-                                  ),
-                              ]),
+                            ? const CatalogEmptyState(
+                                title: 'Belum Ada Lagu di Katalog',
+                              )
+                            : Column(
+                                children: [
+                                  for (final track in _artistTracks.take(5))
+                                    CatalogTrackTile(
+                                      title: track.title,
+                                      artist: track.artistName,
+                                      album: track.albumName,
+                                      artworkUrl: track.artworkUrl,
+                                      artistImageUrl: track.artistImageUrl,
+                                      audioUrl: track.audioUrl,
+                                      duration: track.duration,
+                                      source: track.source,
+                                      textFreeArtworkFallback: true,
+                                    ),
+                                ],
+                              ),
                       ),
                       _section(
                         'RILISAN / ALBUM',
                         child: releases.isEmpty
-                            ? const CatalogEmptyState(title: 'Belum Ada Album di Katalog')
+                            ? const CatalogEmptyState(
+                                title: 'Belum Ada Album di Katalog',
+                              )
                             : _releasesSection(releases),
                       ),
                       _section(
@@ -306,9 +323,13 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                                   loadingBuilder: (_, child, progress) =>
                                       progress == null
                                       ? child
-                                      : CatalogImagePlaceholder(label: artist.name),
+                                      : CatalogImagePlaceholder(
+                                          label: artist.name,
+                                        ),
                                   errorBuilder: (_, _, _) =>
-                                      CatalogImagePlaceholder(label: artist.name),
+                                      CatalogImagePlaceholder(
+                                        label: artist.name,
+                                      ),
                                 ),
                               ),
                             ),
@@ -367,7 +388,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                   loadingBuilder: (_, child, progress) => progress == null
                       ? child
                       : CatalogImagePlaceholder(label: artist.name),
-                  errorBuilder: (_, _, _) => CatalogImagePlaceholder(label: artist.name),
+                  errorBuilder: (_, _, _) =>
+                      CatalogImagePlaceholder(label: artist.name),
                 )
               else
                 CatalogImagePlaceholder(label: artist.name),
@@ -524,8 +546,11 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
       ..._artistTracks.map((track) => normalizeCatalogGenre(track.genre)),
     }.toList(growable: false);
     final albums = _albumReleases(artist);
-    final notable = _artistTracks.take(3).map((track) => track.title.trim())
-        .where((title) => title.isNotEmpty).toList(growable: false);
+    final notable = _artistTracks
+        .take(3)
+        .map((track) => track.title.trim())
+        .where((title) => title.isNotEmpty)
+        .toList(growable: false);
     final origin = area?.isNotEmpty == true ? ' dari $area' : '';
     final releaseSummary = albums.isEmpty
         ? 'Rilisan albumnya belum tercatat di katalog.'
@@ -541,22 +566,28 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     for (final track in _artistTracks) {
       final title = track.albumName.trim();
       if (title.isEmpty) continue;
-      albums.putIfAbsent(title.toLowerCase(), () => DemoArtistRelease(
-        title,
-        normalizeCatalogGenre(track.genre),
-        track.artworkUrl,
-      ));
+      albums.putIfAbsent(
+        title.toLowerCase(),
+        () => DemoArtistRelease(
+          title,
+          normalizeCatalogGenre(track.genre),
+          track.artworkUrl,
+        ),
+      );
     }
     if (albums.isEmpty) {
       for (final release in artist.releases) {
         final album = release.subtitle.split(' · ').first.trim();
         final title = album.isEmpty ? release.title.trim() : album;
         if (title.isEmpty) continue;
-        albums.putIfAbsent(title.toLowerCase(), () => DemoArtistRelease(
-          title,
-          normalizeCatalogGenre(artist.genre),
-          release.coverUrl,
-        ));
+        albums.putIfAbsent(
+          title.toLowerCase(),
+          () => DemoArtistRelease(
+            title,
+            normalizeCatalogGenre(artist.genre),
+            release.coverUrl,
+          ),
+        );
       }
     }
     return List.unmodifiable(albums.values.take(25));
@@ -577,10 +608,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
             mainAxisSpacing: 10,
             childAspectRatio: 0.68,
           ),
-          itemBuilder: (context, index) => _releaseCard(
-            gridReleases[index],
-            featured: index == 0,
-          ),
+          itemBuilder: (context, index) =>
+              _releaseCard(gridReleases[index], featured: index == 0),
         ),
         const SizedBox(height: 16),
         const Divider(height: 1, thickness: 1, color: AppColors.border),
@@ -644,7 +673,11 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                 else
                   const Tooltip(
                     message: 'Pratinjau audio tidak tersedia',
-                    child: Icon(Icons.music_off_outlined, color: AppColors.homeSecondaryText, size: 20),
+                    child: Icon(
+                      Icons.music_off_outlined,
+                      color: AppColors.homeSecondaryText,
+                      size: 20,
+                    ),
                   ),
               ],
             ),
@@ -685,7 +718,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                               progress == null
                               ? child
                               : const CatalogImagePlaceholder(),
-                          errorBuilder: (_, _, _) => const CatalogImagePlaceholder(),
+                          errorBuilder: (_, _, _) =>
+                              const CatalogImagePlaceholder(),
                         )
                       : const CatalogImagePlaceholder(),
                 ),

@@ -49,8 +49,6 @@ abstract final class AppMotion {
   }
 }
 
-/// Adds consistent press scale feedback without replacing a control's ripple
-/// or tap callback. Nest it around the existing Material/InkWell control.
 class AppPressScale extends StatefulWidget {
   const AppPressScale({super.key, required this.child, this.enabled = true});
 
@@ -87,7 +85,6 @@ class _AppPressScaleState extends State<AppPressScale> {
   }
 }
 
-/// Branded button with animated press, disabled and in-progress states.
 class AnimatedAppButton extends StatelessWidget {
   const AnimatedAppButton({
     super.key,

@@ -2,8 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import 'indie_catalog_api_service.dart';
 
-/// Public taste signals available from a profile or the current local session.
-/// Track IDs and artist names are compared case-insensitively.
 @immutable
 class UserTasteProfile {
   const UserTasteProfile({
@@ -45,7 +43,9 @@ class FriendMatchResult {
 
   String get explanation => '$matchPercentage% Kecocokan Selera';
   List<String> get sharedTasteBadges => [
-    ...sharedArtists.map((artist) => 'Sama-sama mengikuti ${displayArtistName(artist)}'),
+    ...sharedArtists.map(
+      (artist) => 'Sama-sama mengikuti ${displayArtistName(artist)}',
+    ),
     ...sharedGenres.map((genre) => 'Genre cocok: ${genre.trim()}'),
   ];
 
@@ -54,29 +54,27 @@ class FriendMatchResult {
     if (artist != artist.toLowerCase()) return artist;
     return artist
         .split(RegExp(r'\s+'))
-        .map((word) => word.isEmpty ? word : '${word[0].toUpperCase()}${word.substring(1)}')
+        .map(
+          (word) => word.isEmpty
+              ? word
+              : '${word[0].toUpperCase()}${word.substring(1)}',
+        )
         .join(' ');
   }
 }
 
 @immutable
 class SuggestedTrackResult {
-  const SuggestedTrackResult({required this.track, required this.score, required this.reasons});
+  const SuggestedTrackResult({
+    required this.track,
+    required this.score,
+    required this.reasons,
+  });
   final IndieCatalogTrack track;
   final double score;
   final List<String> reasons;
 }
 
-/// Explainable benchmark-inspired recommenders for an indie catalog.
-///
-/// `rankSuggestedTracks` combines content evidence (genre and followed artist)
-/// with bounded collaborative interaction weights. It is not claimed as an
-/// exact reproduction of Spotify's production model; the weights are explicit
-/// and replaceable when the app has a validated interaction dataset.
-///
-/// `rankFriendSuggestions` uses EQUALS-style Jaccard similarity over the union
-/// of genre, followed-artist, and saved-track features. Feature prefixes keep
-/// identically named genres and artists in separate sets.
 class TasteRecommendationService {
   const TasteRecommendationService();
 
@@ -102,10 +100,7 @@ class TasteRecommendationService {
         score += 4;
         reasons.add('Dari musisi yang kamu ikuti');
       }
-      final tags = _normalized([
-        track.genre,
-        ...?artistTags[track.id],
-      ]);
+      final tags = _normalized([track.genre, ...?artistTags[track.id]]);
       final sharedGenre = tags.intersection(genres);
       if (sharedGenre.isNotEmpty) {
         score += 3 + (sharedGenre.length - 1).clamp(0, 2) * .5;
@@ -128,11 +123,13 @@ class TasteRecommendationService {
         reasons.add('Ramai dibagikan komunitas');
       }
       if (score > 0) {
-        results.add(SuggestedTrackResult(
-          track: track,
-          score: score,
-          reasons: List.unmodifiable(reasons),
-        ));
+        results.add(
+          SuggestedTrackResult(
+            track: track,
+            score: score,
+            reasons: List.unmodifiable(reasons),
+          ),
+        );
       }
     }
     results.sort((a, b) {
@@ -162,20 +159,33 @@ class TasteRecommendationService {
       final percentage = intersection.isNotEmpty && roundedPercentage == 0
           ? 1
           : roundedPercentage;
-      final artists = _displayIntersection(currentUser.followedArtists, candidate.followedArtists);
-      final genres = _displayIntersection(currentUser.preferredGenres, candidate.preferredGenres);
-      final tracks = _displayIntersection(currentUser.savedTrackIds, candidate.savedTrackIds);
-      results.add(FriendMatchResult(
-        profile: candidate,
-        matchPercentage: percentage.clamp(0, 100),
-        sharedArtists: List.unmodifiable(artists),
-        sharedGenres: List.unmodifiable(genres),
-        sharedTrackIds: List.unmodifiable(tracks),
-      ));
+      final artists = _displayIntersection(
+        currentUser.followedArtists,
+        candidate.followedArtists,
+      );
+      final genres = _displayIntersection(
+        currentUser.preferredGenres,
+        candidate.preferredGenres,
+      );
+      final tracks = _displayIntersection(
+        currentUser.savedTrackIds,
+        candidate.savedTrackIds,
+      );
+      results.add(
+        FriendMatchResult(
+          profile: candidate,
+          matchPercentage: percentage.clamp(0, 100),
+          sharedArtists: List.unmodifiable(artists),
+          sharedGenres: List.unmodifiable(genres),
+          sharedTrackIds: List.unmodifiable(tracks),
+        ),
+      );
     }
     results.sort((a, b) {
       final bySimilarity = b.matchPercentage.compareTo(a.matchPercentage);
-      return bySimilarity != 0 ? bySimilarity : a.profile.id.compareTo(b.profile.id);
+      return bySimilarity != 0
+          ? bySimilarity
+          : a.profile.id.compareTo(b.profile.id);
     });
     return List.unmodifiable(results);
   }
@@ -186,19 +196,23 @@ class TasteRecommendationService {
     ..._normalized(profile.savedTrackIds).map((value) => 'track:$value'),
   };
 
-  static List<String> _displayIntersection(Iterable<String> a, Iterable<String> b) {
+  static List<String> _displayIntersection(
+    Iterable<String> a,
+    Iterable<String> b,
+  ) {
     final bKeys = _normalized(b);
     final seen = <String>{};
-    return a.where((value) {
-      final key = _key(value);
-      return key.isNotEmpty && bKeys.contains(key) && seen.add(key);
-    }).map((value) => value.trim()).toList(growable: false);
+    return a
+        .where((value) {
+          final key = _key(value);
+          return key.isNotEmpty && bKeys.contains(key) && seen.add(key);
+        })
+        .map((value) => value.trim())
+        .toList(growable: false);
   }
 
-  static Set<String> _normalized(Iterable<String> values) => values
-      .map(_key)
-      .where((value) => value.isNotEmpty)
-      .toSet();
+  static Set<String> _normalized(Iterable<String> values) =>
+      values.map(_key).where((value) => value.isNotEmpty).toSet();
 
   static String _key(String value) => value.trim().toLowerCase();
 }

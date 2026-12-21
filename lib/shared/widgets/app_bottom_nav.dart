@@ -66,29 +66,33 @@ class AppBottomNav extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                       child: Container(
-                    height: 66,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1817171D),
-                          blurRadius: 22,
-                          offset: Offset(0, 8),
+                        height: 66,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppColors.border),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x1817171D),
+                              blurRadius: 22,
+                              offset: Offset(0, 8),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: Row(
-                        children: [
-                          for (var index = 0; index < _items.length; index++)
-                            Expanded(child: _destination(index)),
-                        ],
-                      ),
-                    ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: Row(
+                            children: [
+                              for (
+                                var index = 0;
+                                index < _items.length;
+                                index++
+                              )
+                                Expanded(child: _destination(index)),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -125,7 +129,9 @@ class AppBottomNav extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: selected ? const Color(0xFFF3DDE0) : Colors.transparent,
+                  color: selected
+                      ? const Color(0xFFF3DDE0)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Column(
@@ -151,7 +157,9 @@ class AppBottomNav extends StatelessWidget {
                       style: GoogleFonts.spaceGrotesk(
                         fontSize: 9,
                         height: 1.1,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         letterSpacing: .3,
                         color: foreground,
                       ),

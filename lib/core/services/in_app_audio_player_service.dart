@@ -36,7 +36,6 @@ class TrackItem {
   );
 }
 
-/// Thin playback interface keeps the service testable without platform plugins.
 abstract interface class AudioPlaybackBackend {
   Stream<PlayerState> get states;
   Stream<Duration> get positions;
@@ -75,7 +74,7 @@ class _AudioPlayersBackend implements AudioPlaybackBackend {
 
 class InAppAudioPlayerService extends ChangeNotifier {
   InAppAudioPlayerService({AudioPlaybackBackend? backend})
-      : _backend = backend ?? _AudioPlayersBackend() {
+    : _backend = backend ?? _AudioPlayersBackend() {
     _subscriptions.addAll([
       _backend.states.listen((state) {
         if (state == PlayerState.completed && isPlaying) {
@@ -134,10 +133,14 @@ class InAppAudioPlayerService extends ChangeNotifier {
 
   static Duration highlightOffsetFor(Duration totalDuration) {
     if (totalDuration <= _longTrackThreshold) return Duration.zero;
-    final upperMs = totalDuration.inMilliseconds - _endSafetyOffset.inMilliseconds;
+    final upperMs =
+        totalDuration.inMilliseconds - _endSafetyOffset.inMilliseconds;
     final proposedMs = (totalDuration.inMilliseconds * .30).round();
     return Duration(
-      milliseconds: proposedMs.clamp(_minimumHighlightOffset.inMilliseconds, upperMs),
+      milliseconds: proposedMs.clamp(
+        _minimumHighlightOffset.inMilliseconds,
+        upperMs,
+      ),
     );
   }
 
@@ -147,9 +150,7 @@ class InAppAudioPlayerService extends ChangeNotifier {
     _previewElapsed = Duration.zero;
     try {
       await _backend.stop().timeout(const Duration(seconds: 2));
-    } catch (_) {
-      // Continue; some platform backends report stop errors for idle sources.
-    }
+    } catch (_) {}
     if (generation != _requestGeneration) return;
     currentTrack = track;
     activeTrackNotifier.value = track;
@@ -211,12 +212,13 @@ class InAppAudioPlayerService extends ChangeNotifier {
     _retryAttemptGeneration = generation;
     _sourceAttemptInProgress = true;
     try {
-      final freshUrl = await IndieCatalogApiService.instance.resolveFreshAudioUrl(
-        title: track.title,
-        artist: track.artist,
-        currentUrl: null,
-        failedUrl: failedUrl ?? track.audioUrl,
-      );
+      final freshUrl = await IndieCatalogApiService.instance
+          .resolveFreshAudioUrl(
+            title: track.title,
+            artist: track.artist,
+            currentUrl: null,
+            failedUrl: failedUrl ?? track.audioUrl,
+          );
       if (generation != _requestGeneration) return;
       if (freshUrl == null || !_isPlayableUrl(freshUrl)) {
         _sourceAttemptInProgress = false;
@@ -226,7 +228,8 @@ class InAppAudioPlayerService extends ChangeNotifier {
       await _backend.stop().timeout(const Duration(seconds: 2));
       await _backend.play(freshUrl, mimeType: _mimeTypeForUrl(freshUrl));
       if (generation != _requestGeneration) return;
-      if (_previewStartOffset > Duration.zero) await _backend.seek(_previewStartOffset);
+      if (_previewStartOffset > Duration.zero)
+        await _backend.seek(_previewStartOffset);
       isLoading = false;
       isPlaying = true;
       _sourceAttemptInProgress = false;
@@ -257,10 +260,13 @@ class InAppAudioPlayerService extends ChangeNotifier {
 
   static String? _mimeTypeForUrl(String value) {
     final uri = Uri.tryParse(value);
-    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) return null;
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http'))
+      return null;
     final path = uri.path.toLowerCase();
     final format = uri.queryParameters['format']?.toLowerCase();
-    if (path.endsWith('.mp3') || format == 'mp32' || uri.host.toLowerCase().contains('dzcdn.net')) {
+    if (path.endsWith('.mp3') ||
+        format == 'mp32' ||
+        uri.host.toLowerCase().contains('dzcdn.net')) {
       return 'audio/mpeg';
     }
     return null;
@@ -306,10 +312,9 @@ class InAppAudioPlayerService extends ChangeNotifier {
     notifyListeners();
     try {
       await _backend.pause();
-      if (_previewStartOffset > Duration.zero) await _backend.seek(_previewStartOffset);
-    } catch (_) {
-      // The capped preview is already stopped from the UI's perspective.
-    }
+      if (_previewStartOffset > Duration.zero)
+        await _backend.seek(_previewStartOffset);
+    } catch (_) {}
   }
 
   Future<void> togglePlayPause() async {
@@ -321,7 +326,8 @@ class InAppAudioPlayerService extends ChangeNotifier {
         isPlaying = false;
         _stopClock();
       } else {
-        if (position == Duration.zero && _previewElapsed >= maxPreviewDuration) {
+        if (position == Duration.zero &&
+            _previewElapsed >= maxPreviewDuration) {
           _previewElapsed = Duration.zero;
           await _backend.seek(_previewStartOffset);
         }
@@ -341,7 +347,9 @@ class InAppAudioPlayerService extends ChangeNotifier {
   Future<void> seek(Duration value) async {
     final bounded = value < Duration.zero
         ? Duration.zero
-        : value > maxPreviewDuration ? maxPreviewDuration : value;
+        : value > maxPreviewDuration
+        ? maxPreviewDuration
+        : value;
     position = bounded;
     _previewElapsed = bounded;
     notifyListeners();
@@ -358,9 +366,7 @@ class InAppAudioPlayerService extends ChangeNotifier {
     _stopClock();
     try {
       await _backend.stop();
-    } catch (_) {
-      // Closing the mini-player remains available when a source is offline.
-    }
+    } catch (_) {}
     currentTrack = null;
     activeTrackNotifier.value = null;
     isPlaying = false;
@@ -379,19 +385,17 @@ class InAppAudioPlayerService extends ChangeNotifier {
   }
 
   void _handleError(Object error) {
-    _setError(error is String
-        ? error
-        : 'Pratinjau audio tidak tersedia untuk lagu ini.');
+    _setError(
+      error is String
+          ? error
+          : 'Pratinjau audio tidak tersedia untuk lagu ini.',
+    );
     isLoading = false;
     isPlaying = false;
     _stopClock();
     notifyListeners();
   }
 
-  /// audioplayers can emit a transient Web media-element error for an
-  /// unusable source while [playTrack] is resolving and trying its fallback.
-  /// The play future owns the final outcome; surfacing this event immediately
-  /// would show an error even when the fallback starts successfully.
   void _handleBackendError(Object error) {
     if (_sourceAttemptInProgress) return;
     final track = currentTrack;

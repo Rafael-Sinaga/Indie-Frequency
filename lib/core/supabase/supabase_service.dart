@@ -14,7 +14,8 @@ class SupabaseService {
 
   static bool _available = false;
   static bool get isAvailable => _available;
-  static SupabaseClient? get client => _available ? Supabase.instance.client : null;
+  static SupabaseClient? get client =>
+      _available ? Supabase.instance.client : null;
   static User? get currentUser => client?.auth.currentUser;
 
   static Future<void> initialize() async {
@@ -28,7 +29,6 @@ class SupabaseService {
       await Supabase.initialize(url: _url, publishableKey: key);
       _available = true;
     } catch (error) {
-      // Widget tests and offline development continue in local guest mode.
       debugPrint('Supabase tidak dapat diinisialisasi: $error');
       _available = false;
     }
@@ -39,7 +39,9 @@ class SupabaseService {
     if (user == null) return null;
     final row = await client!
         .from('profiles')
-        .select('display_name, username, bio, avatar_url, favorite_genres, followed_artists')
+        .select(
+          'display_name, username, bio, avatar_url, favorite_genres, followed_artists',
+        )
         .eq('id', user.id)
         .maybeSingle();
     return row;
@@ -50,10 +52,14 @@ class SupabaseService {
   }) async {
     final source = client ?? SupabaseService.client;
     if (source == null) return const [];
-    final rows = await source.from('profiles').select(
-      'id, display_name, username, avatar_url, bio, location, favorite_genres, followed_artists, following_user_ids',
-    ).limit(100);
-    return rows.whereType<Map>()
+    final rows = await source
+        .from('profiles')
+        .select(
+          'id, display_name, username, avatar_url, bio, location, favorite_genres, followed_artists, following_user_ids',
+        )
+        .limit(100);
+    return rows
+        .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList(growable: false);
   }
@@ -69,10 +75,16 @@ class SupabaseService {
       if (profile.containsKey('followedArtists'))
         'followed_artists': normalizeArtistNames(profile['followedArtists']),
     };
-    final updated = await client!.from('profiles').update(values)
-        .eq('id', user.id).select('id');
+    final updated = await client!
+        .from('profiles')
+        .update(values)
+        .eq('id', user.id)
+        .select('id');
     if (updated.isEmpty) {
-      await client!.from('profiles').upsert({'id': user.id, ...values}, onConflict: 'id');
+      await client!.from('profiles').upsert({
+        'id': user.id,
+        ...values,
+      }, onConflict: 'id');
     }
   }
 
@@ -80,20 +92,24 @@ class SupabaseService {
     final user = currentUser;
     final normalized = normalizeAvatarUrl(avatarUrl);
     if (user == null || normalized == null) return;
-    await client!.from('profiles').update({'avatar_url': normalized}).eq(
-      'id',
-      user.id,
-    );
+    await client!
+        .from('profiles')
+        .update({'avatar_url': normalized})
+        .eq('id', user.id);
   }
 
   static const supportedGenres = supportedMusicGenres;
 
   static List<String> normalizeGenres(Object? value) {
     final genres = parsePostgresTextArray(value);
-    final byKey = {for (final genre in supportedGenres) genre.toLowerCase(): genre};
+    final byKey = {
+      for (final genre in supportedGenres) genre.toLowerCase(): genre,
+    };
     final seen = <String>{};
-    return genres.map((genre) => byKey[genre.trim().toLowerCase()] ?? '')
-        .where((genre) => genre.isNotEmpty && seen.add(genre)).toList();
+    return genres
+        .map((genre) => byKey[genre.trim().toLowerCase()] ?? '')
+        .where((genre) => genre.isNotEmpty && seen.add(genre))
+        .toList();
   }
 
   static List<String> normalizeArtistNames(Object? value) {
@@ -118,11 +134,16 @@ class SupabaseService {
 
   static List<String> parsePostgresTextArray(Object? value) {
     if (value is Iterable) {
-      return value.whereType<String>().map((item) => item.trim())
-          .where((item) => item.isNotEmpty).toList(growable: false);
+      return value
+          .whereType<String>()
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList(growable: false);
     }
-    if (value is! String || value.length < 2 ||
-        !value.startsWith('{') || !value.endsWith('}')) {
+    if (value is! String ||
+        value.length < 2 ||
+        !value.startsWith('{') ||
+        !value.endsWith('}')) {
       return const [];
     }
     final result = <String>[];
@@ -134,6 +155,7 @@ class SupabaseService {
       if (item.isNotEmpty && item.toUpperCase() != 'NULL') result.add(item);
       buffer.clear();
     }
+
     for (final char in value.substring(1, value.length - 1).split('')) {
       if (escaped) {
         buffer.write(char);
@@ -157,7 +179,10 @@ class SupabaseService {
     final user = currentUser;
     if (user == null) return;
     final normalized = normalizeArtistNames(artists);
-    await client!.from('profiles').update({'followed_artists': normalized}).eq('id', user.id);
+    await client!
+        .from('profiles')
+        .update({'followed_artists': normalized})
+        .eq('id', user.id);
   }
 
   static Future<void> initializeProfile({

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
 
-/// Pure validation helper for the interactive slider puzzle CAPTCHA.
 class SliderPuzzleValidator {
   static const double defaultTolerancePx = 6.0;
   static const Duration defaultMinHumanDuration = Duration(milliseconds: 250);
@@ -21,10 +20,7 @@ class SliderPuzzleValidator {
     return distance <= tolerancePx && dragDuration >= minHumanDuration;
   }
 
-  static String generateChallengeToken({
-    DateTime? timestamp,
-    Random? random,
-  }) {
+  static String generateChallengeToken({DateTime? timestamp, Random? random}) {
     final now = timestamp ?? DateTime.now();
     final rng = random ?? Random.secure();
     final nonce = List.generate(
@@ -35,8 +31,6 @@ class SliderPuzzleValidator {
   }
 }
 
-/// Interactive concert-themed Slider Puzzle CAPTCHA with anti-bot timing
-/// and target tolerance checks.
 class SliderPuzzleCaptcha extends StatefulWidget {
   const SliderPuzzleCaptcha({
     required this.onVerified,
@@ -171,8 +165,8 @@ class SliderPuzzleCaptchaState extends State<SliderPuzzleCaptcha> {
     final failureReason = elapsed < widget.minHumanDuration
         ? 'Terlalu cepat — geser potongan secara alami.'
         : distance > widget.tolerancePx
-            ? 'Posisi belum pas — coba geser ke slot target.'
-            : 'Verifikasi gagal — silakan coba lagi.';
+        ? 'Posisi belum pas — coba geser ke slot target.'
+        : 'Verifikasi gagal — silakan coba lagi.';
 
     setState(() {
       _failed = true;
@@ -202,9 +196,10 @@ class SliderPuzzleCaptchaState extends State<SliderPuzzleCaptcha> {
       }
     }
 
-    final progress = ((_currentOffsetX - _startPadding) /
-            (_maxPieceX - _startPadding).clamp(1.0, 400.0))
-        .clamp(0.0, 1.0);
+    final progress =
+        ((_currentOffsetX - _startPadding) /
+                (_maxPieceX - _startPadding).clamp(1.0, 400.0))
+            .clamp(0.0, 1.0);
 
     return SizedBox(
       width: _canvasWidth,
@@ -224,8 +219,8 @@ class SliderPuzzleCaptchaState extends State<SliderPuzzleCaptcha> {
                   color: _verified
                       ? AppColors.success
                       : _failed
-                          ? AppColors.error
-                          : AppColors.border,
+                      ? AppColors.error
+                      : AppColors.border,
                   width: _verified || _failed ? 1.5 : 1,
                 ),
               ),
@@ -270,14 +265,14 @@ class SliderPuzzleCaptchaState extends State<SliderPuzzleCaptcha> {
                   _verified
                       ? Icons.verified_rounded
                       : _failed
-                          ? Icons.error_outline_rounded
-                          : Icons.swipe_right_rounded,
+                      ? Icons.error_outline_rounded
+                      : Icons.swipe_right_rounded,
                   size: 16,
                   color: _verified
                       ? AppColors.success
                       : _failed
-                          ? AppColors.error
-                          : AppColors.secondaryText,
+                      ? AppColors.error
+                      : AppColors.secondaryText,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -288,13 +283,14 @@ class SliderPuzzleCaptchaState extends State<SliderPuzzleCaptcha> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight:
-                          _verified || _failed ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: _verified || _failed
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                       color: _verified
                           ? AppColors.success
                           : _failed
-                              ? AppColors.error
-                              : AppColors.secondaryText,
+                          ? AppColors.error
+                          : AppColors.secondaryText,
                     ),
                   ),
                 ),
@@ -345,8 +341,8 @@ class _SliderTrack extends StatelessWidget {
           color: verified
               ? AppColors.success
               : failed
-                  ? AppColors.error
-                  : AppColors.border,
+              ? AppColors.error
+              : AppColors.border,
         ),
       ),
       child: Stack(
@@ -359,12 +355,13 @@ class _SliderTrack extends StatelessWidget {
             width: (thumbLeft + _thumbSize / 2).clamp(0.0, width),
             child: Container(
               decoration: BoxDecoration(
-                color: (verified
-                        ? AppColors.success
-                        : failed
+                color:
+                    (verified
+                            ? AppColors.success
+                            : failed
                             ? AppColors.error
                             : AppColors.primary)
-                    .withValues(alpha: 0.14),
+                        .withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(999),
               ),
             ),
@@ -395,8 +392,8 @@ class _SliderTrack extends StatelessWidget {
                   color: verified
                       ? AppColors.success
                       : failed
-                          ? AppColors.error
-                          : AppColors.primary,
+                      ? AppColors.error
+                      : AppColors.primary,
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
@@ -407,9 +404,7 @@ class _SliderTrack extends StatelessWidget {
                   ],
                 ),
                 child: Icon(
-                  verified
-                      ? Icons.check_rounded
-                      : Icons.drag_indicator_rounded,
+                  verified ? Icons.check_rounded : Icons.drag_indicator_rounded,
                   color: AppColors.lightSurface,
                   size: 20,
                 ),
@@ -422,7 +417,6 @@ class _SliderTrack extends StatelessWidget {
   }
 }
 
-/// Draws the concert-themed backdrop, target puzzle slot, and draggable piece.
 class SliderPuzzlePainter extends CustomPainter {
   SliderPuzzlePainter({
     required this.targetOffsetX,
@@ -443,8 +437,6 @@ class SliderPuzzlePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-
-    // Nocturnal concert stage background
     final bgPaint = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
@@ -452,8 +444,6 @@ class SliderPuzzlePainter extends CustomPainter {
         colors: [Color(0xFF17171D), Color(0xFF2B1318), Color(0xFF1E1B1A)],
       ).createShader(rect);
     canvas.drawRect(rect, bgPaint);
-
-    // Stage spotlight beams
     final beamPaint = Paint()
       ..color = AppColors.primary.withValues(alpha: 0.14)
       ..style = PaintingStyle.fill;
@@ -470,8 +460,6 @@ class SliderPuzzlePainter extends CustomPainter {
       ..lineTo(size.width * 0.56, size.height)
       ..close();
     canvas.drawPath(rightBeam, beamPaint);
-
-    // Vinyl / soundwave motif
     final ringPaint = Paint()
       ..color = AppColors.lightSurface.withValues(alpha: 0.08)
       ..style = PaintingStyle.stroke
@@ -480,8 +468,6 @@ class SliderPuzzlePainter extends CustomPainter {
     for (final radius in const [18.0, 28.0, 38.0]) {
       canvas.drawCircle(vinylCenter, radius, ringPaint);
     }
-
-    // Equalizer bars along the bottom
     final barPaint = Paint()
       ..color = AppColors.lightSurface.withValues(alpha: 0.12);
     const barCount = 18;
@@ -497,8 +483,6 @@ class SliderPuzzlePainter extends CustomPainter {
         barPaint,
       );
     }
-
-    // Target puzzle slot
     final targetPath = _puzzlePiecePath(
       Offset(targetOffsetX, targetOffsetY),
       pieceSize,
@@ -518,8 +502,6 @@ class SliderPuzzlePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.8,
     );
-
-    // Draggable puzzle piece
     final piecePath = _puzzlePiecePath(
       Offset(currentOffsetX, targetOffsetY),
       pieceSize,
@@ -528,17 +510,23 @@ class SliderPuzzlePainter extends CustomPainter {
     canvas.drawPath(
       piecePath,
       Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: verified
-              ? [AppColors.success, const Color(0xFF1F5D3A)]
-              : failed
+        ..shader =
+            LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: verified
+                  ? [AppColors.success, const Color(0xFF1F5D3A)]
+                  : failed
                   ? [AppColors.error, AppColors.red900]
                   : [AppColors.primary, AppColors.red900],
-        ).createShader(
-          Rect.fromLTWH(currentOffsetX, targetOffsetY, pieceSize, pieceSize),
-        ),
+            ).createShader(
+              Rect.fromLTWH(
+                currentOffsetX,
+                targetOffsetY,
+                pieceSize,
+                pieceSize,
+              ),
+            ),
     );
     canvas.drawPath(
       piecePath,

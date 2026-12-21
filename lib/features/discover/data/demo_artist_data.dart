@@ -14,7 +14,6 @@ class DemoArtistProfile {
   }) : image = imageUrl ?? image;
 
   final String name;
-  /// Optional remote image URL supplied by a connected catalog.
   final String? image;
   String? get imageUrl => image;
   final String genre;
@@ -40,7 +39,6 @@ class DemoArtistRelease {
 
   final String title;
   final String subtitle;
-  /// Optional remote cover URL supplied by a connected catalog.
   final String? image;
   final String? coverUrl;
   final String? audioUrl;
@@ -64,7 +62,8 @@ class DemoArtistData {
   static void clear() => profiles.clear();
 }
 
-final Map<String, DemoArtistProfile> demoArtistProfiles = DemoArtistData.profiles;
+final Map<String, DemoArtistProfile> demoArtistProfiles =
+    DemoArtistData.profiles;
 
 List<DemoArtistProfile> resolveFollowedDemoArtists(
   Iterable<String> names, {
@@ -75,6 +74,8 @@ List<DemoArtistProfile> resolveFollowedDemoArtists(
       .where((name) => name.isNotEmpty)
       .toSet();
   return (profiles ?? demoArtistProfiles.values)
-      .where((artist) => followedNames.contains(artist.name.trim().toLowerCase()))
+      .where(
+        (artist) => followedNames.contains(artist.name.trim().toLowerCase()),
+      )
       .toList(growable: false);
 }

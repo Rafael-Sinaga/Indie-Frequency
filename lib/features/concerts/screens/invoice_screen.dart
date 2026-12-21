@@ -183,8 +183,18 @@ class _InvoiceRow extends StatelessWidget {
 String _date(DateTime? value) {
   if (value == null) return 'Tanggal tidak tercatat';
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
   return '${value.day.toString().padLeft(2, '0')} ${months[value.month - 1]} ${value.year}';
 }

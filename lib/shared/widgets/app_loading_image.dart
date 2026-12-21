@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../app/motion/app_motion.dart';
 import '../../app/theme/app_colors.dart';
 
-/// Keeps image geometry stable while a local/network ImageProvider resolves.
 class AppLoadingImage extends StatelessWidget {
   const AppLoadingImage({
     super.key,

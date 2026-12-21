@@ -127,14 +127,21 @@ final appRouter = GoRouter(
                     return AppMotion.page(
                       key: state.pageKey,
                       child: person == null
-                          ? const Scaffold(body: Center(child: CatalogEmptyState(title: 'Profil Pengguna Belum Tersedia')))
+                          ? const Scaffold(
+                              body: Center(
+                                child: CatalogEmptyState(
+                                  title: 'Profil Pengguna Belum Tersedia',
+                                ),
+                              ),
+                            )
                           : PublicUserProfileScreen(
-                        person: person,
-                        initialFollowed:
-                            (extra?['followed'] as bool?) ?? false,
-                        onFollowChanged:
-                            extra?['onFollowChanged'] as FutureOr<void> Function(bool)?,
-                      ),
+                              person: person,
+                              initialFollowed:
+                                  (extra?['followed'] as bool?) ?? false,
+                              onFollowChanged:
+                                  extra?['onFollowChanged']
+                                      as FutureOr<void> Function(bool)?,
+                            ),
                     );
                   },
                 ),

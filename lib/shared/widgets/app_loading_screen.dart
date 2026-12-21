@@ -44,9 +44,9 @@ class _AppLoadingScreenState extends State<AppLoadingScreen>
     } else {
       await _progress.forward();
     }
-    await widget.preferences
-        .clearLegacyPersistentChoice()
-        .catchError((Object _) {});
+    await widget.preferences.clearLegacyPersistentChoice().catchError(
+      (Object _) {},
+    );
     final hasAuthenticatedSession = SupabaseService.currentUser != null;
     final guestEnteredThisSession = await _destination;
     if (!mounted) return;

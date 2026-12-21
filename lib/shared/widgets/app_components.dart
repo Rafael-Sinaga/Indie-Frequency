@@ -4,7 +4,6 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_radii.dart';
 import '../../app/theme/app_spacing.dart';
 
-/// Shared surface for editorial cards and grouped content.
 class AppSurfaceCard extends StatelessWidget {
   const AppSurfaceCard({
     required this.child,
@@ -33,7 +32,6 @@ class AppSurfaceCard extends StatelessWidget {
   );
 }
 
-/// Consistent circular image treatment with a quiet fallback.
 class AppAvatar extends StatelessWidget {
   const AppAvatar({required this.assetPath, required this.size, super.key});
 
@@ -58,7 +56,6 @@ class AppAvatar extends StatelessWidget {
   );
 }
 
-/// Reusable selected/unselected filter chip using the V2 semantic palette.
 class AppFilterChip extends StatelessWidget {
   const AppFilterChip({
     required this.label,

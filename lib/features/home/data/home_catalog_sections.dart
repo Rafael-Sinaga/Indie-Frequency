@@ -1,7 +1,6 @@
 import '../../../core/services/indie_catalog_api_service.dart';
 import '../../discover/data/demo_artist_data.dart';
 
-/// Allocates non-overlapping catalog items to Home sections.
 class HomeCatalogSections {
   const HomeCatalogSections({
     required this.heroTracks,
@@ -41,7 +40,8 @@ class HomeCatalogSections {
       if (heroTracks.length == 3) break;
     }
     final featuredTrack = heroTracks.firstOrNull;
-    final featuredArtistName = featuredTrack?.artistName ?? snapshot.artists.firstOrNull?.name;
+    final featuredArtistName =
+        featuredTrack?.artistName ?? snapshot.artists.firstOrNull?.name;
     final featuredArtist = featuredArtistName == null
         ? null
         : artistsByName[_key(featuredArtistName)];
@@ -53,7 +53,10 @@ class HomeCatalogSections {
     for (final track in tracks) {
       final genreKey = _key(track.genre);
       final artistKey = _key(track.artistName);
-      if (genreKey.isEmpty || genreKeys.contains(genreKey) || occupiedArtists.contains(artistKey)) continue;
+      if (genreKey.isEmpty ||
+          genreKeys.contains(genreKey) ||
+          occupiedArtists.contains(artistKey))
+        continue;
       genreKeys.add(genreKey);
       occupiedArtists.add(artistKey);
       genrePicks.add(HomeGenrePick(genre: track.genre, track: track));
@@ -99,4 +102,5 @@ class HomeGenrePick {
   final IndieCatalogTrack track;
 }
 
-String _key(String value) => value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+String _key(String value) =>
+    value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');

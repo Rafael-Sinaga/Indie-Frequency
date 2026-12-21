@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
 
-/// A theme-aware shimmer block for content that is genuinely loading.
 class AppSkeleton extends StatefulWidget {
   const AppSkeleton({
     super.key,
@@ -67,7 +66,6 @@ class _AppSkeletonState extends State<AppSkeleton>
   }
 }
 
-/// Card placeholder with fixed geometry to avoid feed layout jumps.
 class AppSkeletonCard extends StatelessWidget {
   const AppSkeletonCard({super.key, this.imageHeight = 112});
 
@@ -96,7 +94,6 @@ class AppSkeletonCard extends StatelessWidget {
   }
 }
 
-/// List placeholder whose row geometry can be reused by loading feeds.
 class AppSkeletonList extends StatelessWidget {
   const AppSkeletonList({super.key, this.itemCount = 3});
 

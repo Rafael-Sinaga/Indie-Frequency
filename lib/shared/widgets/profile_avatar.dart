@@ -2,8 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-/// Circular profile image shared by profile, composer, and reply surfaces.
-/// Local bytes take precedence so an unsynced profile photo is still visible.
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({
     required this.size,
@@ -47,7 +45,9 @@ class ProfileAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: size / 2,
       backgroundColor: const Color(0xFFF1EEE8),
-      child: ClipOval(child: SizedBox(width: size, height: size, child: image)),
+      child: ClipOval(
+        child: SizedBox(width: size, height: size, child: image),
+      ),
     );
   }
 
@@ -67,9 +67,7 @@ class ProfileAvatar extends StatelessWidget {
     }
   }
 
-  Widget _fallback() => Center(
-    child: fallback ?? Text(_initials(displayName)),
-  );
+  Widget _fallback() => Center(child: fallback ?? Text(_initials(displayName)));
 
   static String _initials(String value) => value.trim().isEmpty
       ? '♪'

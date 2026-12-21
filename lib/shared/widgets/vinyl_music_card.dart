@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import '../../core/services/in_app_audio_player_service.dart';
 import '../../app/theme/app_colors.dart';
 
-/// Music attachment for Community and story previews. Playback is shared with
-/// the app player so the disc and waveform always reflect actual audio state.
 class VinylMusicCard extends StatefulWidget {
   const VinylMusicCard({
     super.key,
@@ -53,7 +51,13 @@ class _VinylMusicCardState extends State<VinylMusicCard>
         decoration: BoxDecoration(
           color: AppColors.homeBackground,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: [BoxShadow(color: AppColors.homePrimaryText.withValues(alpha: .07), blurRadius: 16, offset: const Offset(0, 5))],
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.homePrimaryText.withValues(alpha: .07),
+              blurRadius: 16,
+              offset: const Offset(0, 5),
+            ),
+          ],
         ),
         child: Row(
           children: [
@@ -69,27 +73,40 @@ class _VinylMusicCardState extends State<VinylMusicCard>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(widget.track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text(widget.track.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    widget.track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    widget.track.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: 5),
                   _Waveform(active: playing),
                 ],
               ),
             ),
             IconButton.filled(
-                key: ValueKey('vinyl-play-${widget.track.id}'),
-                tooltip: playing ? 'Jeda pratinjau' : 'Putar pratinjau',
-                style: IconButton.styleFrom(backgroundColor: AppColors.homeAccent, foregroundColor: AppColors.homeBackground),
-                onPressed: () {
-                  if (player.currentTrack?.id == widget.track.id) {
-                    player.togglePlayPause();
-                  } else {
-                    player.playTrack(widget.track);
-                  }
-                },
-                icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+              key: ValueKey('vinyl-play-${widget.track.id}'),
+              tooltip: playing ? 'Jeda pratinjau' : 'Putar pratinjau',
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.homeAccent,
+                foregroundColor: AppColors.homeBackground,
               ),
+              onPressed: () {
+                if (player.currentTrack?.id == widget.track.id) {
+                  player.togglePlayPause();
+                } else {
+                  player.playTrack(widget.track);
+                }
+              },
+              icon: Icon(
+                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              ),
+            ),
             if (widget.trailing != null) widget.trailing!,
           ],
         ),
@@ -121,8 +138,11 @@ class _VinylMusicCardState extends State<VinylMusicCard>
       width: size,
       height: size,
       child: widget.track.artworkUrl?.isNotEmpty == true
-          ? Image.network(widget.track.artworkUrl!, fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _artFallback(size))
+          ? Image.network(
+              widget.track.artworkUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _artFallback(size),
+            )
           : _artFallback(size),
     ),
   );
@@ -145,14 +165,22 @@ class _VinylDisc extends StatelessWidget {
       shape: BoxShape.circle,
       color: const Color(0xff17171d),
       border: Border.all(color: const Color(0xff5f5b62), width: 2),
-      gradient: const RadialGradient(colors: [Color(0xff37343a), Color(0xff111116)], stops: [.16, .18]),
+      gradient: const RadialGradient(
+        colors: [Color(0xff37343a), Color(0xff111116)],
+        stops: [.16, .18],
+      ),
     ),
     child: Center(
       child: Container(
         width: size * .22,
         height: size * .22,
-        decoration: const BoxDecoration(color: Color(0xffc2383b), shape: BoxShape.circle),
-        child: const Center(child: Icon(Icons.music_note_rounded, size: 13, color: Colors.white)),
+        decoration: const BoxDecoration(
+          color: Color(0xffc2383b),
+          shape: BoxShape.circle,
+        ),
+        child: const Center(
+          child: Icon(Icons.music_note_rounded, size: 13, color: Colors.white),
+        ),
       ),
     ),
   );
@@ -165,8 +193,12 @@ class _Waveform extends StatefulWidget {
   State<_Waveform> createState() => _WaveformState();
 }
 
-class _WaveformState extends State<_Waveform> with SingleTickerProviderStateMixin {
-  late final AnimationController _animation = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+class _WaveformState extends State<_Waveform>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+  );
   bool? _isAnimating;
 
   @override
@@ -182,7 +214,8 @@ class _WaveformState extends State<_Waveform> with SingleTickerProviderStateMixi
   }
 
   void _syncAnimation() {
-    final shouldAnimate = widget.active && !MediaQuery.disableAnimationsOf(context);
+    final shouldAnimate =
+        widget.active && !MediaQuery.disableAnimationsOf(context);
     if (_isAnimating == shouldAnimate) return;
     _isAnimating = shouldAnimate;
     if (shouldAnimate) {
@@ -192,16 +225,30 @@ class _WaveformState extends State<_Waveform> with SingleTickerProviderStateMixi
       _animation.value = 0;
     }
   }
+
   @override
-  void dispose() { _animation.dispose(); super.dispose(); }
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Semantics(
     key: const ValueKey('vinyl-waveform'),
     label: widget.active ? 'Gelombang audio bergerak' : 'Gelombang audio diam',
-    child: SizedBox(height: 18, child: AnimatedBuilder(
-      animation: _animation,
-      builder: (context, _) => CustomPaint(painter: _WavePainter(_animation.value, widget.active && !MediaQuery.disableAnimationsOf(context)), child: const SizedBox.expand()),
-    )),
+    child: SizedBox(
+      height: 18,
+      child: AnimatedBuilder(
+        animation: _animation,
+        builder: (context, _) => CustomPaint(
+          painter: _WavePainter(
+            _animation.value,
+            widget.active && !MediaQuery.disableAnimationsOf(context),
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    ),
   );
 }
 
@@ -213,10 +260,25 @@ class _WavePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..color = const Color(0xffc2383b);
     for (var i = 0; i < 18; i++) {
-      final h = active ? 3.0 + (math.sin(progress * math.pi * 2 + i * .82).abs() * 14) : 4.0 + (i % 3) * 2.0;
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(i * (size.width / 18), (size.height - h) / 2, size.width / 18 * .58, h), const Radius.circular(2)), paint);
+      final h = active
+          ? 3.0 + (math.sin(progress * math.pi * 2 + i * .82).abs() * 14)
+          : 4.0 + (i % 3) * 2.0;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            i * (size.width / 18),
+            (size.height - h) / 2,
+            size.width / 18 * .58,
+            h,
+          ),
+          const Radius.circular(2),
+        ),
+        paint,
+      );
     }
   }
+
   @override
-  bool shouldRepaint(covariant _WavePainter old) => old.progress != progress || old.active != active;
+  bool shouldRepaint(covariant _WavePainter old) =>
+      old.progress != progress || old.active != active;
 }

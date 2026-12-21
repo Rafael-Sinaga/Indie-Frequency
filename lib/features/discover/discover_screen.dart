@@ -79,12 +79,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Future<void> _loadGenrePicks() async {
-    final snapshots = await Future.wait(_discoverGenreQueries.map((genre) async =>
-      MapEntry(
-        genre.$1,
-        await IndieCatalogApiService.instance.searchCatalog(genre.$3, limit: 8),
+    final snapshots = await Future.wait(
+      _discoverGenreQueries.map(
+        (genre) async => MapEntry(
+          genre.$1,
+          await IndieCatalogApiService.instance.searchCatalog(
+            genre.$3,
+            limit: 8,
+          ),
+        ),
       ),
-    ));
+    );
     if (!mounted) return;
     final resultsByGenre = <String, List<IndieCatalogTrack>>{};
     final counts = <String, int>{};
@@ -118,7 +123,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       id: id,
       displayName: local['name'] as String? ?? 'Pengguna',
       username: local['username'] as String? ?? '@guest',
-      preferredGenres: (local['genres'] as List?)?.whereType<String>().toList() ?? const [],
+      preferredGenres:
+          (local['genres'] as List?)?.whereType<String>().toList() ?? const [],
       followedArtists: followed,
       savedTrackIds: saved,
     );
@@ -237,61 +243,63 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 valueListenable:
                     InAppAudioPlayerService.instance.activeTrackNotifier,
                 builder: (context, activeTrack, _) {
-                  final hasActiveTrack =
-                      activeTrack != null;
+                  final hasActiveTrack = activeTrack != null;
                   return Stack(
-                fit: StackFit.expand,
-                children: [
-                  _categoryLayer(
-                    0,
-                    _MusicDiscoverFeed(
-                      controller: _searchController,
-                      focusNode: _searchFocusNode,
-                      catalog: _catalog,
-                      hasActiveTrack: hasActiveTrack,
-                      resultQuery: _loadedCatalogQuery,
-                      genrePicks: _genrePicks,
-                      genreCounts: _genreCounts,
-                      loading: _catalogLoading,
-                      refreshing: _isRefreshing && _selectedCategory == 0,
-                      onRefresh: () => _refreshCategory(0),
-                      onChanged: (_) => setState(() {}),
-                      onCatalogChanged: (value) {
-                        if (_selectedGenres.isNotEmpty) {
-                          setState(() => _selectedGenres = <String>{});
-                        }
-                        _scheduleSearch(value);
-                      },
-                      onGenreSelected: _selectGenreSpotlight,
-                      onSubmitted: _submitSearch,
-                      onClear: () {
-                        _searchController.clear();
-                        setState(() => _selectedGenres = <String>{});
-                        _scheduleSearch('');
-                      },
-                      selectedGenres: _selectedGenres,
-                      onGenresChanged: (genres) {
-                        setState(() => _selectedGenres = genres);
-                        if (genres.isEmpty) {
-                          _loadCatalog(query: _searchController.text, forceRefresh: true);
-                        } else {
-                          _loadCatalog(genres: genres, forceRefresh: true);
-                        }
-                      },
-                    ),
-                  ),
-                  _categoryLayer(
-                    1,
-                    _DiscoverPeopleFeed(
-                      hasActiveTrack: hasActiveTrack,
-                      refreshVersion: _peopleRefreshVersion,
-                      refreshing: _isRefreshing && _selectedCategory == 1,
-                      onRefresh: () => _refreshCategory(1),
-                      profiles: _peopleProfiles,
-                      currentUser: _currentTaste,
-                    ),
-                  ),
-                ],
+                    fit: StackFit.expand,
+                    children: [
+                      _categoryLayer(
+                        0,
+                        _MusicDiscoverFeed(
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          catalog: _catalog,
+                          hasActiveTrack: hasActiveTrack,
+                          resultQuery: _loadedCatalogQuery,
+                          genrePicks: _genrePicks,
+                          genreCounts: _genreCounts,
+                          loading: _catalogLoading,
+                          refreshing: _isRefreshing && _selectedCategory == 0,
+                          onRefresh: () => _refreshCategory(0),
+                          onChanged: (_) => setState(() {}),
+                          onCatalogChanged: (value) {
+                            if (_selectedGenres.isNotEmpty) {
+                              setState(() => _selectedGenres = <String>{});
+                            }
+                            _scheduleSearch(value);
+                          },
+                          onGenreSelected: _selectGenreSpotlight,
+                          onSubmitted: _submitSearch,
+                          onClear: () {
+                            _searchController.clear();
+                            setState(() => _selectedGenres = <String>{});
+                            _scheduleSearch('');
+                          },
+                          selectedGenres: _selectedGenres,
+                          onGenresChanged: (genres) {
+                            setState(() => _selectedGenres = genres);
+                            if (genres.isEmpty) {
+                              _loadCatalog(
+                                query: _searchController.text,
+                                forceRefresh: true,
+                              );
+                            } else {
+                              _loadCatalog(genres: genres, forceRefresh: true);
+                            }
+                          },
+                        ),
+                      ),
+                      _categoryLayer(
+                        1,
+                        _DiscoverPeopleFeed(
+                          hasActiveTrack: hasActiveTrack,
+                          refreshVersion: _peopleRefreshVersion,
+                          refreshing: _isRefreshing && _selectedCategory == 1,
+                          onRefresh: () => _refreshCategory(1),
+                          profiles: _peopleProfiles,
+                          currentUser: _currentTaste,
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),
@@ -313,10 +321,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     await LocalProfileStore().refresh();
     await DemoBookingStore().getBookings();
     if (category == 0) {
-      await Future.wait([
-        _loadCatalog(forceRefresh: true),
-        _loadGenrePicks(),
-      ]);
+      await Future.wait([_loadCatalog(forceRefresh: true), _loadGenrePicks()]);
     } else if (category == 1) {
       await _loadPeople();
     }
@@ -589,7 +594,15 @@ class _DiscoverCategoryTabs extends StatelessWidget {
                             : AppColors.homeSurface,
                         borderRadius: BorderRadius.circular(999),
                         boxShadow: selectedIndex == index
-                            ? [BoxShadow(color: AppColors.homeAccent.withValues(alpha: .16), blurRadius: 12, offset: const Offset(0, 3))]
+                            ? [
+                                BoxShadow(
+                                  color: AppColors.homeAccent.withValues(
+                                    alpha: .16,
+                                  ),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
                             : null,
                       ),
                       child: AnimatedDefaultTextStyle(
@@ -659,10 +672,8 @@ class _MusicDiscoverFeed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // AppBottomNav uses a 66 px capsule plus 16 px bottom margin. The mini
-    // player is content-sized (roughly 100 px including its outer margin).
-    // Keep the system safe area separate because the shell extends its body.
-    final bottomScrollClearance = MediaQuery.viewPaddingOf(context).bottom +
+    final bottomScrollClearance =
+        MediaQuery.viewPaddingOf(context).bottom +
         82.0 +
         (hasActiveTrack ? 104.0 : 0.0) +
         28.0;
@@ -676,12 +687,7 @@ class _MusicDiscoverFeed extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          bottomScrollClearance,
-        ),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, bottomScrollClearance),
         children: [
           _DiscoverMasthead(),
           const SizedBox(height: 14),
@@ -791,11 +797,15 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
         _followed.remove(person.username);
       }
     });
-    final username = person.username.startsWith('@') ? person.username : '@${person.username}';
+    final username = person.username.startsWith('@')
+        ? person.username
+        : '@${person.username}';
     AppFeedbackPopup.info(
       context,
       title: next ? 'Mengikuti' : 'Berhenti Mengikuti',
-      message: next ? 'Sekarang mengikuti $username' : 'Berhenti mengikuti $username',
+      message: next
+          ? 'Sekarang mengikuti $username'
+          : 'Berhenti mengikuti $username',
       autoDismissAfter: const Duration(seconds: 2),
     );
     await LocalProfileStore().setCommunityPersonFollowed(
@@ -862,13 +872,25 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
       candidates: widget.profiles,
     );
     final query = _query.trim().toLowerCase();
-    return matches.where((match) {
-      final person = DiscoverPerson(profile: match.profile, match: match);
-      final matchesQuery = query.isEmpty || person.name.toLowerCase().contains(query) || person.username.toLowerCase().contains(query);
-      final matchesRecommendation = query.isNotEmpty || !_dismissed.contains(person.username);
-      final matchesGenre = _selectedGenre == 0 || person.genres.contains(_genres[_selectedGenre]);
-      return person.group == group && matchesQuery && matchesRecommendation && matchesGenre;
-    }).map((match) => DiscoverPerson(profile: match.profile, match: match)).toList(growable: false);
+    return matches
+        .where((match) {
+          final person = DiscoverPerson(profile: match.profile, match: match);
+          final matchesQuery =
+              query.isEmpty ||
+              person.name.toLowerCase().contains(query) ||
+              person.username.toLowerCase().contains(query);
+          final matchesRecommendation =
+              query.isNotEmpty || !_dismissed.contains(person.username);
+          final matchesGenre =
+              _selectedGenre == 0 ||
+              person.genres.contains(_genres[_selectedGenre]);
+          return person.group == group &&
+              matchesQuery &&
+              matchesRecommendation &&
+              matchesGenre;
+        })
+        .map((match) => DiscoverPerson(profile: match.profile, match: match))
+        .toList(growable: false);
   }
 
   @override
@@ -1108,15 +1130,19 @@ class _SuggestedPersonCard extends StatelessWidget {
                 child: CircleAvatar(
                   radius: 20,
                   backgroundColor: person.avatarColor,
-                  backgroundImage: person.avatarUrl == null ? null : NetworkImage(person.avatarUrl!),
-                  child: person.avatarUrl == null ? Text(
-                    person.initials,
-                    style: _bodyStyle(
-                      fontSize: 12,
-                      color: AppColors.homePrimaryText,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ) : null,
+                  backgroundImage: person.avatarUrl == null
+                      ? null
+                      : NetworkImage(person.avatarUrl!),
+                  child: person.avatarUrl == null
+                      ? Text(
+                          person.initials,
+                          style: _bodyStyle(
+                            fontSize: 12,
+                            color: AppColors.homePrimaryText,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        )
+                      : null,
                 ),
               ),
               const SizedBox(width: 8),
@@ -1212,9 +1238,22 @@ class _SuggestedPersonCard extends StatelessWidget {
                 if (person.match != null)
                   Container(
                     margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                    decoration: BoxDecoration(color: const Color(0xFFF3DDE0), borderRadius: BorderRadius.circular(999)),
-                    child: Text('${person.score}% KECOCOKAN SELERA', style: _bodyStyle(fontSize: 10, color: AppColors.crimson, fontWeight: FontWeight.w700)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3DDE0),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${person.score}% KECOCOKAN SELERA',
+                      style: _bodyStyle(
+                        fontSize: 10,
+                        color: AppColors.crimson,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 Text(
                   person.reasonArtist,
@@ -1230,9 +1269,7 @@ class _SuggestedPersonCard extends StatelessWidget {
                 ),
                 if (person.match?.sharedTasteBadges.isNotEmpty == true) ...[
                   const SizedBox(height: 8),
-                  SharedTasteBadges(
-                    labels: person.match!.sharedTasteBadges,
-                  ),
+                  SharedTasteBadges(labels: person.match!.sharedTasteBadges),
                 ],
               ],
             ),
@@ -1372,7 +1409,8 @@ class _DiscoverCollectionsFeedState extends State<_DiscoverCollectionsFeed> {
               padding: const EdgeInsets.only(bottom: 16),
               child: const CatalogEmptyState(
                 title: 'Belum Ada Rilisan Musik',
-                subtitle: 'Koleksi musik akan tampil setelah katalog terhubung.',
+                subtitle:
+                    'Koleksi musik akan tampil setelah katalog terhubung.',
               ),
             )
           else
@@ -1883,12 +1921,15 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
     final tracks = widget.tracks;
     final loading = widget.loading;
     final key = query.trim().toLowerCase();
-    final signature = '$key|${selectedGenres.toList()..sort()}|${tracks.map((track) => track.id).join(',')}';
+    final signature =
+        '$key|${selectedGenres.toList()..sort()}|${tracks.map((track) => track.id).join(',')}';
     if (_resultSignature != signature) {
       _resultSignature = signature;
       _additionalPages = 0;
     }
-    final genreNames = supportedMusicGenres.map((genre) => genre.toLowerCase()).toSet();
+    final genreNames = supportedMusicGenres
+        .map((genre) => genre.toLowerCase())
+        .toSet();
     final seenArtists = <String>{};
     final artistArtwork = <String, String>{};
     for (final track in tracks) {
@@ -1900,27 +1941,44 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
         );
       }
     }
-    final uniqueArtists = artists.where((artist) {
-      final artistKey = artist.name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
-      return artistKey.isNotEmpty && !genreNames.contains(artistKey) && seenArtists.add(artistKey);
-    }).toList(growable: false);
-    bool matchesGenre(String genre) => selectedGenres.isEmpty ||
-        selectedGenres.any((value) => value.toLowerCase() == genre.toLowerCase());
-    final visibleArtists = uniqueArtists.where((artist) {
-      final matchesQuery = key.isEmpty ||
-          artist.name.toLowerCase().contains(key) ||
-          normalizeCatalogGenre(artist.genre).toLowerCase().contains(key) ||
-          (artist.location?.toLowerCase().contains(key) ?? false);
-      return matchesQuery && matchesGenre(normalizeCatalogGenre(artist.genre));
-    }).toList(growable: false);
-    final matchingTracks = tracks.where((track) {
-      final matchesQuery = key.isEmpty ||
-          track.title.toLowerCase().contains(key) ||
-          track.artistName.toLowerCase().contains(key) ||
-          track.albumName.toLowerCase().contains(key) ||
-          track.genre.toLowerCase().contains(key);
-      return matchesQuery && matchesGenre(track.genre);
-    }).toList(growable: false);
+    final uniqueArtists = artists
+        .where((artist) {
+          final artistKey = artist.name
+              .trim()
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .toLowerCase();
+          return artistKey.isNotEmpty &&
+              !genreNames.contains(artistKey) &&
+              seenArtists.add(artistKey);
+        })
+        .toList(growable: false);
+    bool matchesGenre(String genre) =>
+        selectedGenres.isEmpty ||
+        selectedGenres.any(
+          (value) => value.toLowerCase() == genre.toLowerCase(),
+        );
+    final visibleArtists = uniqueArtists
+        .where((artist) {
+          final matchesQuery =
+              key.isEmpty ||
+              artist.name.toLowerCase().contains(key) ||
+              normalizeCatalogGenre(artist.genre).toLowerCase().contains(key) ||
+              (artist.location?.toLowerCase().contains(key) ?? false);
+          return matchesQuery &&
+              matchesGenre(normalizeCatalogGenre(artist.genre));
+        })
+        .toList(growable: false);
+    final matchingTracks = tracks
+        .where((track) {
+          final matchesQuery =
+              key.isEmpty ||
+              track.title.toLowerCase().contains(key) ||
+              track.artistName.toLowerCase().contains(key) ||
+              track.albumName.toLowerCase().contains(key) ||
+              track.genre.toLowerCase().contains(key);
+          return matchesQuery && matchesGenre(track.genre);
+        })
+        .toList(growable: false);
     final diversifiedTracks = interleaveTracksByArtist(matchingTracks);
     final initialTracks = initialTrackPage(diversifiedTracks, limit: 6);
     final initialIds = initialTracks.map((track) => track.id).toSet();
@@ -1955,7 +2013,10 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
               separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
               itemBuilder: (context, index) {
                 final artist = visibleArtists[index];
-                final artistKey = artist.name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+                final artistKey = artist.name
+                    .trim()
+                    .replaceAll(RegExp(r'\s+'), ' ')
+                    .toLowerCase();
                 final genre = normalizeCatalogGenre(artist.genre);
                 return CatalogArtistCard(
                   key: ValueKey('discover-artist-$artistKey'),
@@ -1972,7 +2033,10 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
           const SizedBox(height: 18),
         ],
         if (visibleTracks.isNotEmpty) ...[
-          Text('SOROTAN RILISAN LINTAS GENRE', style: _sectionHeadingStyle(fontSize: 18)),
+          Text(
+            'SOROTAN RILISAN LINTAS GENRE',
+            style: _sectionHeadingStyle(fontSize: 18),
+          ),
           const SizedBox(height: 10),
           SizedBox(
             height: 220,
@@ -1987,38 +2051,86 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
                 return AppPressScale(
                   key: ValueKey('discover-release-press-${track.id}'),
                   child: SizedBox(
-                  width: 164,
-                  child: Material(
-                    color: const Color(0xFFFFFDF9),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Color(0x1A181615))),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: ValueKey('discover-release-${track.id}'),
-                      onTap: () => _openArtistDetail(context, track.artistName, genre),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: CatalogArtwork(
-                            url: track.artistImageUrl ?? track.artworkUrl,
-                            fallbackUrl: track.artworkUrl,
-                            label: track.title,
-                            textFreeFallback: true,
-                          ),
+                    width: 164,
+                    child: Material(
+                      color: const Color(0xFFFFFDF9),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: const BorderSide(color: Color(0x1A181615)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: ValueKey('discover-release-${track.id}'),
+                        onTap: () =>
+                            _openArtistDetail(context, track.artistName, genre),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: CatalogArtwork(
+                                  url: track.artistImageUrl ?? track.artworkUrl,
+                                  fallbackUrl: track.artworkUrl,
+                                  label: track.title,
+                                  textFreeFallback: true,
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 8, 6, 5),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          track.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Color(0xFF181615),
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${track.artistName} • $genre',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Color(0xFF625D58),
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Putar',
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed:
+                                        track.audioUrl?.trim().isNotEmpty ==
+                                            true
+                                        ? () => InAppAudioPlayerService.instance
+                                              .playTrack(
+                                                TrackItem.fromCatalog(track),
+                                              )
+                                        : null,
+                                    icon: const Icon(
+                                      Icons.play_circle_outline_rounded,
+                                    ),
+                                    color: const Color(0xFFC42537),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Padding(padding: const EdgeInsets.fromLTRB(10, 8, 6, 5), child: Row(children: [
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF181615), fontWeight: FontWeight.w700, fontSize: 12)),
-                          Text('${track.artistName} • $genre', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF625D58), fontSize: 10)),
-                        ])),
-                        IconButton(tooltip: 'Putar', visualDensity: VisualDensity.compact, onPressed: track.audioUrl?.trim().isNotEmpty == true
-                            ? () => InAppAudioPlayerService.instance.playTrack(TrackItem.fromCatalog(track)) : null,
-                          icon: const Icon(Icons.play_circle_outline_rounded), color: const Color(0xFFC42537)),
-                      ])),
-                    ]),
                     ),
-                  ),
                   ),
                 );
               },
@@ -2043,7 +2155,11 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
                   audioUrl: track.audioUrl,
                   duration: track.duration,
                   source: track.source,
-                  onTap: () => _openArtistDetail(context, track.artistName, normalizeCatalogGenre(track.genre)),
+                  onTap: () => _openArtistDetail(
+                    context,
+                    track.artistName,
+                    normalizeCatalogGenre(track.genre),
+                  ),
                   textFreeArtworkFallback: true,
                 ),
               ),
@@ -2056,8 +2172,13 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
                 key: const ValueKey('discover-load-more-tracks'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.homeAccent,
-                  side: BorderSide(color: AppColors.homeAccent.withValues(alpha: .45)),
-                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                  side: BorderSide(
+                    color: AppColors.homeAccent.withValues(alpha: .45),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 12,
+                  ),
                   shape: const StadiumBorder(),
                   backgroundColor: AppColors.homeSurface,
                 ),
@@ -2184,103 +2305,103 @@ class _GenreSpotlights extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final distinctPicks = selectDistinctGenreSpotlightTracks(
-      {
-        for (final genre in _discoverGenreQueries)
-          genre.$1: [?picks[genre.$1]],
-      },
-      fallbackTracks: fallbackTracks,
-    );
+    final distinctPicks = selectDistinctGenreSpotlightTracks({
+      for (final genre in _discoverGenreQueries) genre.$1: [?picks[genre.$1]],
+    }, fallbackTracks: fallbackTracks);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-      Text('JELAJAH BERDASARKAN GENRE', style: _sectionHeadingStyle(fontSize: 18)),
-      const SizedBox(height: 10),
-      SizedBox(
-        height: 166,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          itemCount: _discoverGenreQueries.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 10),
-          itemBuilder: (context, index) {
-            final genre = _discoverGenreQueries[index];
-            final track = distinctPicks[genre.$1];
-            final imageUrl = track?.artistImageUrl ?? track?.artworkUrl;
-            return SizedBox(
-              width: 206,
-              child: Material(
-                color: const Color(0xFFFFFDF9),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(9),
-                  side: const BorderSide(color: Color(0x1A181615)),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  key: ValueKey('genre-spotlight-${genre.$1}'),
-                  onTap: () => onSelected(genre.$1),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      CatalogArtwork(
-                        url: imageUrl,
-                        fallbackUrl: track?.artworkUrl,
-                        textFreeFallback: true,
-                        label: genre.$1,
-                      ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0x00000000), Color(0xE6000000)],
-                            stops: [0.2, 1],
+        Text(
+          'JELAJAH BERDASARKAN GENRE',
+          style: _sectionHeadingStyle(fontSize: 18),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 166,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: _discoverGenreQueries.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final genre = _discoverGenreQueries[index];
+              final track = distinctPicks[genre.$1];
+              final imageUrl = track?.artistImageUrl ?? track?.artworkUrl;
+              return SizedBox(
+                width: 206,
+                child: Material(
+                  color: const Color(0xFFFFFDF9),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                    side: const BorderSide(color: Color(0x1A181615)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: ValueKey('genre-spotlight-${genre.$1}'),
+                    onTap: () => onSelected(genre.$1),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        CatalogArtwork(
+                          url: imageUrl,
+                          fallbackUrl: track?.artworkUrl,
+                          textFreeFallback: true,
+                          label: genre.$1,
+                        ),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0x00000000), Color(0xE6000000)],
+                              stops: [0.2, 1],
+                            ),
                           ),
                         ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text(
-                              genre.$1,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                genre.$1,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              track == null
-                                  ? '${genre.$2} • ${counts[genre.$1] ?? 0} rilisan'
-                                  : '${track.title} • ${counts[genre.$1] ?? 1} rilisan',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
+                              const SizedBox(height: 3),
+                              Text(
+                                track == null
+                                    ? '${genre.$2} • ${counts[genre.$1] ?? 0} rilisan'
+                                    : '${track.title} • ${counts[genre.$1] ?? 1} rilisan',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
       ],
     );
   }
 }
+
 void _openArtistDetail(BuildContext context, String name, String genre) {
   final query = Uri(queryParameters: {'name': name, 'genre': genre}).query;
   context.push('${RouteNames.artistDetails}?$query');
