@@ -863,7 +863,7 @@ void main() {
     tester.view.physicalSize = const Size(393, 852);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final genres = SupabaseService.supportedGenres;
+    final genres = const ['Indie', 'Indie Pop', 'Indie Rock', 'Bedroom Pop'];
     SharedPreferences.setMockInitialValues({
       'onboarding_completed': true,
       'demo_profile': jsonEncode({'genres': genres}),
@@ -875,7 +875,7 @@ void main() {
     final genreScroll = find.byKey(const ValueKey('profile-genre-scroll'));
     expect(genreScroll, findsOneWidget);
     expect(
-      find.byKey(const ValueKey('profile-genre-Shoegaze')),
+      find.byKey(const ValueKey('profile-genre-Bedroom Pop')),
       findsOneWidget,
     );
     expect(
@@ -906,8 +906,11 @@ void main() {
     appRouter.go(RouteNames.profile);
     await tester.pumpWidget(const IndieFrequencyApp());
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Disukai / Tersimpan'));
+    await tester.pumpAndSettle();
     final tile = find.byKey(const ValueKey('profile-saved-music-saved-sheet-test'));
-    await tester.ensureVisible(tile);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
+    await tester.pumpAndSettle();
     await tester.tap(tile);
     await tester.pumpAndSettle();
     final sheet = find.byKey(const ValueKey('profile-saved-track-detail-sheet'));
@@ -1231,7 +1234,7 @@ void main() {
     expect(find.text('KOLEKSI TERSIMPAN'), findsNothing);
     expect(find.text('KOLEKSI TERSEMBUNYI'), findsNothing);
     expect(find.text('Psych Rock'), findsNothing);
-    expect(find.text('Dream Pop'), findsNothing);
+    expect(find.text('Dream Pop'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-genre-Shoegaze')), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-genre-Indie Rock')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1402,13 +1405,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Guitar Track'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    expect(find.text('PILIHAN GENRE'), findsOneWidget);
+    expect(find.text('MUSISI INDIE'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('RILISAN TERBARU'),
+      find.text('RILISAN PILIHAN'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('RILISAN TERBARU'), findsOneWidget);
+    expect(find.text('RILISAN PILIHAN'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('MUSISI INDIE'),
       300,

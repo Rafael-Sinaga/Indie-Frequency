@@ -48,9 +48,17 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+*.env
 
 # IDE local settings
 .vscode/
 supabase_config.json
+android/key.properties
+
+# Signing material and distributable Android packages
+*.jks
+*.keystore
+*.apk
+*.aab
 
 .vscode/

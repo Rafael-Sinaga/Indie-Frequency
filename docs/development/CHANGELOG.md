@@ -293,3 +293,11 @@
 - Added a local-time greeting, Discover shortcut, animated Quick Vibe pills that filter already-loaded catalog/community data, and a peeking hero carousel with its existing auto-scroll behavior.
 - Varied Home sections with square playable release covers, an artist spotlight, date-ticket concert rows, shimmer loading, staggered entrances, and dynamic mini-player scroll clearance. Preview controls follow actual player state.
 - Validation: `flutter analyze --no-pub lib/features/home/screens/home_screen.dart` reports no issues.
+
+## 2026-12-21 Public repository safety and Android release pipeline
+
+- Extended `.gitignore` for Supabase local configuration, environment files, Android signing material, and APK/AAB build artifacts. Confirmed no matching sensitive files are tracked; the local Supabase key was classified as publishable without printing its value.
+- Added `supabase_config.example.json` and replaced the Flutter starter README with setup and release instructions. Supabase secret/service-role keys are explicitly excluded from client builds.
+- Added a version-tag GitHub Actions release workflow that runs analysis/tests, creates client configuration from public Actions variables, signs the APK using Android keystore Actions secrets, and publishes the ArchiveTune-style universal APK with a checksum.
+- Android Gradle release signing reads ignored `android/key.properties` when present and keeps the prior debug-signing fallback for local development.
+- Validation: `flutter analyze` reports no issues; `flutter test` passes all 132 tests; `flutter build apk --release --dart-define-from-file=supabase_config.json` succeeds. Local APK signature is Android Debug because release signing secrets are not present in the workspace; GitHub publication requires configured upload-key secrets and Supabase variables.
