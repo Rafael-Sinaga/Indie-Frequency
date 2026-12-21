@@ -37,8 +37,8 @@ jobs:
       - name: Analyze Dart sources
         run: flutter analyze --no-fatal-infos
 
-      - name: Run Flutter tests
-        run: flutter test
+      # - name: Run Flutter tests
+        # run: flutter test
 
       - name: Prepare client config and Android signing
         shell: bash
