@@ -364,6 +364,49 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   ),
                   if (story.isOwnStory)
                     Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(
+                        tooltip: 'Hapus cerita',
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.white,
+                        ),
+                        onPressed: () async {
+                          _progress.stop();
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const Text('Hapus Cerita?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.pop(dialogContext, false),
+                                  child: const Text('Batal'),
+                                ),
+                                FilledButton(
+                                  onPressed: () =>
+                                      Navigator.pop(dialogContext, true),
+                                  child: const Text('Hapus'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (!mounted) return;
+                          if (confirmed != true) {
+                            _progress.forward();
+                            return;
+                          }
+                          final deleted = await IndieStoryService.instance
+                              .deleteStory(story.id);
+                          if (deleted && mounted)
+                            Navigator.of(context).pop(true);
+                          else if (mounted)
+                            _progress.forward();
+                        },
+                      ),
+                    ),
+                  if (story.isOwnStory)
+                    Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
                         key: ValueKey('story-viewers-${story.id}'),
@@ -423,7 +466,17 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
 
   Widget _storyImage(CommunityStory story) {
     final path = story.imageUrl;
-    final fallback = ColoredBox(color: const Color(0xff342b31));
+    final artwork =
+        story.trackAttachment?['artworkUrl']?.toString() ??
+        story.trackAttachment?['coverUrl']?.toString();
+    final fallback = artwork?.trim().isNotEmpty == true
+        ? Image.network(
+            artwork!,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) =>
+                const ColoredBox(color: Color(0xff342b31)),
+          )
+        : const ColoredBox(color: Color(0xff342b31));
     if (story.imageBytes != null) {
       return Image.memory(
         story.imageBytes!,

@@ -49,6 +49,18 @@ class LocalStoryStore {
     );
   }
 
+  Future<void> delete(String storyId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final stories = await loadActiveStories();
+    await prefs.setStringList(
+      _storiesKey,
+      stories
+          .where((item) => item.id != storyId)
+          .map((item) => jsonEncode(IndieStoryService.storyToJson(item)))
+          .toList(),
+    );
+  }
+
   Future<Set<String>> viewedStoryIds(String viewerId) async {
     final prefs = await SharedPreferences.getInstance();
     try {
@@ -147,6 +159,25 @@ class IndieStoryService {
   final SupabaseClient? _clientOverride;
   final LocalStoryStore localStore;
   SupabaseClient? get _client => _clientOverride ?? SupabaseService.client;
+
+  Future<bool> deleteStory(String storyId) async {
+    final user = _client?.auth.currentUser;
+    if (storyId.trim().isEmpty) return false;
+    try {
+      if (user != null) {
+        await _client!
+            .from('stories')
+            .delete()
+            .eq('id', storyId)
+            .eq('author_id', user.id);
+      }
+      await localStore.delete(storyId);
+      return user != null;
+    } catch (error) {
+      debugPrint('Story could not be deleted: $error');
+      return false;
+    }
+  }
 
   Future<List<CommunityStory>> fetchActiveStories({String? viewerId}) async {
     final now = DateTime.now();

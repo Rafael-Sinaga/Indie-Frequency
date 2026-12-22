@@ -369,6 +369,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
         currentUserId: _currentUserId,
         currentUserName: 'Cerita Anda',
         currentUserAvatar: _currentUserAvatarUrl,
+        currentUserAvatarBytes: _currentUserAvatarBytes,
         onAdd: _showComposer,
         onOpen: _openStory,
       ),

@@ -60,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _currentUserId = 'guest-session';
   String _currentUserName = 'Cerita Anda';
   String? _currentUserAvatar;
+  Uint8List? _currentUserAvatarBytes;
 
   @override
   void initState() {
@@ -73,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadStories() async {
     final profile = await LocalProfileStore().load();
     final avatar = await LocalProfileStore().loadAvatarUrl();
+    final avatarBytes = await LocalProfileStore().loadAvatarBytes();
     final followed = await LocalProfileStore().loadFollowedArtistNames();
     final userId = SupabaseService.currentUser?.id ?? 'guest-session';
     final stories = await IndieStoryService.instance.fetchActiveStories(
@@ -86,6 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ? (profile['name'] as String).trim()
           : 'Cerita Anda';
       _currentUserAvatar = avatar;
+      _currentUserAvatarBytes = avatarBytes;
       _stories = stories
           .where(
             (story) =>
@@ -313,6 +316,7 @@ class _HomeScreenState extends State<HomeScreen> {
         currentUserId: _currentUserId,
         currentUserName: _currentUserName,
         currentUserAvatar: _currentUserAvatar,
+        currentUserAvatarBytes: _currentUserAvatarBytes,
         onAdd: _createStory,
         onOpen: _openStory,
       ),

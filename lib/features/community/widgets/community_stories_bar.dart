@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -12,6 +14,7 @@ class CommunityStoriesBar extends StatelessWidget {
     required this.onOpen,
     this.currentUserName = 'Cerita Anda',
     this.currentUserAvatar,
+    this.currentUserAvatarBytes,
     this.scrollKey = const ValueKey('community-circle-scroll'),
   });
 
@@ -19,6 +22,7 @@ class CommunityStoriesBar extends StatelessWidget {
   final String currentUserId;
   final String currentUserName;
   final String? currentUserAvatar;
+  final Uint8List? currentUserAvatarBytes;
   final VoidCallback onAdd;
   final ValueChanged<CommunityStory> onOpen;
   final Key scrollKey;
@@ -41,6 +45,7 @@ class CommunityStoriesBar extends StatelessWidget {
           _StoryItem(
             label: ownStory?.userName ?? currentUserName,
             avatar: ownStory?.avatar ?? currentUserAvatar,
+            avatarBytes: ownStory == null ? currentUserAvatarBytes : null,
             viewed: ownStory?.isViewed ?? false,
             showRing: ownStory != null,
             showAdd: true,
@@ -68,12 +73,14 @@ class _StoryItem extends StatelessWidget {
     required this.onTap,
     this.showAdd = false,
     this.showRing = false,
+    this.avatarBytes,
   });
   final String label;
   final String? avatar;
   final bool viewed;
   final bool showAdd;
   final bool showRing;
+  final Uint8List? avatarBytes;
   final VoidCallback onTap;
 
   @override
@@ -101,22 +108,17 @@ class _StoryItem extends StatelessWidget {
                         )
                       : null,
                 ),
-                child: CircleAvatar(
-                  radius: 19,
-                  backgroundColor: AppColors.homeSurface,
-                  backgroundImage: avatar?.trim().isNotEmpty == true
-                      ? NetworkImage(avatar!)
-                      : null,
-                  onBackgroundImageError: avatar?.trim().isNotEmpty == true
-                      ? (_, _) {}
-                      : null,
-                  child: avatar?.trim().isNotEmpty == true
-                      ? null
-                      : Icon(
-                          Icons.person_outline_rounded,
-                          color: AppColors.homeSecondaryText,
-                          size: 22,
-                        ),
+                child: ClipOval(
+                  child: SizedBox.square(
+                    dimension: 38,
+                    child: avatarBytes?.isNotEmpty == true
+                        ? Image.memory(
+                            avatarBytes!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => _networkAvatar(),
+                          )
+                        : _networkAvatar(),
+                  ),
                 ),
               ),
               if (showAdd)
@@ -149,6 +151,25 @@ class _StoryItem extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    ),
+  );
+
+  Widget _networkAvatar() => avatar?.trim().isNotEmpty == true
+      ? Image.network(
+          avatar!,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _fallback(),
+        )
+      : _fallback();
+
+  Widget _fallback() => ColoredBox(
+    color: AppColors.homeSurface,
+    child: Center(
+      child: Icon(
+        Icons.person_outline_rounded,
+        color: AppColors.homeSecondaryText,
+        size: 22,
       ),
     ),
   );
