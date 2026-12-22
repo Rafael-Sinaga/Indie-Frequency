@@ -513,10 +513,14 @@ class _HomeHeader extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 ValueListenableBuilder<int>(
                   valueListenable: LocalProfileStore.revision,
-                  builder: (context, _, _) => FutureBuilder<Uint8List?>(
-                    future: LocalProfileStore().loadAvatarBytes(),
+                  builder: (context, _, _) => FutureBuilder<List<Object?>>(
+                    future: Future.wait<Object?>([
+                      LocalProfileStore().loadAvatarBytes(),
+                      LocalProfileStore().loadAvatarUrl(),
+                    ]),
                     builder: (context, snapshot) {
-                      final bytes = snapshot.data;
+                      final bytes = snapshot.data?.first as Uint8List?;
+                      final avatarUrl = snapshot.data?.last as String?;
                       return Semantics(
                         button: true,
                         label: 'Profil',
@@ -531,6 +535,22 @@ class _HomeHeader extends StatelessWidget {
                                       width: 40,
                                       height: 40,
                                       fit: BoxFit.cover,
+                                    )
+                                  : avatarUrl?.trim().isNotEmpty == true
+                                  ? Image.network(
+                                      avatarUrl!,
+                                      width: 40,
+                                      height: 40,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          const CircleAvatar(
+                                            radius: 20,
+                                            backgroundColor: Color(0xFFF1EEE8),
+                                            child: Icon(
+                                              Icons.person_outline_rounded,
+                                              color: Color(0xFF77716C),
+                                            ),
+                                          ),
                                     )
                                   : const CircleAvatar(
                                       radius: 20,

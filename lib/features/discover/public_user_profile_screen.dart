@@ -31,6 +31,7 @@ class PublicUserProfileScreen extends StatefulWidget {
 }
 
 class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
+  late DiscoverPerson _person = widget.person;
   late bool _followed = widget.initialFollowed;
   late Future<UserFollowCounts> _followCounts = _loadFollowCounts();
   late Future<List<CommunityPost>> _userPosts = IndieCommunityService.instance
@@ -41,7 +42,21 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _hydrateProfile();
     _hydrateFollowing();
+  }
+
+  Future<void> _hydrateProfile() async {
+    final profile = await IndieCommunityService.instance.fetchProfile(
+      widget.person.id,
+    );
+    if (profile != null && mounted)
+      setState(
+        () => _person = DiscoverPerson(
+          profile: profile,
+          match: widget.person.match,
+        ),
+      );
   }
 
   Future<void> _hydrateFollowing() async {
@@ -103,7 +118,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final person = widget.person;
+    final person = _person;
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
       appBar: AppBar(
@@ -119,7 +134,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           20,
           20,
           20,
-          MediaQuery.of(context).padding.bottom + 96,
+          MediaQuery.of(context).padding.bottom + 100,
         ),
         children: [
           Container(
@@ -270,17 +285,12 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               ),
             )
           else
-            CatalogEmptyState(
-              title: 'Belum Ada Rekomendasi Teman',
-              subtitle: 'Kecocokan selera belum tersedia untuk profil ini.',
-            ),
+            CatalogEmptyState(title: 'Kecocokan selera belum tersedia'),
           const SizedBox(height: 20),
           _ProfileSection(
             title: 'GENRE FAVORIT',
             child: person.genres.isEmpty
-                ? const CatalogEmptyState(
-                    title: 'Preferensi Musik Belum Tersedia',
-                  )
+                ? const CatalogEmptyState(title: 'Belum ada genre favorit')
                 : Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -295,8 +305,12 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             title: 'POSTINGAN / AKTIVITAS MUSIK',
             future: _userPosts,
             empty: 'Belum ada aktivitas musik.',
-            labels: (posts) => posts.map((post) => post.caption).toList(),
+            labels: (posts) => posts
+                .map((post) => '${post.caption}\n${post.timestamp}')
+                .toList(),
           ),
+          const SizedBox(height: 18),
+          _ProfilePostsSection(future: _userPosts),
           const SizedBox(height: 18),
           _ProfileDataSection(
             title: 'ARTIS YANG DIIKUTI',
@@ -304,7 +318,19 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               widget.person.id,
             ),
             empty: 'Belum ada artis yang diikuti.',
-            labels: (profile) => profile?.followedArtists ?? const <String>[],
+            labels: (profile) => (profile?.followedArtists ?? const <String>[])
+                .map(
+                  (artist) => artist
+                      .trim()
+                      .split(RegExp(r'\s+'))
+                      .map(
+                        (word) => word.isEmpty
+                            ? word
+                            : '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}',
+                      )
+                      .join(' '),
+                )
+                .toList(),
           ),
         ],
       ),
@@ -350,6 +376,60 @@ class _ProfileDataSection<T> extends StatelessWidget {
                     )
                     .toList(),
               );
+      },
+    ),
+  );
+}
+
+class _ProfilePostsSection extends StatelessWidget {
+  const _ProfilePostsSection({required this.future});
+  final Future<List<CommunityPost>> future;
+  @override
+  Widget build(BuildContext context) => _ProfileSection(
+    title: 'POSTINGAN / AKTIVITAS MUSIK',
+    child: FutureBuilder<List<CommunityPost>>(
+      future: future,
+      builder: (context, snapshot) {
+        final posts = snapshot.data ?? const <CommunityPost>[];
+        if (snapshot.connectionState != ConnectionState.done)
+          return const SizedBox(height: 12);
+        if (posts.isEmpty)
+          return const CatalogEmptyState(title: 'Belum ada aktivitas musik.');
+        return Column(
+          children: [
+            for (final post in posts)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.homeBackground,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      post.caption,
+                      style: GoogleFonts.spaceGrotesk(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: AppColors.homePrimaryText,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      post.timestamp,
+                      style: GoogleFonts.spaceGrotesk(
+                        fontSize: 10,
+                        color: AppColors.homeSecondaryText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
       },
     ),
   );

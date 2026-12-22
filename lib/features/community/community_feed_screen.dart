@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -1543,6 +1545,13 @@ class _StoryCanvasPreviewState extends State<StoryCanvasPreview> {
     _track = widget.initialTrack;
   }
 
+  @override
+  void dispose() {
+    final player = InAppAudioPlayerService.instance;
+    if (player.currentTrack?.id == _track?.id) unawaited(player.stopAndClose());
+    super.dispose();
+  }
+
   Future<void> _editText() async {
     var input = _overlayText;
     final value = await showDialog<String>(
@@ -1584,143 +1593,156 @@ class _StoryCanvasPreviewState extends State<StoryCanvasPreview> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    key: const ValueKey('story-canvas-preview'),
-    backgroundColor: Colors.black,
-    body: ColoredBox(
-      color: Colors.black,
-      child: Center(
-        child: AspectRatio(
-          aspectRatio: 9 / 16,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (widget.imageBytes != null)
-                GestureDetector(
-                  onTap: _editText,
-                  child: Image.memory(widget.imageBytes!, fit: BoxFit.cover),
-                )
-              else if (_track?.artworkUrl?.isNotEmpty == true)
-                GestureDetector(
-                  onTap: _editText,
-                  child: Image.network(
-                    _track!.artworkUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _gradient(),
-                  ),
-                )
-              else
-                GestureDetector(onTap: _editText, child: _gradient()),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0x77000000),
-                      Colors.transparent,
-                      Color(0x99000000),
-                    ],
-                  ),
-                ),
-              ),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          IconButton(
-                            key: const ValueKey('story-canvas-close'),
-                            onPressed: () => Navigator.pop(context),
-                            icon: const Icon(Icons.close, color: Colors.white),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            key: const ValueKey('story-add-text'),
-                            tooltip: 'Tambah teks',
-                            onPressed: _editText,
-                            icon: const Icon(
-                              Icons.text_fields,
-                              color: Colors.white,
-                            ),
-                          ),
-                          IconButton(
-                            key: const ValueKey('story-add-music'),
-                            tooltip: 'Tambahkan stiker musik',
-                            onPressed: _attachMusic,
-                            icon: const Icon(
-                              Icons.music_note,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Spacer(),
-                      if (_overlayText.isNotEmpty)
-                        Center(
-                          child: Text(
-                            _overlayText,
-                            key: const ValueKey('story-floating-text'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 28,
-                              fontWeight: FontWeight.w700,
-                              shadows: [
-                                Shadow(color: Colors.black54, blurRadius: 8),
-                              ],
-                            ),
-                          ),
-                        ),
-                      if (_track != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 18),
-                          child: VinylMusicCard(
-                            track: TrackItem.fromCatalog(_track!),
-                            compact: true,
-                          ),
-                        ),
-                      const Spacer(),
-                      Align(
-                        alignment: Alignment.bottomRight,
-                        child: FilledButton.icon(
-                          key: const ValueKey('story-share-submit'),
-                          onPressed: () => Navigator.pop(
-                            context,
-                            CommunityStory(
-                              id: 'draft-${DateTime.now().microsecondsSinceEpoch}',
-                              ownerId: 'current-user',
-                              userName: 'Kamu',
-                              avatar: null,
-                              timestamp: 'Baru saja',
-                              imageUrl: null,
-                              trackTitle: _track?.title ?? 'Cerita',
-                              artistName: _track?.artistName ?? '',
-                              caption: _overlayText,
-                              isViewed: false,
-                              imageBytes: widget.imageBytes,
-                              trackAttachment: _track == null
-                                  ? null
-                                  : {
-                                      'id': _track!.id,
-                                      'title': _track!.title,
-                                      'artist': _track!.artistName,
-                                      'artworkUrl': _track!.artworkUrl,
-                                      'audioUrl': _track!.audioUrl,
-                                    },
-                            ),
-                          ),
-                          icon: const Icon(Icons.send_rounded),
-                          label: const Text('Bagikan ke Cerita'),
-                        ),
-                      ),
-                    ],
+  Widget build(BuildContext context) => PopScope<CommunityStory>(
+    canPop: true,
+    onPopInvokedWithResult: (didPop, result) {
+      if (didPop) {
+        final player = InAppAudioPlayerService.instance;
+        if (player.currentTrack?.id == _track?.id)
+          unawaited(player.stopAndClose());
+      }
+    },
+    child: Scaffold(
+      key: const ValueKey('story-canvas-preview'),
+      backgroundColor: Colors.black,
+      body: ColoredBox(
+        color: Colors.black,
+        child: Center(
+          child: AspectRatio(
+            aspectRatio: 9 / 16,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (widget.imageBytes != null)
+                  GestureDetector(
+                    onTap: _editText,
+                    child: Image.memory(widget.imageBytes!, fit: BoxFit.cover),
+                  )
+                else if (_track?.artworkUrl?.isNotEmpty == true)
+                  GestureDetector(
+                    onTap: _editText,
+                    child: Image.network(
+                      _track!.artworkUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _gradient(),
+                    ),
+                  )
+                else
+                  GestureDetector(onTap: _editText, child: _gradient()),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x77000000),
+                        Colors.transparent,
+                        Color(0x99000000),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            IconButton(
+                              key: const ValueKey('story-canvas-close'),
+                              onPressed: () => Navigator.pop(context),
+                              icon: const Icon(
+                                Icons.close,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              key: const ValueKey('story-add-text'),
+                              tooltip: 'Tambah teks',
+                              onPressed: _editText,
+                              icon: const Icon(
+                                Icons.text_fields,
+                                color: Colors.white,
+                              ),
+                            ),
+                            IconButton(
+                              key: const ValueKey('story-add-music'),
+                              tooltip: 'Tambahkan stiker musik',
+                              onPressed: _attachMusic,
+                              icon: const Icon(
+                                Icons.music_note,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Spacer(),
+                        if (_overlayText.isNotEmpty)
+                          Center(
+                            child: Text(
+                              _overlayText,
+                              key: const ValueKey('story-floating-text'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w700,
+                                shadows: [
+                                  Shadow(color: Colors.black54, blurRadius: 8),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (_track != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 18),
+                            child: VinylMusicCard(
+                              track: TrackItem.fromCatalog(_track!),
+                              compact: true,
+                            ),
+                          ),
+                        const Spacer(),
+                        Align(
+                          alignment: Alignment.bottomRight,
+                          child: FilledButton.icon(
+                            key: const ValueKey('story-share-submit'),
+                            onPressed: () => Navigator.pop(
+                              context,
+                              CommunityStory(
+                                id: 'draft-${DateTime.now().microsecondsSinceEpoch}',
+                                ownerId: 'current-user',
+                                userName: 'Kamu',
+                                avatar: null,
+                                timestamp: 'Baru saja',
+                                imageUrl: null,
+                                trackTitle: _track?.title ?? 'Cerita',
+                                artistName: _track?.artistName ?? '',
+                                caption: _overlayText,
+                                isViewed: false,
+                                imageBytes: widget.imageBytes,
+                                trackAttachment: _track == null
+                                    ? null
+                                    : {
+                                        'id': _track!.id,
+                                        'title': _track!.title,
+                                        'artist': _track!.artistName,
+                                        'artworkUrl': _track!.artworkUrl,
+                                        'audioUrl': _track!.audioUrl,
+                                      },
+                              ),
+                            ),
+                            icon: const Icon(Icons.send_rounded),
+                            label: const Text('Bagikan ke Cerita'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -42,6 +42,7 @@ class CommunityStoriesBar extends StatelessWidget {
             label: ownStory?.userName ?? currentUserName,
             avatar: ownStory?.avatar ?? currentUserAvatar,
             viewed: ownStory?.isViewed ?? false,
+            showRing: ownStory != null,
             showAdd: true,
             onTap: ownStory == null ? onAdd : () => onOpen(ownStory),
           ),
@@ -50,6 +51,7 @@ class CommunityStoriesBar extends StatelessWidget {
               label: story.userName,
               avatar: story.avatar,
               viewed: story.isViewed,
+              showRing: true,
               onTap: () => onOpen(story),
             ),
         ],
@@ -65,11 +67,13 @@ class _StoryItem extends StatelessWidget {
     required this.viewed,
     required this.onTap,
     this.showAdd = false,
+    this.showRing = false,
   });
   final String label;
   final String? avatar;
   final bool viewed;
   final bool showAdd;
+  final bool showRing;
   final VoidCallback onTap;
 
   @override
@@ -88,16 +92,23 @@ class _StoryItem extends StatelessWidget {
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: viewed ? AppColors.homeBorder : AppColors.homeAccent,
-                    width: 2,
-                  ),
+                  border: showRing
+                      ? Border.all(
+                          color: viewed
+                              ? AppColors.homeBorder
+                              : AppColors.homeAccent,
+                          width: 2,
+                        )
+                      : null,
                 ),
                 child: CircleAvatar(
                   radius: 19,
                   backgroundColor: AppColors.homeSurface,
                   backgroundImage: avatar?.trim().isNotEmpty == true
                       ? NetworkImage(avatar!)
+                      : null,
+                  onBackgroundImageError: avatar?.trim().isNotEmpty == true
+                      ? (_, _) {}
                       : null,
                   child: avatar?.trim().isNotEmpty == true
                       ? null
