@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../shared/widgets/profile_avatar.dart';
 import '../data/community_feed_data.dart';
 
 class CommunityStoriesBar extends StatelessWidget {
@@ -44,8 +45,10 @@ class CommunityStoriesBar extends StatelessWidget {
         children: [
           _StoryItem(
             label: ownStory?.userName ?? currentUserName,
-            avatar: ownStory?.avatar ?? currentUserAvatar,
-            avatarBytes: ownStory == null ? currentUserAvatarBytes : null,
+            avatar: currentUserAvatar?.trim().isNotEmpty == true
+                ? currentUserAvatar
+                : ownStory?.avatar,
+            avatarBytes: currentUserAvatarBytes,
             viewed: ownStory?.isViewed ?? false,
             showRing: ownStory != null,
             showAdd: true,
@@ -108,17 +111,11 @@ class _StoryItem extends StatelessWidget {
                         )
                       : null,
                 ),
-                child: ClipOval(
-                  child: SizedBox.square(
-                    dimension: 38,
-                    child: avatarBytes?.isNotEmpty == true
-                        ? Image.memory(
-                            avatarBytes!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _networkAvatar(),
-                          )
-                        : _networkAvatar(),
-                  ),
+                child: ProfileAvatar(
+                  size: 38,
+                  displayName: label,
+                  avatarBytes: avatarBytes,
+                  avatarUrl: avatar,
                 ),
               ),
               if (showAdd)
@@ -151,25 +148,6 @@ class _StoryItem extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    ),
-  );
-
-  Widget _networkAvatar() => avatar?.trim().isNotEmpty == true
-      ? Image.network(
-          avatar!,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _fallback(),
-        )
-      : _fallback();
-
-  Widget _fallback() => ColoredBox(
-    color: AppColors.homeSurface,
-    child: Center(
-      child: Icon(
-        Icons.person_outline_rounded,
-        color: AppColors.homeSecondaryText,
-        size: 22,
       ),
     ),
   );

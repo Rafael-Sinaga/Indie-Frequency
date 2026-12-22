@@ -169,15 +169,20 @@ class IndieStoryService {
             .from('stories')
             .delete()
             .eq('id', storyId)
-            .eq('author_id', user.id)
+            .eq('user_id', user.id)
             .select('id');
-        if (deleted.isEmpty) return false;
+        if (deleted.isEmpty) {
+          const error =
+              'RLS/permission denied or story not found (no row returned for stories.id + author_id).';
+          debugPrint('Story delete failed: $error');
+          throw StateError(error);
+        }
       }
       await localStore.delete(storyId);
       return user != null;
     } catch (error) {
       debugPrint('Story could not be deleted: $error');
-      return false;
+      rethrow;
     }
   }
 
@@ -293,7 +298,7 @@ class IndieStoryService {
           .from('stories')
           .insert({
             'id': story.id,
-            'author_id': user.id,
+            'user_id': user.id,
             'author_name': story.userName,
             'author_avatar': story.avatar,
             'author_role': story.authorRole,

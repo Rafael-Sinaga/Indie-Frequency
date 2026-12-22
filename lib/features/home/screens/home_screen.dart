@@ -23,6 +23,7 @@ import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/catalog_empty_state.dart';
 import '../../../shared/widgets/catalog_music_widgets.dart';
 import '../../../shared/widgets/editorial_refresh_wrapper.dart';
+import '../../../shared/widgets/profile_avatar.dart';
 import '../../profile/ticket_navigation.dart';
 import '../../concerts/data/concert_demo_data.dart';
 import '../../concerts/data/demo_booking_store.dart';
@@ -540,38 +541,15 @@ class _HomeHeader extends StatelessWidget {
                           child: InkWell(
                             onTap: () => context.go(RouteNames.profile),
                             borderRadius: BorderRadius.circular(20),
-                            child: ClipOval(
-                              child: bytes != null
-                                  ? Image.memory(
-                                      bytes,
-                                      width: 40,
-                                      height: 40,
-                                      fit: BoxFit.cover,
-                                    )
-                                  : avatarUrl?.trim().isNotEmpty == true
-                                  ? Image.network(
-                                      avatarUrl!,
-                                      width: 40,
-                                      height: 40,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const CircleAvatar(
-                                            radius: 20,
-                                            backgroundColor: Color(0xFFF1EEE8),
-                                            child: Icon(
-                                              Icons.person_outline_rounded,
-                                              color: Color(0xFF77716C),
-                                            ),
-                                          ),
-                                    )
-                                  : const CircleAvatar(
-                                      radius: 20,
-                                      backgroundColor: Color(0xFFF1EEE8),
-                                      child: Icon(
-                                        Icons.person_outline_rounded,
-                                        color: Color(0xFF77716C),
-                                      ),
-                                    ),
+                            child: ProfileAvatar(
+                              size: 40,
+                              displayName: 'Profil',
+                              avatarBytes: bytes,
+                              avatarUrl: avatarUrl,
+                              fallback: const Icon(
+                                Icons.person_outline_rounded,
+                                color: Color(0xFF77716C),
+                              ),
                             ),
                           ),
                         ),

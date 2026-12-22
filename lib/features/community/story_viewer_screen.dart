@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/services/indie_story_service.dart';
+import '../../shared/widgets/profile_avatar.dart';
 import 'data/community_feed_data.dart';
 
 Future<bool?> openStoryViewer(
@@ -299,7 +300,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      CircleAvatar(
+                      ProfileAvatar(
+                        size: 40,
+                        displayName: story.userName,
+                        avatarUrl: story.avatar,
+                      ),
+                      /* CircleAvatar(
                         backgroundColor: const Color(0xfff1eee8),
                         backgroundImage: story.avatar?.trim().isNotEmpty == true
                             ? NetworkImage(story.avatar!)
@@ -314,7 +320,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                                           .substring(0, 1)
                                           .toUpperCase(),
                               ),
-                      ),
+                      ), */
                       const SizedBox(width: 9),
                       Expanded(
                         child: Column(
@@ -396,17 +402,20 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                             _progress.forward();
                             return;
                           }
-                          final deleted = await IndieStoryService.instance
-                              .deleteStory(story.id);
-                          if (deleted && mounted) {
-                            Navigator.of(context).pop(true);
-                          } else if (mounted) {
+                          try {
+                            final deleted = await IndieStoryService.instance
+                                .deleteStory(story.id);
+                            if (!deleted)
+                              throw StateError(
+                                'RLS/permission denied or story not found.',
+                              );
+                            if (mounted) {
+                              Navigator.of(context).pop(true);
+                            }
+                          } catch (error) {
+                            if (!mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Cerita tidak dapat dihapus. Coba lagi.',
-                                ),
-                              ),
+                              SnackBar(content: Text(error.toString())),
                             );
                             _progress.forward();
                           }
