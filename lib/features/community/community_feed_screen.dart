@@ -110,6 +110,13 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     final profile = await LocalProfileStore().load();
     final avatarBytes = await LocalProfileStore().loadAvatarBytes();
     final avatarUrl = await LocalProfileStore().loadAvatarUrl();
+    final remoteProfile =
+        avatarBytes == null && (avatarUrl?.trim().isNotEmpty != true)
+        ? await SupabaseService.fetchProfile().catchError((_) => null)
+        : null;
+    final resolvedAvatarUrl = avatarUrl?.trim().isNotEmpty == true
+        ? avatarUrl
+        : SupabaseService.normalizeAvatarUrl(remoteProfile?['avatar_url']);
     final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
     await LocalProfileStore().loadSavedCommunityMusicPosts();
     await LocalProfileStore().loadFollowedCommunityPeople();
@@ -143,7 +150,8 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
           const [];
       _followedArtists = followedArtists;
       _currentUserAvatarBytes = avatarBytes;
-      _currentUserAvatarUrl = avatarUrl ?? profile['avatarUrl'] as String?;
+      _currentUserAvatarUrl =
+          resolvedAvatarUrl ?? profile['avatarUrl'] as String?;
     });
   }
 
@@ -965,7 +973,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   Future<void> _openStory(CommunityStory story) async {
     final stories = _visibleStories;
     final idx = stories.indexWhere((s) => s.id == story.id);
-    await openStoryViewer(
+    final deleted = await openStoryViewer(
       context,
       stories: stories,
       initialIndex: idx,
@@ -985,6 +993,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
         }
       },
     );
+    if (deleted == true) await _loadCommunity();
   }
 
   Future<void> _showComposer() async {

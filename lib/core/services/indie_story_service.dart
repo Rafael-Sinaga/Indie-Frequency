@@ -165,11 +165,13 @@ class IndieStoryService {
     if (storyId.trim().isEmpty) return false;
     try {
       if (user != null) {
-        await _client!
+        final deleted = await _client!
             .from('stories')
             .delete()
             .eq('id', storyId)
-            .eq('author_id', user.id);
+            .eq('author_id', user.id)
+            .select('id');
+        if (deleted.isEmpty) return false;
       }
       await localStore.delete(storyId);
       return user != null;

@@ -23,7 +23,7 @@ class EditorialRefreshWrapper extends StatefulWidget {
 
 class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
     with TickerProviderStateMixin {
-  static const _pullThreshold = 72.0;
+  static const _pullThreshold = 40.0;
   final _overlayController = OverlayPortalController();
   late final AnimationController _discPhase;
   late final AnimationController _completion;

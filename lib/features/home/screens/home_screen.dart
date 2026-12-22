@@ -75,6 +75,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final profile = await LocalProfileStore().load();
     final avatar = await LocalProfileStore().loadAvatarUrl();
     final avatarBytes = await LocalProfileStore().loadAvatarBytes();
+    final remoteProfile =
+        avatarBytes == null && (avatar?.trim().isNotEmpty != true)
+        ? await SupabaseService.fetchProfile().catchError((_) => null)
+        : null;
+    final resolvedAvatar = avatar?.trim().isNotEmpty == true
+        ? avatar
+        : SupabaseService.normalizeAvatarUrl(remoteProfile?['avatar_url']);
     final followed = await LocalProfileStore().loadFollowedArtistNames();
     final userId = SupabaseService.currentUser?.id ?? 'guest-session';
     final stories = await IndieStoryService.instance.fetchActiveStories(
@@ -87,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _currentUserName = (profile['name'] as String?)?.trim().isNotEmpty == true
           ? (profile['name'] as String).trim()
           : 'Cerita Anda';
-      _currentUserAvatar = avatar;
+      _currentUserAvatar = resolvedAvatar;
       _currentUserAvatarBytes = avatarBytes;
       _stories = stories
           .where(
@@ -139,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openStory(CommunityStory story) async {
     final index = _stories.indexWhere((item) => item.id == story.id);
     if (index < 0) return;
-    await openStoryViewer(
+    final deleted = await openStoryViewer(
       context,
       stories: _stories,
       initialIndex: index,
@@ -161,6 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
       },
     );
+    if (deleted == true) await _loadStories();
   }
 
   Future<void> _loadConcerts({bool forceRefresh = false}) async {

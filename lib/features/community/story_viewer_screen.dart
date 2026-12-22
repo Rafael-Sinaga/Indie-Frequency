@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import '../../core/services/indie_story_service.dart';
 import 'data/community_feed_data.dart';
 
-Future<void> openStoryViewer(
+Future<bool?> openStoryViewer(
   BuildContext context, {
   required List<CommunityStory> stories,
   required int initialIndex,
   required ValueChanged<String> onViewed,
-}) => Navigator.of(context, rootNavigator: true).push<void>(
-  MaterialPageRoute<void>(
+}) => Navigator.of(context, rootNavigator: true).push<bool>(
+  MaterialPageRoute<bool>(
     builder: (_) => StoryViewerScreen(
       stories: stories,
       initialIndex: initialIndex,
@@ -398,10 +398,18 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                           }
                           final deleted = await IndieStoryService.instance
                               .deleteStory(story.id);
-                          if (deleted && mounted)
+                          if (deleted && mounted) {
                             Navigator.of(context).pop(true);
-                          else if (mounted)
+                          } else if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Cerita tidak dapat dihapus. Coba lagi.',
+                                ),
+                              ),
+                            );
                             _progress.forward();
+                          }
                         },
                       ),
                     ),
