@@ -45,6 +45,7 @@ abstract interface class AudioPlaybackBackend {
   Future<void> resume();
   Future<void> seek(Duration position);
   Future<void> stop();
+  Future<void> setVolume(double volume);
   Future<void> dispose();
 }
 
@@ -69,6 +70,8 @@ class _AudioPlayersBackend implements AudioPlaybackBackend {
   @override
   Future<void> stop() => player.stop();
   @override
+  Future<void> setVolume(double volume) => player.setVolume(volume);
+  @override
   Future<void> dispose() => player.dispose();
 }
 
@@ -92,6 +95,13 @@ class InAppAudioPlayerService extends ChangeNotifier {
         notifyListeners();
       }, onError: _handleBackendError),
       _backend.positions.listen((value) {
+        if (isPlaying &&
+            _sourceDuration > Duration.zero &&
+            _sourceDuration - value <= const Duration(milliseconds: 1200) &&
+            !_isFadingOut) {
+          _isFadingOut = true;
+          _fadeVolume(0);
+        }
         if (!isPlaying || _sourceDuration <= maxPreviewDuration) return;
         final relative = value - _previewStartOffset;
         if (relative > position) {
@@ -118,6 +128,10 @@ class InAppAudioPlayerService extends ChangeNotifier {
   final ValueNotifier<String?> errorMessageNotifier = ValueNotifier(null);
   final ValueNotifier<TrackItem?> activeTrackNotifier = ValueNotifier(null);
   Timer? _clockTimer;
+  Timer? _fadeTimer;
+  double _volume = 1;
+  bool _isFadingOut = false;
+  bool _disposed = false;
   int _requestGeneration = 0;
   int _retryAttemptGeneration = -1;
   Duration _sourceDuration = Duration.zero;
@@ -145,6 +159,9 @@ class InAppAudioPlayerService extends ChangeNotifier {
   }
 
   Future<void> playTrack(TrackItem track) async {
+    _cancelFade();
+    _isFadingOut = false;
+    _setVolume(0);
     final generation = ++_requestGeneration;
     _stopClock();
     _previewElapsed = Duration.zero;
@@ -187,6 +204,7 @@ class InAppAudioPlayerService extends ChangeNotifier {
         await _backend.seek(_previewStartOffset);
       }
       isLoading = false;
+      _fadeVolume(1);
       isPlaying = true;
       _sourceAttemptInProgress = false;
       _startClock();
@@ -201,6 +219,38 @@ class InAppAudioPlayerService extends ChangeNotifier {
       if (generation != _requestGeneration) return;
       await _retryWithFreshLookup(track, generation, failedUrl: url);
     }
+  }
+
+  void _cancelFade() {
+    _fadeTimer?.cancel();
+    _fadeTimer = null;
+  }
+
+  void _setVolume(double volume) {
+    if (_disposed) return;
+    _volume = volume.clamp(0, 1).toDouble();
+    unawaited(_backend.setVolume(_volume).catchError((_) {}));
+  }
+
+  void _fadeVolume(double target) {
+    _cancelFade();
+    if (_disposed) return;
+    final initial = _volume;
+    const steps = 20;
+    var step = 0;
+    _fadeTimer = Timer.periodic(const Duration(milliseconds: 60), (timer) {
+      if (_disposed) {
+        timer.cancel();
+        _fadeTimer = null;
+        return;
+      }
+      step++;
+      _setVolume(initial + (target - initial) * step / steps);
+      if (step >= steps) {
+        timer.cancel();
+        _fadeTimer = null;
+      }
+    });
   }
 
   Future<void> _retryWithFreshLookup(
@@ -322,10 +372,14 @@ class InAppAudioPlayerService extends ChangeNotifier {
     _setError(null);
     try {
       if (isPlaying) {
+        _cancelFade();
         await _backend.pause();
         isPlaying = false;
         _stopClock();
       } else {
+        _cancelFade();
+        _isFadingOut = false;
+        _setVolume(0);
         if (position == Duration.zero &&
             _previewElapsed >= maxPreviewDuration) {
           _previewElapsed = Duration.zero;
@@ -334,6 +388,7 @@ class InAppAudioPlayerService extends ChangeNotifier {
         isLoading = true;
         notifyListeners();
         await _backend.resume();
+        _fadeVolume(1);
         isLoading = false;
         isPlaying = true;
         _startClock();
@@ -362,6 +417,12 @@ class InAppAudioPlayerService extends ChangeNotifier {
   }
 
   Future<void> stopAndClose() async {
+    _cancelFade();
+    if (isPlaying) {
+      _fadeVolume(0);
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+    }
+    _cancelFade();
     ++_requestGeneration;
     _stopClock();
     try {
@@ -416,6 +477,8 @@ class InAppAudioPlayerService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _cancelFade();
     _stopClock();
     for (final subscription in _subscriptions) {
       subscription.cancel();

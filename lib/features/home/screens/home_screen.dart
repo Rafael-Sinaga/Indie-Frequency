@@ -448,6 +448,59 @@ class _HomeHeader extends StatelessWidget {
             ),
             Row(
               children: [
+                IconButton(
+                  tooltip: 'Notifikasi',
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    showDragHandle: true,
+                    backgroundColor: AppColors.homeSurface,
+                    builder: (sheetContext) => SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'NOTIFIKASI',
+                              style: GoogleFonts.oswald(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.homePrimaryText,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            const ListTile(
+                              leading: Icon(
+                                Icons.notifications_none_rounded,
+                                color: AppColors.homeAccent,
+                              ),
+                              title: Text('Belum ada notifikasi'),
+                              subtitle: Text(
+                                'Aktivitas baru dari komunitas akan muncul di sini.',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  icon: const Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(Icons.notifications_none_rounded),
+                      Positioned(
+                        right: -1,
+                        top: 0,
+                        child: CircleAvatar(
+                          radius: 3,
+                          backgroundColor: AppColors.homeAccent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
                 _HeaderIconButton(
                   label: 'Tiket saya',
                   iconPath: 'assets/icons/tickets.svg',

@@ -199,6 +199,8 @@ class _FakeBackend implements AudioPlaybackBackend {
   @override
   Future<void> stop() async => _states.add(PlayerState.stopped);
   @override
+  Future<void> setVolume(double volume) async {}
+  @override
   Future<void> dispose() async {
     await _states.close();
     await _positions.close();

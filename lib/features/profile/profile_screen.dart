@@ -1437,11 +1437,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _sectionTitle('UBAH FOTO PROFIL'),
+              Text(
+                'Indie Frequency memerlukan akses ke Galeri Foto atau Kamera agar kamu dapat memilih foto profil.',
+                style: _body(12, AppColors.homeSecondaryText),
+              ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () {
                   Navigator.pop(sheetContext);
-                  _pickAvatar(ImageSource.gallery);
+                  _confirmPhotoAccess(ImageSource.gallery);
                 },
                 icon: const Icon(Icons.photo_library_outlined),
                 label: const Text('Pilih dari Galeri'),
@@ -1450,7 +1454,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               OutlinedButton.icon(
                 onPressed: () {
                   Navigator.pop(sheetContext);
-                  _pickAvatar(ImageSource.camera);
+                  _confirmPhotoAccess(ImageSource.camera);
                 },
                 icon: const Icon(Icons.camera_alt_outlined),
                 label: const Text('Ambil Foto dengan Kamera'),
@@ -1460,6 +1464,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmPhotoAccess(ImageSource source) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.homeSurface,
+        title: const Text('Akses Foto Profil'),
+        content: Text(
+          source == ImageSource.camera
+              ? 'Aplikasi memerlukan akses ke Kamera untuk mengambil foto profil.'
+              : 'Aplikasi memerlukan akses ke Galeri Foto untuk memilih foto profil.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Lanjutkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _pickAvatar(source);
   }
 
   @override

@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_gate.dart';
 import '../../core/services/in_app_audio_player_service.dart';
+import '../../app/router/router_names.dart';
 import '../../features/profile/data/local_profile_store.dart';
 import 'app_feedback_popup.dart';
 
@@ -64,75 +66,106 @@ class _InAppMiniPlayerBarState extends State<InAppMiniPlayerBar> {
               children: [
                 Row(
                   children: [
-                    _PlayerArtwork(url: track.artworkUrl, title: track.title),
-                    const SizedBox(width: 9),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            track.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: _ink,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              height: 1.25,
+                      child: InkWell(
+                        onTap: track.artist.trim().isEmpty
+                            ? null
+                            : () {
+                                final query = Uri(
+                                  queryParameters: {
+                                    'name': track.artist.trim(),
+                                    'genre': 'Indie',
+                                  },
+                                ).query;
+                                context.push(
+                                  '${RouteNames.artistDetails}?$query',
+                                );
+                              },
+                        child: Row(
+                          children: [
+                            _PlayerArtwork(
+                              url: track.artworkUrl,
+                              title: track.title,
                             ),
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _MiniPlayerEqualizer(isPlaying: player.isPlaying),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0x14C42537),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: const Text(
-                                    'PRATINJAU 30 DTK',
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    track.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: _red,
-                                      fontSize: 8,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.35,
-                                      height: 1,
+                                    style: const TextStyle(
+                                      color: _ink,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.25,
                                     ),
                                   ),
-                                ),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _MiniPlayerEqualizer(
+                                        isPlaying: player.isPlaying,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0x14C42537),
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            'PRATINJAU 30 DTK',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: _red,
+                                              fontSize: 8,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.35,
+                                              height: 1,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    track.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0xFF655F5A),
+                                      fontSize: 11,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  if (player.errorMessage != null)
+                                    Text(
+                                      player.errorMessage!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: _red,
+                                        fontSize: 9,
+                                      ),
+                                    ),
+                                ],
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            track.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF655F5A),
-                              fontSize: 11,
-                              height: 1.2,
                             ),
-                          ),
-                          if (player.errorMessage != null)
-                            Text(
-                              player.errorMessage!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: _red, fontSize: 9),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     _PreferenceActions(track: track),
