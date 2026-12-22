@@ -22,6 +22,7 @@ import '../../shared/widgets/app_skeleton.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
 import '../../shared/widgets/catalog_music_widgets.dart';
 import '../../shared/widgets/editorial_refresh_wrapper.dart';
+import '../../shared/widgets/profile_avatar.dart';
 import '../concerts/data/demo_booking_store.dart';
 import '../profile/data/local_profile_store.dart';
 import 'data/demo_artist_data.dart';
@@ -783,18 +784,34 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
   }
 
   Future<void> _loadFollowedPeople() async {
-    final values = await LocalProfileStore().loadFollowedCommunityPeople();
+    final currentId = SupabaseService.currentUser?.id;
+    final values = currentId == null
+        ? <String>{}
+        : await IndieCommunityService.instance.fetchFollowingUserIds(currentId);
     if (mounted) setState(() => _followed.addAll(values));
   }
 
   Future<void> _toggleSuggestedFollow(DiscoverPerson person) async {
     if (!requireAuthPrompt(context)) return;
     final next = !_followed.contains(person.username);
+    final saved = await IndieCommunityService.instance.setFollowingByUsername(
+      person.username,
+      followed: next,
+    );
+    if (!mounted) return;
+    if (!saved) {
+      AppFeedbackPopup.info(
+        context,
+        title: 'Gagal menyimpan',
+        message: 'Perubahan mengikuti tidak dapat disimpan. Coba lagi.',
+      );
+      return;
+    }
     setState(() {
       if (next) {
-        _followed.add(person.username);
+        _followed.add(person.username.toLowerCase());
       } else {
-        _followed.remove(person.username);
+        _followed.remove(person.username.toLowerCase());
       }
     });
     final username = person.username.startsWith('@')
@@ -807,10 +824,6 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
           ? 'Sekarang mengikuti $username'
           : 'Berhenti mengikuti $username',
       autoDismissAfter: const Duration(seconds: 2),
-    );
-    await LocalProfileStore().setCommunityPersonFollowed(
-      person.username,
-      followed: next,
     );
   }
 
@@ -848,10 +861,14 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
               _followed.remove(person.username.toLowerCase());
             }
           });
-          await LocalProfileStore().setCommunityPersonFollowed(
-            person.username,
-            followed: followed,
-          );
+          final saved = await IndieCommunityService.instance
+              .setFollowingByUsername(person.username, followed: followed);
+          if (!saved && mounted)
+            AppFeedbackPopup.info(
+              context,
+              title: 'Gagal menyimpan',
+              message: 'Perubahan mengikuti tidak dapat disimpan. Coba lagi.',
+            );
         },
       },
     );
@@ -1127,22 +1144,10 @@ class _SuggestedPersonCard extends StatelessWidget {
               InkWell(
                 onTap: onOpenProfile,
                 borderRadius: BorderRadius.circular(24),
-                child: CircleAvatar(
-                  radius: 20,
-                  backgroundColor: person.avatarColor,
-                  backgroundImage: person.avatarUrl == null
-                      ? null
-                      : NetworkImage(person.avatarUrl!),
-                  child: person.avatarUrl == null
-                      ? Text(
-                          person.initials,
-                          style: _bodyStyle(
-                            fontSize: 12,
-                            color: AppColors.homePrimaryText,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        )
-                      : null,
+                child: ProfileAvatar(
+                  size: 40,
+                  displayName: person.name,
+                  avatarUrl: person.avatarUrl,
                 ),
               ),
               const SizedBox(width: 8),
@@ -1957,7 +1962,7 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
         selectedGenres.any(
           (value) => value.toLowerCase() == genre.toLowerCase(),
         );
-    final visibleArtists = uniqueArtists
+    final matchingArtists = uniqueArtists
         .where((artist) {
           final matchesQuery =
               key.isEmpty ||
@@ -1968,6 +1973,31 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
               matchesGenre(normalizeCatalogGenre(artist.genre));
         })
         .toList(growable: false);
+    const mainstreamArtistNames = <String>{
+      'hindia',
+      'barasuara',
+      'nadhif basalamah',
+      'sore',
+      'the lantis',
+      'feast',
+      '.feast',
+      'reality club',
+      'pamungkas',
+      'kunto aji',
+      'tulus',
+      'sal priadi',
+      'nadin amizah',
+      'perunggu',
+    };
+    final emergingArtists = matchingArtists
+        .where(
+          (artist) =>
+              !mainstreamArtistNames.contains(artist.name.trim().toLowerCase()),
+        )
+        .toList(growable: false);
+    final visibleArtists = emergingArtists.length < 3
+        ? matchingArtists
+        : emergingArtists;
     final matchingTracks = tracks
         .where((track) {
           final matchesQuery =

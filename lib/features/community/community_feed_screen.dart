@@ -1808,25 +1808,57 @@ class _CommunityPostCardState extends State<_CommunityPostCard>
             padding: const EdgeInsets.fromLTRB(16, 14, 14, 12),
             child: Row(
               children: [
-                _remoteCommunityAvatar(post.avatarAsset, post.author, 42),
-                const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        post.author,
-                        style: _text(
-                          14,
-                          AppColors.homePrimaryText,
-                          weight: FontWeight.w700,
-                        ),
+                  child: InkWell(
+                    onTap: post.ownerId == null
+                        ? null
+                        : () {
+                            final currentId = SupabaseService.currentUser?.id;
+                            if (post.ownerId == currentId) {
+                              context.go('/profile');
+                              return;
+                            }
+                            context.push(
+                              '${RouteNames.publicUserProfile}?userId=${Uri.encodeQueryComponent(post.ownerId!)}',
+                            );
+                          },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          _remoteCommunityAvatar(
+                            post.avatarAsset,
+                            post.author,
+                            42,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  post.author,
+                                  style: _text(
+                                    14,
+                                    AppColors.homePrimaryText,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  post.handle,
+                                  style: _text(11, AppColors.homeSecondaryText),
+                                ),
+                                Text(
+                                  post.timestamp,
+                                  style: _text(12, AppColors.homeSecondaryText),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        post.timestamp,
-                        style: _text(12, AppColors.homeSecondaryText),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
                 Flexible(

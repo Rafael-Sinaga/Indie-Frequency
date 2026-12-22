@@ -12,6 +12,7 @@ class IndieCommunityService {
   static IndieCommunityService instance = IndieCommunityService();
   final SupabaseClient? _clientOverride;
   SupabaseClient? get _client => _clientOverride ?? SupabaseService.client;
+  String? get currentUserId => _client?.auth.currentUser?.id;
 
   Future<UserFollowCounts> fetchFollowCounts(String profileId) async {
     final client = _client;
@@ -34,6 +35,22 @@ class IndieCommunityService {
     } catch (error) {
       debugPrint('Community follow counts unavailable: $error');
       return const UserFollowCounts(followers: 0, following: 0);
+    }
+  }
+
+  Future<Set<String>> fetchFollowingUserIds(String profileId) async {
+    final client = _client;
+    if (client == null || profileId.trim().isEmpty) return <String>{};
+    try {
+      final row = await client
+          .from('profiles')
+          .select('following_user_ids')
+          .eq('id', profileId)
+          .maybeSingle();
+      return _strings(row?['following_user_ids']).toSet();
+    } catch (error) {
+      debugPrint('Community follows unavailable: $error');
+      return <String>{};
     }
   }
 
@@ -182,6 +199,22 @@ class IndieCommunityService {
     } catch (error) {
       debugPrint('Community posts unavailable: $error');
       return const [];
+    }
+  }
+
+  Future<UserTasteProfile?> fetchProfile(String profileId) async {
+    final client = _client;
+    if (client == null || profileId.isEmpty) return null;
+    try {
+      final row = await client
+          .from('profiles')
+          .select('*')
+          .eq('id', profileId)
+          .maybeSingle();
+      return row == null ? null : _profile(Map<String, dynamic>.from(row));
+    } catch (error) {
+      debugPrint('Community profile unavailable: $error');
+      return null;
     }
   }
 

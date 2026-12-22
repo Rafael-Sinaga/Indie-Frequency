@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/auth/auth_gate.dart';
 import '../../core/services/indie_community_service.dart';
+import '../community/data/community_feed_data.dart';
 import '../../shared/widgets/app_feedback_popup.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
 import '../../shared/widgets/profile_avatar.dart';
@@ -32,13 +33,47 @@ class PublicUserProfileScreen extends StatefulWidget {
 class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   late bool _followed = widget.initialFollowed;
   late Future<UserFollowCounts> _followCounts = _loadFollowCounts();
+  late Future<List<CommunityPost>> _userPosts = IndieCommunityService.instance
+      .fetchPosts(ownerId: widget.person.id);
+  bool _followLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hydrateFollowing();
+  }
+
+  Future<void> _hydrateFollowing() async {
+    final userId = IndieCommunityService.instance.currentUserId;
+    if (userId == null) return;
+    final ids = await IndieCommunityService.instance.fetchFollowingUserIds(
+      userId,
+    );
+    if (mounted) setState(() => _followed = ids.contains(widget.person.id));
+  }
 
   Future<UserFollowCounts> _loadFollowCounts() =>
       IndieCommunityService.instance.fetchFollowCounts(widget.person.id);
 
   Future<void> _toggleFollow() async {
     if (!requireAuthPrompt(context)) return;
+    if (_followLoading) return;
     final next = !_followed;
+    setState(() => _followLoading = true);
+    final saved = await IndieCommunityService.instance.setFollowingByUsername(
+      widget.person.username,
+      followed: next,
+    );
+    if (!mounted) return;
+    setState(() => _followLoading = false);
+    if (!saved) {
+      AppFeedbackPopup.info(
+        context,
+        title: 'Gagal menyimpan',
+        message: 'Perubahan mengikuti tidak dapat disimpan. Coba lagi.',
+      );
+      return;
+    }
     setState(() {
       _followed = next;
       _followCounts = _loadFollowCounts();
@@ -163,7 +198,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: _toggleFollow,
+                    onPressed: _followLoading ? null : _toggleFollow,
                     style: FilledButton.styleFrom(
                       backgroundColor: _followed
                           ? AppColors.homeSurface
@@ -179,7 +214,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                       ),
                     ),
                     icon: Icon(_followed ? Icons.check : Icons.add, size: 18),
-                    label: Text(_followed ? 'Mengikuti' : '+ Ikuti'),
+                    label: Text(_followed ? 'Mengikuti' : 'Ikuti'),
                   ),
                 ),
               ],
@@ -238,10 +273,80 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                 for (final genre in person.genres) Chip(label: Text(genre)),
               ],
             ),
+          const SizedBox(height: 20),
+          _ProfileDataSection(
+            title: 'POSTINGAN / AKTIVITAS MUSIK',
+            future: _userPosts,
+            empty: 'Belum ada aktivitas musik.',
+            labels: (posts) => posts.map((post) => post.caption).toList(),
+          ),
+          const SizedBox(height: 18),
+          _ProfileDataSection(
+            title: 'ARTIS YANG DIIKUTI',
+            future: IndieCommunityService.instance.fetchProfile(
+              widget.person.id,
+            ),
+            empty: 'Belum ada artis yang diikuti.',
+            labels: (profile) => profile?.followedArtists ?? const <String>[],
+          ),
         ],
       ),
     );
   }
+}
+
+class _ProfileDataSection<T> extends StatelessWidget {
+  const _ProfileDataSection({
+    required this.title,
+    required this.future,
+    required this.empty,
+    required this.labels,
+  });
+  final String title;
+  final Future<T> future;
+  final String empty;
+  final List<String> Function(T) labels;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: GoogleFonts.oswald(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: AppColors.homePrimaryText,
+        ),
+      ),
+      const SizedBox(height: 8),
+      FutureBuilder<T>(
+        future: future,
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) return const SizedBox(height: 8);
+          final items = labels(
+            snapshot.data as T,
+          ).where((value) => value.trim().isNotEmpty).toList();
+          return items.isEmpty
+              ? CatalogEmptyState(title: empty)
+              : Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: items
+                      .map(
+                        (value) => Chip(
+                          label: Text(
+                            value,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                );
+        },
+      ),
+    ],
+  );
 }
 
 class _ProfileAvatar extends StatelessWidget {
