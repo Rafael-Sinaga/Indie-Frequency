@@ -163,23 +163,28 @@ class IndieStoryService {
   Future<bool> deleteStory(String storyId) async {
     final user = _client?.auth.currentUser;
     if (storyId.trim().isEmpty) return false;
+    final isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(storyId.trim());
+    if (!isUuid) {
+      await localStore.delete(storyId);
+      return true;
+    }
+    if (user == null) return false;
     try {
-      if (user != null) {
-        final deleted = await _client!
-            .from('stories')
-            .delete()
-            .eq('id', storyId)
-            .eq('user_id', user.id)
-            .select('id');
-        if (deleted.isEmpty) {
-          const error =
-              'RLS/permission denied or story not found (no row returned for stories.id + author_id).';
-          debugPrint('Story delete failed: $error');
-          throw StateError(error);
-        }
+      final deleted = await _client!
+          .from('stories')
+          .delete()
+          .eq('id', storyId)
+          .eq('user_id', user.id)
+          .select('id');
+      if (deleted.isEmpty) {
+        const error = 'RLS/permission denied or story not found.';
+        debugPrint('Story delete failed: $error');
+        throw StateError(error);
       }
       await localStore.delete(storyId);
-      return user != null;
+      return true;
     } catch (error) {
       debugPrint('Story could not be deleted: $error');
       rethrow;
@@ -289,15 +294,16 @@ class IndieStoryService {
       isOwnStory: true,
       isSessionOnly: true,
     );
-    await localStore.save(story);
     final client = _client;
     final user = client?.auth.currentUser;
-    if (client == null || user == null) return story;
+    if (client == null || user == null) {
+      await localStore.save(story);
+      return story;
+    }
     try {
       final row = await client
           .from('stories')
           .insert({
-            'id': story.id,
             'user_id': user.id,
             'author_name': story.userName,
             'author_avatar': story.avatar,
@@ -320,9 +326,11 @@ class IndieStoryService {
         );
         return parsed.copyWith(isSessionOnly: false, isOwnStory: true);
       }
+      throw StateError('Supabase did not return the created story UUID.');
     } catch (error) {
       debugPrint('Story tersimpan lokal; Supabase menolak publikasi: $error');
     }
+    await localStore.save(story);
     return story;
   }
 
