@@ -3,9 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-
-import '../../app/theme/app_colors.dart';
 
 class EditorialRefreshWrapper extends StatefulWidget {
   const EditorialRefreshWrapper({
@@ -28,8 +25,8 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
     with TickerProviderStateMixin {
   static const _pullThreshold = 72.0;
   final _overlayController = OverlayPortalController();
-  late final AnimationController _wavePhase;
-  late final AnimationController _waveCompletion;
+  late final AnimationController _discPhase;
+  late final AnimationController _completion;
   bool _showOverlay = false;
   bool _trackingTopPull = false;
   bool _hapticTriggered = false;
@@ -44,11 +41,11 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
   @override
   void initState() {
     super.initState();
-    _wavePhase = AnimationController(
+    _discPhase = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
     );
-    _waveCompletion = AnimationController(
+    _completion = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 240),
       value: 1,
@@ -59,8 +56,8 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
   void dispose() {
     _hideOverlayTimer?.cancel();
     _hidePortalTimer?.cancel();
-    _wavePhase.dispose();
-    _waveCompletion.dispose();
+    _discPhase.dispose();
+    _completion.dispose();
     super.dispose();
   }
 
@@ -184,7 +181,7 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
       _armed = false;
       _completing = false;
       _refreshing = false;
-      _wavePhase.stop();
+      _discPhase.stop();
       setState(() {});
       _hideRefreshOverlay();
       return;
@@ -200,10 +197,10 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
     _armed = false;
     _completing = false;
     _refreshing = true;
-    _waveCompletion.value = 0;
+    _completion.value = 0;
     setState(() {});
     _showRefreshOverlay();
-    if (!MediaQuery.disableAnimationsOf(context)) _wavePhase.repeat();
+    if (!MediaQuery.disableAnimationsOf(context)) _discPhase.repeat();
   }
 
   void _completeRefresh() {
@@ -214,15 +211,15 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
     _trackingTopPull = false;
     _topPullDistance = 0;
     _pullProgress = 0;
-    _wavePhase.stop();
+    _discPhase.stop();
     setState(() {});
     if (MediaQuery.disableAnimationsOf(context)) {
-      _waveCompletion.value = 1;
+      _completion.value = 1;
       _completing = false;
       _hideRefreshOverlay();
       return;
     }
-    _waveCompletion.forward(from: 0).whenComplete(() {
+    _completion.forward(from: 0).whenComplete(() {
       if (!mounted) return;
       _completing = false;
       _hideRefreshOverlay();
@@ -248,10 +245,10 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
         ? Duration.zero
         : const Duration(milliseconds: 200);
     final centerIndicator = _refreshing || _completing;
-    final waveProgress = _refreshing
+    final discProgress = _refreshing
         ? .72
         : _completing
-        ? .72 * (1 - _waveCompletion.value)
+        ? .72 * (1 - _completion.value)
         : _pullProgress;
 
     return OverlayPortal(
@@ -289,53 +286,12 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
                     opacity: _showOverlay ? 1 : 0,
                     duration: transitionDuration,
                     curve: Curves.easeInOut,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 11,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.homeSurface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: AppColors.homeBorder),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AnimatedBuilder(
-                            animation: Listenable.merge([
-                              _wavePhase,
-                              _waveCompletion,
-                            ]),
-                            builder: (context, _) => SizedBox(
-                              width: 42,
-                              height: 18,
-                              child: CustomPaint(
-                                key: const ValueKey('editorial-refresh-wave'),
-                                painter: _PulseFrequencyWavePainter(
-                                  progress: waveProgress,
-                                  phase: _wavePhase.value * math.pi * 2,
-                                  loading: _refreshing,
-                                  color: AppColors.homeAccent,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                          Text(
-                            _refreshing
-                                ? 'MEMUAT ULANG FREKUENSI...'
-                                : _completing
-                                ? 'FREKUENSI DIPERBARUI'
-                                : 'TARIK UNTUK MENYEGARKAN',
-                            style: GoogleFonts.spaceGrotesk(
-                              color: AppColors.homePrimaryText,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: .65,
-                            ),
-                          ),
-                        ],
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([_discPhase, _completion]),
+                      builder: (context, _) => _VinylIndicator(
+                        progress: discProgress,
+                        rotation: _discPhase.value * math.pi * 2,
+                        spinning: _refreshing,
                       ),
                     ),
                   ),
@@ -356,51 +312,92 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
   }
 }
 
-class _PulseFrequencyWavePainter extends CustomPainter {
-  const _PulseFrequencyWavePainter({
+class _VinylIndicator extends StatelessWidget {
+  const _VinylIndicator({
     required this.progress,
-    required this.phase,
-    required this.loading,
-    required this.color,
+    required this.rotation,
+    required this.spinning,
   });
 
   final double progress;
-  final double phase;
-  final bool loading;
-  final Color color;
+  final double rotation;
+  final bool spinning;
 
   @override
+  Widget build(BuildContext context) {
+    final size = 68.0 + progress * 10;
+    return Transform.scale(
+      scale: .72 + progress * .28,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Transform.rotate(
+              angle: spinning ? rotation : progress * math.pi * .7,
+              child: CustomPaint(painter: _VinylPainter()),
+            ),
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withValues(alpha: .22),
+                      Colors.transparent,
+                      Colors.white.withValues(alpha: .04),
+                    ],
+                    stops: const [0, .43, 1],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VinylPainter extends CustomPainter {
+  @override
   void paint(Canvas canvas, Size size) {
-    final amplitude = loading
-        ? 3.5 + math.sin(phase * .35) * .35
-        : progress.clamp(0.0, 1.0).toDouble() * 4.6;
-    final path = Path();
-    for (var step = 0; step <= 36; step++) {
-      final x = size.width * step / 36;
-      final y =
-          size.height / 2 +
-          math.sin((x / size.width * math.pi * 4) + (loading ? phase : 0)) *
-              amplitude;
-      if (step == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2;
+    canvas.drawCircle(center, radius, Paint()..color = const Color(0xFF1C1917));
+    for (final fraction in [.72, .77, .82, .87, .92, .97]) {
+      canvas.drawCircle(
+        center,
+        radius * fraction,
+        Paint()
+          ..color = const Color(0xFF625B56).withValues(alpha: .42)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .55,
+      );
     }
-    canvas.drawPath(
-      path,
+    canvas.drawCircle(
+      center,
+      radius * .37,
+      Paint()..color = const Color(0xFFC52E3E),
+    );
+    canvas.drawCircle(
+      center,
+      radius * .31,
       Paint()
-        ..color = color
+        ..color = const Color(0xFFF3EAE3)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..strokeCap = StrokeCap.round,
+        ..strokeWidth = 1,
+    );
+    canvas.drawCircle(
+      center,
+      radius * .055,
+      Paint()..color = const Color(0xFFF3EAE3),
     );
   }
 
   @override
-  bool shouldRepaint(covariant _PulseFrequencyWavePainter oldDelegate) =>
-      progress != oldDelegate.progress ||
-      phase != oldDelegate.phase ||
-      loading != oldDelegate.loading ||
-      color != oldDelegate.color;
+  bool shouldRepaint(covariant _VinylPainter oldDelegate) => false;
 }

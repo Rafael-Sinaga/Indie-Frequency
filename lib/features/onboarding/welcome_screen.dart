@@ -56,18 +56,19 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       }
       if (!mounted) return;
       if (login) {
-        context.push(RouteNames.login);
+        await context.push(RouteNames.login);
       } else {
         context.go(RouteNames.home);
       }
     } catch (_) {
       if (!mounted) return;
-      setState(() => _busy = false);
       AppFeedbackPopup.error(
         context,
         title: 'Gagal Menyimpan',
         message: 'Tidak dapat menyimpan pilihan saat ini.',
       );
+    } finally {
+      if (mounted && _busy) setState(() => _busy = false);
     }
   }
 
