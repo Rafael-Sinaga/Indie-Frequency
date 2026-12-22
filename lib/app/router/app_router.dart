@@ -11,6 +11,7 @@ import '../../features/discover/artist_detail_screen.dart';
 import '../../features/discover/curated_story_detail_screen.dart';
 import '../../features/discover/data/discover_people_data.dart';
 import '../../features/discover/public_user_profile_screen.dart';
+import '../../core/services/taste_recommendation_service.dart';
 import '../../features/concerts/screens/concert_screen.dart';
 import '../../features/concerts/screens/demo_checkout_screen.dart';
 import '../../features/concerts/screens/ticket_detail_screen.dart';
@@ -124,9 +125,11 @@ final appRouter = GoRouter(
                   pageBuilder: (context, state) {
                     final extra = state.extra as Map<String, dynamic>?;
                     final person = extra?['person'] as DiscoverPerson?;
+                    final userId = state.uri.queryParameters['userId'];
                     return AppMotion.page(
                       key: state.pageKey,
-                      child: person == null
+                      child:
+                          person == null && (userId == null || userId.isEmpty)
                           ? const Scaffold(
                               body: Center(
                                 child: CatalogEmptyState(
@@ -135,7 +138,15 @@ final appRouter = GoRouter(
                               ),
                             )
                           : PublicUserProfileScreen(
-                              person: person,
+                              person:
+                                  person ??
+                                  DiscoverPerson(
+                                    profile: UserTasteProfile(
+                                      id: userId!,
+                                      displayName: 'Pendengar Indie',
+                                      username: '@$userId',
+                                    ),
+                                  ),
                               initialFollowed:
                                   (extra?['followed'] as bool?) ?? false,
                               onFollowChanged:

@@ -97,6 +97,7 @@ class InAppAudioPlayerService extends ChangeNotifier {
       _backend.positions.listen((value) {
         if (isPlaying &&
             _sourceDuration > Duration.zero &&
+            _sourceDuration > Duration.zero &&
             _sourceDuration - value <= const Duration(milliseconds: 1200) &&
             !_isFadingOut) {
           _isFadingOut = true;
@@ -247,6 +248,7 @@ class InAppAudioPlayerService extends ChangeNotifier {
       step++;
       _setVolume(initial + (target - initial) * step / steps);
       if (step >= steps) {
+        _setVolume(target);
         timer.cancel();
         _fadeTimer = null;
       }
@@ -276,11 +278,15 @@ class InAppAudioPlayerService extends ChangeNotifier {
         return;
       }
       await _backend.stop().timeout(const Duration(seconds: 2));
+      _cancelFade();
+      _isFadingOut = false;
+      _setVolume(0);
       await _backend.play(freshUrl, mimeType: _mimeTypeForUrl(freshUrl));
       if (generation != _requestGeneration) return;
       if (_previewStartOffset > Duration.zero)
         await _backend.seek(_previewStartOffset);
       isLoading = false;
+      _fadeVolume(1);
       isPlaying = true;
       _sourceAttemptInProgress = false;
       _startClock();
@@ -362,6 +368,8 @@ class InAppAudioPlayerService extends ChangeNotifier {
     notifyListeners();
     try {
       await _backend.pause();
+      await _backend.setVolume(1);
+      _volume = 1;
       if (_previewStartOffset > Duration.zero)
         await _backend.seek(_previewStartOffset);
     } catch (_) {}
@@ -373,6 +381,7 @@ class InAppAudioPlayerService extends ChangeNotifier {
     try {
       if (isPlaying) {
         _cancelFade();
+        _isFadingOut = false;
         await _backend.pause();
         isPlaying = false;
         _stopClock();
@@ -427,6 +436,8 @@ class InAppAudioPlayerService extends ChangeNotifier {
     _stopClock();
     try {
       await _backend.stop();
+      await _backend.setVolume(1);
+      _volume = 1;
     } catch (_) {}
     currentTrack = null;
     activeTrackNotifier.value = null;
@@ -446,6 +457,9 @@ class InAppAudioPlayerService extends ChangeNotifier {
   }
 
   void _handleError(Object error) {
+    _cancelFade();
+    unawaited(_backend.setVolume(1).catchError((_) {}));
+    _volume = 1;
     _setError(
       error is String
           ? error

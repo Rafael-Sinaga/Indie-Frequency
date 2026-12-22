@@ -1357,6 +1357,29 @@ class _CreateStorySheetState extends State<CreateStorySheet> {
   );
 
   Future<void> _pick(ImageSource source) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.homeSurface,
+        title: const Text('Akses untuk Cerita'),
+        content: Text(
+          source == ImageSource.camera
+              ? 'Buat Cerita memerlukan akses ke Kamera untuk mengambil foto.'
+              : 'Buat Cerita memerlukan akses ke Galeri Foto untuk memilih gambar.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Lanjutkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     try {
       if (source == ImageSource.camera && !kIsWeb) {
         final status = await Permission.camera.request();
@@ -2022,7 +2045,9 @@ class CommunityVinylMusicPostCard extends StatelessWidget {
         artist: attachment.subtitle,
         album: attachment.meta,
         artworkUrl: attachment.coverAsset,
-        audioUrl: attachment.audioUrl ?? '',
+        audioUrl: attachment.audioUrl?.trim().isNotEmpty == true
+            ? attachment.audioUrl!.trim()
+            : '',
       ),
       trailing: ValueListenableBuilder<List<Map<String, dynamic>>>(
         valueListenable: LocalProfileStore.savedCommunityMusicPosts,
