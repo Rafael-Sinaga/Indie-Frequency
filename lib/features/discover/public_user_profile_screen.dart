@@ -36,6 +36,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   late Future<List<CommunityPost>> _userPosts = IndieCommunityService.instance
       .fetchPosts(ownerId: widget.person.id);
   bool _followLoading = false;
+  bool _followStatusLoading = true;
 
   @override
   void initState() {
@@ -45,11 +46,18 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
 
   Future<void> _hydrateFollowing() async {
     final userId = IndieCommunityService.instance.currentUserId;
-    if (userId == null) return;
+    if (userId == null) {
+      if (mounted) setState(() => _followStatusLoading = false);
+      return;
+    }
     final ids = await IndieCommunityService.instance.fetchFollowingUserIds(
       userId,
     );
-    if (mounted) setState(() => _followed = ids.contains(widget.person.id));
+    if (mounted)
+      setState(() {
+        _followed = ids.contains(widget.person.id);
+        _followStatusLoading = false;
+      });
   }
 
   Future<UserFollowCounts> _loadFollowCounts() =>
@@ -198,7 +206,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: _followLoading ? null : _toggleFollow,
+                    onPressed: _followLoading || _followStatusLoading
+                        ? null
+                        : _toggleFollow,
                     style: FilledButton.styleFrom(
                       backgroundColor: _followed
                           ? AppColors.homeSurface
@@ -213,8 +223,19 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
-                    icon: Icon(_followed ? Icons.check : Icons.add, size: 18),
-                    label: Text(_followed ? 'Mengikuti' : 'Ikuti'),
+                    icon: _followStatusLoading
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(_followed ? Icons.check : Icons.add, size: 18),
+                    label: Text(
+                      _followStatusLoading
+                          ? 'Memuat'
+                          : _followed
+                          ? 'Mengikuti'
+                          : 'Ikuti',
+                    ),
                   ),
                 ),
               ],
@@ -254,26 +275,22 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               subtitle: 'Kecocokan selera belum tersedia untuk profil ini.',
             ),
           const SizedBox(height: 20),
-          Text(
-            'GENRE FAVORIT',
-            style: GoogleFonts.oswald(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.homePrimaryText,
-            ),
+          _ProfileSection(
+            title: 'GENRE FAVORIT',
+            child: person.genres.isEmpty
+                ? const CatalogEmptyState(
+                    title: 'Preferensi Musik Belum Tersedia',
+                  )
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final genre in person.genres)
+                        Chip(label: Text(genre)),
+                    ],
+                  ),
           ),
-          const SizedBox(height: 10),
-          if (person.genres.isEmpty)
-            const CatalogEmptyState(title: 'Preferensi Musik Belum Tersedia')
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final genre in person.genres) Chip(label: Text(genre)),
-              ],
-            ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           _ProfileDataSection(
             title: 'POSTINGAN / AKTIVITAS MUSIK',
             future: _userPosts,
@@ -307,45 +324,65 @@ class _ProfileDataSection<T> extends StatelessWidget {
   final String empty;
   final List<String> Function(T) labels;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        title,
-        style: GoogleFonts.oswald(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AppColors.homePrimaryText,
-        ),
-      ),
-      const SizedBox(height: 8),
-      FutureBuilder<T>(
-        future: future,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) return const SizedBox(height: 8);
-          final items = labels(
-            snapshot.data as T,
-          ).where((value) => value.trim().isNotEmpty).toList();
-          return items.isEmpty
-              ? CatalogEmptyState(title: empty)
-              : Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: items
-                      .map(
-                        (value) => Chip(
-                          label: Text(
-                            value,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+  Widget build(BuildContext context) => _ProfileSection(
+    title: title,
+    child: FutureBuilder<T>(
+      future: future,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox(height: 8);
+        final items = labels(
+          snapshot.data as T,
+        ).where((value) => value.trim().isNotEmpty).toList();
+        return items.isEmpty
+            ? CatalogEmptyState(title: empty)
+            : Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: items
+                    .map(
+                      (value) => Chip(
+                        label: Text(
+                          value,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      )
-                      .toList(),
-                );
-        },
-      ),
-    ],
+                      ),
+                    )
+                    .toList(),
+              );
+      },
+    ),
+  );
+}
+
+class _ProfileSection extends StatelessWidget {
+  const _ProfileSection({required this.title, required this.child});
+  final String title;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AppColors.homeSurface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.homeBorder),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: GoogleFonts.oswald(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.homePrimaryText,
+          ),
+        ),
+        const SizedBox(height: 10),
+        child,
+      ],
+    ),
   );
 }
 

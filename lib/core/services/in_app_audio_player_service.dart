@@ -132,6 +132,7 @@ class InAppAudioPlayerService extends ChangeNotifier {
   Timer? _fadeTimer;
   double _volume = 1;
   bool _isFadingOut = false;
+  bool _previewCompleted = false;
   bool _disposed = false;
   int _requestGeneration = 0;
   int _retryAttemptGeneration = -1;
@@ -162,12 +163,18 @@ class InAppAudioPlayerService extends ChangeNotifier {
   Future<void> playTrack(TrackItem track) async {
     _cancelFade();
     _isFadingOut = false;
+    _previewCompleted = false;
     _setVolume(0);
     final generation = ++_requestGeneration;
     _stopClock();
     _previewElapsed = Duration.zero;
     try {
       await _backend.stop().timeout(const Duration(seconds: 2));
+    } catch (_) {}
+    try {
+      await _backend.setVolume(1);
+      _volume = 1;
+      await _backend.setVolume(0);
     } catch (_) {}
     if (generation != _requestGeneration) return;
     currentTrack = track;
@@ -362,12 +369,14 @@ class InAppAudioPlayerService extends ChangeNotifier {
   Future<void> _finishPreview() async {
     if (!isPlaying) return;
     isPlaying = false;
+    _previewCompleted = true;
     _stopClock();
     position = Duration.zero;
     _previewElapsed = Duration.zero;
     notifyListeners();
     try {
       await _backend.pause();
+      await _backend.stop();
       await _backend.setVolume(1);
       _volume = 1;
       if (_previewStartOffset > Duration.zero)
@@ -388,6 +397,11 @@ class InAppAudioPlayerService extends ChangeNotifier {
       } else {
         _cancelFade();
         _isFadingOut = false;
+        if (_previewCompleted) {
+          final track = currentTrack!;
+          await playTrack(track);
+          return;
+        }
         _setVolume(0);
         if (position == Duration.zero &&
             _previewElapsed >= maxPreviewDuration) {

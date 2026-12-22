@@ -257,6 +257,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     visibleArtistNames.contains(artist.name.toLowerCase()),
               )
               .toList(growable: false);
+    if (visibleArtists.isEmpty && tracks.isEmpty && !_catalog.isEmpty) {
+      return _catalog;
+    }
     return IndieCatalogSnapshot(artists: visibleArtists, tracks: tracks);
   }
 

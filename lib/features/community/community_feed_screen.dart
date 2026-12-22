@@ -111,6 +111,19 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
     await LocalProfileStore().loadSavedCommunityMusicPosts();
     await LocalProfileStore().loadFollowedCommunityPeople();
+    final userId = SupabaseService.currentUser?.id;
+    if (userId != null) {
+      final followedIds = await IndieCommunityService.instance
+          .fetchFollowingUserIds(userId);
+      final profiles = await IndieCommunityService.instance.fetchProfiles();
+      final followedNames = profiles
+          .where((item) => followedIds.contains(item.id))
+          .map((item) => item.username.toLowerCase())
+          .toList(growable: false);
+      LocalProfileStore.followedCommunityPeople.value = List.unmodifiable(
+        followedNames,
+      );
+    }
     if (!mounted) return;
     setState(() {
       _currentUserId = SupabaseService.currentUser?.id ?? 'guest-session';
@@ -659,6 +672,19 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
 
   Future<void> _setSuggestedFollow(String username, bool followed) async {
     if (!requireAuthPrompt(context)) return;
+    final saved = await IndieCommunityService.instance.setFollowingByUsername(
+      username,
+      followed: followed,
+    );
+    if (!saved) {
+      if (mounted)
+        AppFeedbackPopup.error(
+          context,
+          title: 'Gagal menyimpan',
+          message: 'Status mengikuti tidak dapat diperbarui.',
+        );
+      return;
+    }
     if (!mounted) return;
     final handle = username.startsWith('@') ? username : '@$username';
     AppFeedbackPopup.info(
