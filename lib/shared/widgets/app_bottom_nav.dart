@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -68,27 +66,24 @@ class AppBottomNav extends StatelessWidget {
                     const InAppMiniPlayerBar(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: BackdropFilter(
-                          filter: ui.ImageFilter.blur(sigmaX: 9, sigmaY: 9),
-                          child: Container(
-                            height: 66,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            decoration: AppDecorations.glossyCard(
-                              radius: 999,
-                              elevated: true,
-                            ).copyWith(gradient: AppDecorations.frostedPearl),
-                            child: Row(
-                              children: [
-                                for (
-                                  var index = 0;
-                                  index < _items.length;
-                                  index++
-                                )
-                                  Expanded(child: _destination(index)),
-                              ],
-                            ),
+                      child: Container(
+                        height: 66,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        decoration: AppDecorations.glossyCard(
+                          radius: 999,
+                          elevated: true,
+                        ).copyWith(gradient: AppDecorations.frostedPearl),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: Row(
+                            children: [
+                              for (
+                                var index = 0;
+                                index < _items.length;
+                                index++
+                              )
+                                Expanded(child: _destination(index)),
+                            ],
                           ),
                         ),
                       ),

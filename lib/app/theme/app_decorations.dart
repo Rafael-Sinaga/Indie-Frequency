@@ -1,14 +1,8 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
 abstract final class AppDecorations {
-  static const warmCanvas = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0xFFFFFCF8), AppColors.background],
-  );
-
   static const pearlSurface = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -85,3 +79,4 @@ abstract final class AppDecorations {
     );
   }
 }
+

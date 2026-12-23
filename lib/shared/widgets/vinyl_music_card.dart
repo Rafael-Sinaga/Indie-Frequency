@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/services/in_app_audio_player_service.dart';
+import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_decorations.dart';
 
 class VinylMusicCard extends StatefulWidget {
@@ -82,27 +83,24 @@ class _VinylMusicCardState extends State<VinylMusicCard>
                 ],
               ),
             ),
-            DecoratedBox(
-              decoration: AppDecorations.metallicButton(),
-              child: IconButton.filled(
-                key: ValueKey('vinyl-play-${widget.track.id}'),
-                tooltip: playing ? 'Jeda pratinjau' : 'Putar pratinjau',
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  foregroundColor: Colors.white,
-                  minimumSize: widget.compact ? const Size(40, 40) : null,
-                  padding: widget.compact ? EdgeInsets.zero : null,
-                ),
-                onPressed: () {
-                  if (player.currentTrack?.id == widget.track.id) {
-                    player.togglePlayPause();
-                  } else {
-                    player.playTrack(widget.track);
-                  }
-                },
-                icon: Icon(
-                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                ),
+            IconButton.filled(
+              key: ValueKey('vinyl-play-${widget.track.id}'),
+              tooltip: playing ? 'Jeda pratinjau' : 'Putar pratinjau',
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.red600,
+                foregroundColor: Colors.white,
+                minimumSize: widget.compact ? const Size(40, 40) : null,
+                padding: widget.compact ? EdgeInsets.zero : null,
+              ),
+              onPressed: () {
+                if (player.currentTrack?.id == widget.track.id) {
+                  player.togglePlayPause();
+                } else {
+                  player.playTrack(widget.track);
+                }
+              },
+              icon: Icon(
+                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
               ),
             ),
             if (widget.trailing != null) widget.trailing!,

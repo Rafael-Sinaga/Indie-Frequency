@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
-import '../../app/theme/app_decorations.dart';
 import '../../app/theme/app_radii.dart';
 import '../../app/theme/app_spacing.dart';
+import '../../app/theme/app_decorations.dart';
 
 class AppSurfaceCard extends StatelessWidget {
   const AppSurfaceCard({
@@ -12,17 +12,24 @@ class AppSurfaceCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppSpacing.md),
     this.elevated = false,
     this.radius = AppRadii.large,
+    this.border = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final bool elevated;
   final double radius;
+  final bool border;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: padding,
-    decoration: AppDecorations.glossyCard(radius: radius, elevated: elevated),
+    decoration: AppDecorations.glossyCard(radius: radius, elevated: elevated)
+        .copyWith(
+          border: border
+              ? Border.all(color: AppColors.border)
+              : AppDecorations.glossyCard(radius: radius).border,
+        ),
     child: child,
   );
 }

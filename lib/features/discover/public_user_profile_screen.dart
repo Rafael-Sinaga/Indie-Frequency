@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -154,7 +154,17 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: AppDecorations.glossyCard(radius: 20),
+              decoration: BoxDecoration(
+                color: AppColors.homeSurface,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.homePrimaryText.withValues(alpha: .045),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -265,9 +275,10 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             if (person.match != null)
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: AppDecorations.glossyCard(
-                  radius: 12,
-                  elevated: false,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFDF9),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.homeBorder),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -408,7 +419,7 @@ class _ProfileSection extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(16),
-    decoration: AppDecorations.glossyCard(radius: 16, elevated: false),
+    decoration: AppDecorations.glossyCard(radius: 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -435,3 +446,5 @@ class _ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) =>
       ProfileAvatar(size: 60, displayName: name, avatarUrl: url);
 }
+
+

@@ -11,7 +11,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../app/router/router_names.dart';
 import '../../app/motion/app_motion.dart';
 import '../../app/theme/app_colors.dart';
-import '../../app/theme/app_decorations.dart';
 import '../../app/theme/app_radii.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../core/auth/auth_gate.dart';
@@ -274,44 +273,41 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.homeBackground,
-    body: DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppDecorations.warmCanvas),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            _buildHeader(),
-            if (_searching) _inlineSearch(),
-            Expanded(
-              child: EditorialRefreshWrapper(
-                onRefresh: _handleRefresh,
-                child: ValueListenableBuilder<TrackItem?>(
-                  valueListenable:
-                      InAppAudioPlayerService.instance.activeTrackNotifier,
-                  builder: (context, activeTrack, _) => ListView(
-                    key: ValueKey(
-                      _searching
-                          ? 'community-search-results'
-                          : 'community-feed-scroll',
-                    ),
-                    physics: const AlwaysScrollableScrollPhysics(
-                      parent: BouncingScrollPhysics(),
-                    ),
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      12,
-                      20,
-                      MediaQuery.of(context).padding.bottom +
-                          96 +
-                          (activeTrack == null ? 0 : 96),
-                    ),
-                    children: _searching ? _searchChildren() : _feedChildren(),
+    body: SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          _buildHeader(),
+          if (_searching) _inlineSearch(),
+          Expanded(
+            child: EditorialRefreshWrapper(
+              onRefresh: _handleRefresh,
+              child: ValueListenableBuilder<TrackItem?>(
+                valueListenable:
+                    InAppAudioPlayerService.instance.activeTrackNotifier,
+                builder: (context, activeTrack, _) => ListView(
+                  key: ValueKey(
+                    _searching
+                        ? 'community-search-results'
+                        : 'community-feed-scroll',
                   ),
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    12,
+                    20,
+                    MediaQuery.of(context).padding.bottom +
+                        96 +
+                        (activeTrack == null ? 0 : 96),
+                  ),
+                  children: _searching ? _searchChildren() : _feedChildren(),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );

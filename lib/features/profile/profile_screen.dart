@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -179,7 +179,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.all(18),
-                    decoration: AppDecorations.glossyCard(radius: 20).copyWith(
+                    decoration: BoxDecoration(
+                      color: AppColors.homeSurface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.homeBorder),
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -227,7 +230,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     SupabaseService.currentUser != null
                                         ? 'Profil tersinkron dengan akunmu.'
                                         : LocalProfileStore.isGuestSessionActive
-                                        ? 'Mode tamu · tersimpan di perangkat ini.'
+                                        ? 'Mode tamu Â· tersimpan di perangkat ini.'
                                         : 'Profil lokal di perangkat ini.',
                                     style: _eyebrow(),
                                   ),
@@ -877,7 +880,7 @@ class _ProfileBookedConcertCard extends StatelessWidget {
     final month = _months[dt.month - 1];
     final hour = dt.hour.toString().padLeft(2, '0');
     final minute = dt.minute.toString().padLeft(2, '0');
-    return '$day $month ${dt.year} · $hour.$minute';
+    return '$day $month ${dt.year} Â· $hour.$minute';
   }
 
   @override
@@ -1073,7 +1076,7 @@ class _SavedCommunityPostTile extends StatelessWidget {
           final topLine = [
             if (artistOrSubtitle.isNotEmpty) artistOrSubtitle,
             if (sharedByHandle.isNotEmpty) sharedByHandle,
-          ].join(' • ');
+          ].join(' â€¢ ');
           final subtitleText = [
             if (topLine.isNotEmpty) topLine,
             if (meta.isNotEmpty) meta,
@@ -1142,7 +1145,7 @@ class _SavedCommunityPostTile extends StatelessWidget {
                     Text(_textValue('title'), style: _display(24)),
                     const SizedBox(height: 4),
                     Text(
-                      '${_textValue('subtitle')} • ${_textValue('sharedByHandle')}',
+                      '${_textValue('subtitle')} â€¢ ${_textValue('sharedByHandle')}',
                       style: _body(12, AppColors.homeSecondaryText),
                     ),
                     const SizedBox(height: 10),
@@ -2103,7 +2106,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
                           ),
                         ),
                         subtitle: Text(
-                          '${booking.bookingMode} · ${booking.quantity} tiket\nKursi: ${booking.seatCodes.join(', ')}\nQR Bundle tidak dapat dipisah · ${formatRupiah(booking.total)} · Belum terverifikasi',
+                          '${booking.bookingMode} Â· ${booking.quantity} tiket\nKursi: ${booking.seatCodes.join(', ')}\nQR Bundle tidak dapat dipisah Â· ${formatRupiah(booking.total)} Â· Belum terverifikasi',
                           style: _body(11, AppColors.homeSecondaryText),
                         ),
                         isThreeLine: true,
@@ -2214,7 +2217,7 @@ class _SavedCollectionsScreenState extends State<SavedCollectionsScreen> {
                         ),
                       ),
                       subtitle: Text(
-                        '${collection.owner} · ${collection.genre} · ${collection.itemCount} pilihan',
+                        '${collection.owner} Â· ${collection.genre} Â· ${collection.itemCount} pilihan',
                         style: _body(11, AppColors.homeSecondaryText),
                       ),
                       trailing: IconButton(
@@ -2393,11 +2396,7 @@ AppBar _profileAppBar(BuildContext context, String title, {Widget? action}) =>
         ),
       ),
     );
-BoxDecoration _panel() => BoxDecoration(
-  color: AppColors.homeSurface,
-  borderRadius: BorderRadius.circular(20),
-  border: Border.all(color: AppColors.homeBorder),
-);
+BoxDecoration _panel() => AppDecorations.glossyCard(radius: 20);
 BoxDecoration _profileSectionPanel() => AppDecorations.glossyCard(radius: 20);
 
 InputDecoration _profileSearchDecoration(String hint, IconData icon) =>
@@ -2563,7 +2562,7 @@ class _ArtistSearchResultTile extends StatelessWidget {
         [
           artist.genre,
           artist.location,
-        ].where((part) => part?.trim().isNotEmpty ?? false).join(' · '),
+        ].where((part) => part?.trim().isNotEmpty ?? false).join(' Â· '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: _body(10, AppColors.homeSecondaryText),
@@ -2618,3 +2617,5 @@ String _artistInitials(String name) => name
 
 TextStyle _eyebrow() =>
     _body(10, AppColors.homeAccent, weight: FontWeight.w700);
+
+
