@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/motion/app_motion.dart';
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_decorations.dart';
 import '../../core/auth/auth_gate.dart';
 import '../../core/services/indie_catalog_api_service.dart';
 import '../../core/services/indie_community_service.dart';
@@ -178,10 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppColors.homeSurface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.homeBorder),
+                    decoration: AppDecorations.glossyCard(radius: 20).copyWith(
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -2400,11 +2398,7 @@ BoxDecoration _panel() => BoxDecoration(
   borderRadius: BorderRadius.circular(20),
   border: Border.all(color: AppColors.homeBorder),
 );
-BoxDecoration _profileSectionPanel() => BoxDecoration(
-  color: AppColors.homeSurface,
-  borderRadius: BorderRadius.circular(20),
-  border: Border.all(color: AppColors.homeBorder.withValues(alpha: .7)),
-);
+BoxDecoration _profileSectionPanel() => AppDecorations.glossyCard(radius: 20);
 
 InputDecoration _profileSearchDecoration(String hint, IconData icon) =>
     InputDecoration(

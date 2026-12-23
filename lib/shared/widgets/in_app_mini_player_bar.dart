@@ -3,8 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/auth/auth_gate.dart';
 import '../../core/services/in_app_audio_player_service.dart';
+import '../../app/theme/app_decorations.dart';
 import '../../app/router/router_names.dart';
+import '../../features/profile/data/local_profile_store.dart';
 import 'app_feedback_popup.dart';
 
 class InAppMiniPlayerBar extends StatefulWidget {
@@ -17,10 +20,8 @@ class InAppMiniPlayerBar extends StatefulWidget {
 class _InAppMiniPlayerBarState extends State<InAppMiniPlayerBar> {
   String? _lastFeedbackError;
 
-  static const _surface = Color(0xFFFFFDF9);
   static const _ink = Color(0xFF181615);
   static const _red = Color(0xFFC42537);
-  static const _hairline = Color(0x26181615);
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -44,18 +45,7 @@ class _InAppMiniPlayerBarState extends State<InAppMiniPlayerBar> {
         Container(
           key: const ValueKey('mini-player-visible'),
           margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          decoration: BoxDecoration(
-            color: _surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: _hairline, width: 1),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x1F181615),
-                blurRadius: 18,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
+          decoration: AppDecorations.glossyCard(radius: 18),
           clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 9, 8, 5),
@@ -166,28 +156,50 @@ class _InAppMiniPlayerBarState extends State<InAppMiniPlayerBar> {
                         ),
                       ),
                     ),
-                    IconButton(
-                      key: const ValueKey('mini-player-toggle'),
-                      tooltip: player.isPlaying ? 'Jeda' : 'Putar',
-                      onPressed: player.isLoading
-                          ? null
-                          : player.togglePlayPause,
-                      color: _red,
-                      icon: Icon(
-                        player.isLoading
-                            ? Icons.hourglass_top_rounded
-                            : player.isPlaying
-                            ? Icons.pause_circle_filled_rounded
-                            : Icons.play_circle_fill_rounded,
-                        size: 29,
-                      ),
-                    ),
-                    IconButton(
-                      key: const ValueKey('mini-player-close'),
-                      tooltip: 'Tutup pemutar',
-                      onPressed: player.stopAndClose,
-                      color: _ink,
-                      icon: const Icon(Icons.close_rounded),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _PreferenceActions(track: track),
+                        DecoratedBox(
+                          decoration: AppDecorations.metallicButton(),
+                          child: IconButton(
+                            key: const ValueKey('mini-player-toggle'),
+                            tooltip: player.isPlaying ? 'Jeda' : 'Putar',
+                            onPressed: player.isLoading
+                                ? null
+                                : player.togglePlayPause,
+                            color: Colors.white,
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              foregroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
+                              minimumSize: const Size(32, 32),
+                              padding: EdgeInsets.zero,
+                            ),
+                            icon: Icon(
+                              player.isLoading
+                                  ? Icons.hourglass_top_rounded
+                                  : player.isPlaying
+                                  ? Icons.pause_circle_filled_rounded
+                                  : Icons.play_circle_fill_rounded,
+                              size: 26,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('mini-player-close'),
+                          tooltip: 'Tutup pemutar',
+                          onPressed: player.stopAndClose,
+                          color: _ink,
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 30,
+                            height: 30,
+                          ),
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(Icons.close_rounded, size: 19),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -378,6 +390,77 @@ class _MiniPlayerEqualizerState extends State<_MiniPlayerEqualizer>
         ),
       ),
     ),
+  );
+}
+
+class _PreferenceActions extends StatefulWidget {
+  const _PreferenceActions({required this.track});
+  final TrackItem track;
+
+  @override
+  State<_PreferenceActions> createState() => _PreferenceActionsState();
+}
+
+class _PreferenceActionsState extends State<_PreferenceActions> {
+  @override
+  void initState() {
+    super.initState();
+    LocalProfileStore().loadSavedCommunityMusicPosts();
+  }
+
+  Future<void> _setPreference({bool? liked, bool? saved}) async {
+    if (!requireAuthPrompt(context)) return;
+    await LocalProfileStore().setCatalogTrackPreference(
+      widget.track,
+      liked: liked,
+      saved: saved,
+    );
+  }
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => ValueListenableBuilder<List<Map<String, dynamic>>>(
+    valueListenable: LocalProfileStore.savedCommunityMusicPosts,
+    builder: (context, records, _) {
+      final postId = 'catalog:${widget.track.id}';
+      final record = records
+          .where((entry) => entry['postId'] == postId)
+          .firstOrNull;
+      final liked = record?['isLiked'] == true;
+      final saved = record?['isSaved'] == true;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: const ValueKey('mini-player-like'),
+            tooltip: liked ? 'Batalkan suka' : 'Sukai lagu',
+            onPressed: () => _setPreference(liked: !liked),
+            color: liked ? const Color(0xFFC42537) : const Color(0xFF181615),
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              size: 18,
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('mini-player-save'),
+            tooltip: saved ? 'Hapus dari koleksi' : 'Simpan ke koleksi',
+            onPressed: () => _setPreference(saved: !saved),
+            color: saved ? const Color(0xFFC42537) : const Color(0xFF181615),
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              size: 18,
+            ),
+          ),
+        ],
+      );
+    },
   );
 }
 

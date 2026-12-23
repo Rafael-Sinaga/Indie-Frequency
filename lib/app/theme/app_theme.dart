@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_decorations.dart';
 import 'app_radii.dart';
 import 'app_typography.dart';
 
@@ -72,15 +73,15 @@ abstract final class AppTheme {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.primary,
+        backgroundColor: Colors.transparent,
         foregroundColor: const Color(0xFFFFFAF6),
-        disabledBackgroundColor: AppColors.elevated,
+        disabledBackgroundColor: Colors.transparent,
         disabledForegroundColor: AppColors.disabledText,
         minimumSize: const Size(48, 48),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.full),
         ),
-      ),
+      ).copyWith(backgroundBuilder: AppDecorations.filledButtonBackground),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(

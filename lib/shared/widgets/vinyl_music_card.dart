@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/services/in_app_audio_player_service.dart';
-import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_decorations.dart';
 
 class VinylMusicCard extends StatefulWidget {
   const VinylMusicCard({
@@ -48,17 +48,7 @@ class _VinylMusicCardState extends State<VinylMusicCard>
       return Container(
         key: ValueKey('vinyl-music-card-${widget.track.id}'),
         padding: EdgeInsets.all(widget.compact ? 12 : 16),
-        decoration: BoxDecoration(
-          color: AppColors.homeBackground,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.homePrimaryText.withValues(alpha: .07),
-              blurRadius: 16,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
+        decoration: AppDecorations.glossyCard(radius: 20),
         child: Row(
           children: [
             RotationTransition(
@@ -92,24 +82,27 @@ class _VinylMusicCardState extends State<VinylMusicCard>
                 ],
               ),
             ),
-            IconButton.filled(
-              key: ValueKey('vinyl-play-${widget.track.id}'),
-              tooltip: playing ? 'Jeda pratinjau' : 'Putar pratinjau',
-              style: IconButton.styleFrom(
-                backgroundColor: AppColors.homeAccent,
-                foregroundColor: AppColors.homeBackground,
-                minimumSize: widget.compact ? const Size(40, 40) : null,
-                padding: widget.compact ? EdgeInsets.zero : null,
-              ),
-              onPressed: () {
-                if (player.currentTrack?.id == widget.track.id) {
-                  player.togglePlayPause();
-                } else {
-                  player.playTrack(widget.track);
-                }
-              },
-              icon: Icon(
-                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            DecoratedBox(
+              decoration: AppDecorations.metallicButton(),
+              child: IconButton.filled(
+                key: ValueKey('vinyl-play-${widget.track.id}'),
+                tooltip: playing ? 'Jeda pratinjau' : 'Putar pratinjau',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  foregroundColor: Colors.white,
+                  minimumSize: widget.compact ? const Size(40, 40) : null,
+                  padding: widget.compact ? EdgeInsets.zero : null,
+                ),
+                onPressed: () {
+                  if (player.currentTrack?.id == widget.track.id) {
+                    player.togglePlayPause();
+                  } else {
+                    player.playTrack(widget.track);
+                  }
+                },
+                icon: Icon(
+                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                ),
               ),
             ),
             if (widget.trailing != null) widget.trailing!,

@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../app/router/router_names.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_decorations.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/motion/app_motion.dart';
 import '../../../core/auth/auth_gate.dart';
@@ -415,27 +416,30 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
-      body: SafeArea(
-        bottom: false,
-        child: EditorialRefreshWrapper(
-          onRefresh: _handleRefresh,
-          child: ValueListenableBuilder<TrackItem?>(
-            valueListenable:
-                InAppAudioPlayerService.instance.activeTrackNotifier,
-            builder: (context, activeTrack, _) => ListView(
-              key: ValueKey('home-feed-$_refreshTick'),
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AppDecorations.warmCanvas),
+        child: SafeArea(
+          bottom: false,
+          child: EditorialRefreshWrapper(
+            onRefresh: _handleRefresh,
+            child: ValueListenableBuilder<TrackItem?>(
+              valueListenable:
+                  InAppAudioPlayerService.instance.activeTrackNotifier,
+              builder: (context, activeTrack, _) => ListView(
+                key: ValueKey('home-feed-$_refreshTick'),
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  24,
+                  20,
+                  MediaQuery.of(context).padding.bottom +
+                      96 +
+                      (activeTrack == null ? 0 : 96),
+                ),
+                children: homeContent,
               ),
-              padding: EdgeInsets.fromLTRB(
-                20,
-                24,
-                20,
-                MediaQuery.of(context).padding.bottom +
-                    96 +
-                    (activeTrack == null ? 0 : 96),
-              ),
-              children: homeContent,
             ),
           ),
         ),

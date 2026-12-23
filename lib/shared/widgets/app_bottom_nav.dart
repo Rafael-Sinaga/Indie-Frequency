@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../app/motion/app_motion.dart';
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_decorations.dart';
 import 'in_app_mini_player_bar.dart';
 
 class AppBottomNav extends StatelessWidget {
@@ -65,32 +68,27 @@ class AppBottomNav extends StatelessWidget {
                     const InAppMiniPlayerBar(),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                      child: Container(
-                        height: 66,
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x1817171D),
-                              blurRadius: 22,
-                              offset: Offset(0, 8),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: BackdropFilter(
+                          filter: ui.ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+                          child: Container(
+                            height: 66,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            decoration: AppDecorations.glossyCard(
+                              radius: 999,
+                              elevated: true,
+                            ).copyWith(gradient: AppDecorations.frostedPearl),
+                            child: Row(
+                              children: [
+                                for (
+                                  var index = 0;
+                                  index < _items.length;
+                                  index++
+                                )
+                                  Expanded(child: _destination(index)),
+                              ],
                             ),
-                          ],
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: Row(
-                            children: [
-                              for (
-                                var index = 0;
-                                index < _items.length;
-                                index++
-                              )
-                                Expanded(child: _destination(index)),
-                            ],
                           ),
                         ),
                       ),
