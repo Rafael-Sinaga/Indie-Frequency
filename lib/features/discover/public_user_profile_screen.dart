@@ -8,6 +8,7 @@ import '../../core/auth/auth_gate.dart';
 import '../../core/services/indie_community_service.dart';
 import '../../core/services/taste_recommendation_service.dart';
 import '../community/data/community_feed_data.dart';
+import '../profile/widgets/followed_artist_cards.dart';
 import '../../shared/widgets/app_feedback_popup.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
 import '../../shared/widgets/profile_avatar.dart';
@@ -309,81 +310,39 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                   ),
           ),
           const SizedBox(height: 14),
-          _ProfileDataSection(
-            title: 'POSTINGAN / AKTIVITAS MUSIK',
-            future: _userPosts,
-            empty: 'Belum ada aktivitas musik.',
-            labels: (posts) => posts
-                .map((post) => '${post.caption}\n${post.timestamp}')
-                .toList(),
-          ),
-          const SizedBox(height: 18),
           _ProfilePostsSection(future: _userPosts),
           const SizedBox(height: 18),
-          _ProfileDataSection(
-            title: 'ARTIS YANG DIIKUTI',
-            future: IndieCommunityService.instance.fetchProfile(
-              widget.person.id,
-            ),
-            empty: 'Belum ada artis yang diikuti.',
-            labels: (profile) => (profile?.followedArtists ?? const <String>[])
-                .map(
-                  (artist) => artist
-                      .trim()
-                      .split(RegExp(r'\s+'))
-                      .map(
-                        (word) => word.isEmpty
-                            ? word
-                            : '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}',
-                      )
-                      .join(' '),
-                )
-                .toList(),
-          ),
+          _FollowedArtistsSection(userId: widget.person.id),
         ],
       ),
     );
   }
 }
 
-class _ProfileDataSection<T> extends StatelessWidget {
-  const _ProfileDataSection({
-    required this.title,
-    required this.future,
-    required this.empty,
-    required this.labels,
-  });
-  final String title;
-  final Future<T> future;
-  final String empty;
-  final List<String> Function(T) labels;
+class _FollowedArtistsSection extends StatelessWidget {
+  const _FollowedArtistsSection({required this.userId});
+  final String userId;
+
   @override
   Widget build(BuildContext context) => _ProfileSection(
-    title: title,
-    child: FutureBuilder<T>(
-      future: future,
+    title: 'BAND/MUSISI YANG DIIKUTI',
+    child: FutureBuilder(
+      future: IndieCommunityService.instance.fetchProfile(userId),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) return const SizedBox(height: 8);
-        final items = labels(
-          snapshot.data as T,
-        ).where((value) => value.trim().isNotEmpty).toList();
-        return items.isEmpty
-            ? CatalogEmptyState(title: empty)
-            : Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: items
-                    .map(
-                      (value) => Chip(
-                        label: Text(
-                          value,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    )
-                    .toList(),
-              );
+        final seen = <String>{};
+        final artists = (snapshot.data?.followedArtists ?? const <String>[])
+            .map((name) => name.trim())
+            .where((name) => name.isNotEmpty && seen.add(name.toLowerCase()))
+            .toList(growable: false);
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox(height: 100);
+        }
+        if (artists.isEmpty) {
+          return const CatalogEmptyState(
+            title: 'Belum ada band/musisi yang diikuti.',
+          );
+        }
+        return FollowedArtistCards(artists: artists);
       },
     ),
   );

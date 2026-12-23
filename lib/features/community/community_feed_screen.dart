@@ -31,7 +31,6 @@ import '../../shared/widgets/vinyl_music_card.dart';
 import '../profile/data/local_profile_store.dart';
 import 'data/community_feed_data.dart';
 import '../discover/data/discover_people_data.dart';
-import '../discover/data/demo_artist_data.dart';
 import '../discover/widgets/shared_taste_badges.dart';
 import 'story_viewer_screen.dart';
 import 'widgets/community_reply_avatar.dart';
@@ -2099,7 +2098,6 @@ class CommunityVinylMusicPostCard extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 14),
     child: VinylMusicCard(
       compact: true,
-      artistImageUrl: DemoArtistData.find(attachment.subtitle)?.imageUrl,
       track: TrackItem(
         id: attachment.trackId ?? postId,
         title: attachment.title,
@@ -2117,6 +2115,8 @@ class CommunityVinylMusicPostCard extends StatelessWidget {
           return IconButton(
             key: ValueKey('community-save-post-$postId'),
             tooltip: saved ? 'Hapus dari Profil' : 'Simpan ke Profil',
+            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+            padding: EdgeInsets.zero,
             onPressed: onToggleSave,
             icon: Icon(
               saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,

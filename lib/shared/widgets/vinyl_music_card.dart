@@ -11,13 +11,11 @@ class VinylMusicCard extends StatefulWidget {
     required this.track,
     this.compact = false,
     this.trailing,
-    this.artistImageUrl,
   });
 
   final TrackItem track;
   final bool compact;
   final Widget? trailing;
-  final String? artistImageUrl;
 
   @override
   State<VinylMusicCard> createState() => _VinylMusicCardState();
@@ -63,28 +61,14 @@ class _VinylMusicCardState extends State<VinylMusicCard>
         ),
         child: Row(
           children: [
-            if (widget.compact &&
-                widget.artistImageUrl?.trim().isNotEmpty == true) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.network(
-                  widget.artistImageUrl!,
-                  width: 44,
-                  height: 52,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
             RotationTransition(
               turns: _rotation,
               child: _VinylDisc(
-                size: widget.compact ? 58 : 76,
+                size: widget.compact ? 68 : 76,
                 artworkUrl: widget.track.artworkUrl,
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: widget.compact ? 10 : 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,6 +98,8 @@ class _VinylMusicCardState extends State<VinylMusicCard>
               style: IconButton.styleFrom(
                 backgroundColor: AppColors.homeAccent,
                 foregroundColor: AppColors.homeBackground,
+                minimumSize: widget.compact ? const Size(40, 40) : null,
+                padding: widget.compact ? EdgeInsets.zero : null,
               ),
               onPressed: () {
                 if (player.currentTrack?.id == widget.track.id) {
@@ -173,8 +159,8 @@ class _VinylDisc extends StatelessWidget {
     child: Center(
       child: ClipOval(
         child: SizedBox(
-          width: size * .46,
-          height: size * .46,
+          width: size * .5,
+          height: size * .5,
           child: artworkUrl?.trim().isNotEmpty == true
               ? Image.network(
                   artworkUrl!,

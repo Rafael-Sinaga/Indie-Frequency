@@ -24,29 +24,35 @@ class ProfileAvatar extends StatelessWidget {
     final uri = Uri.tryParse(avatarUrl?.trim() ?? '');
     final image = bytes != null && bytes.isNotEmpty
         ? Image.memory(
+            key: ValueKey('profile-avatar-bytes-${identityHashCode(bytes)}'),
             bytes,
             width: size,
             height: size,
             fit: BoxFit.cover,
+            gaplessPlayback: true,
             errorBuilder: (_, _, _) => _fallback(),
           )
         : uri?.scheme == 'https' || uri?.scheme == 'http'
         ? Image.network(
+            key: ValueKey('profile-avatar-url-${avatarUrl!.trim()}'),
             avatarUrl!,
             width: size,
             height: size,
             fit: BoxFit.cover,
+            gaplessPlayback: true,
             errorBuilder: (_, _, _) => _fallback(),
           )
         : uri?.scheme == 'data'
         ? _dataImage(uri!)
         : _fallback();
 
-    return CircleAvatar(
-      radius: size / 2,
-      backgroundColor: const Color(0xFFF1EEE8),
-      child: ClipOval(
-        child: SizedBox(width: size, height: size, child: image),
+    return RepaintBoundary(
+      child: CircleAvatar(
+        radius: size / 2,
+        backgroundColor: const Color(0xFFF1EEE8),
+        child: ClipOval(
+          child: SizedBox(width: size, height: size, child: image),
+        ),
       ),
     );
   }
@@ -56,10 +62,12 @@ class ProfileAvatar extends StatelessWidget {
       final data = UriData.fromUri(uri);
       final bytes = data.contentAsBytes();
       return Image.memory(
+        key: ValueKey('profile-avatar-data-${uri.toString()}'),
         bytes,
         width: size,
         height: size,
         fit: BoxFit.cover,
+        gaplessPlayback: true,
         errorBuilder: (_, _, _) => _fallback(),
       );
     } on FormatException {

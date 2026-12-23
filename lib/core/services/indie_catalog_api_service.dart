@@ -394,9 +394,13 @@ class IndieCatalogApiService {
     final exact = snapshot.artists.where(
       (artist) => _key(artist.name) == _key(name),
     );
-    if (exact.isNotEmpty) return exact.first;
+    if (exact.any((artist) => artist.imageUrl?.trim().isNotEmpty == true)) {
+      return exact.firstWhere(
+        (artist) => artist.imageUrl?.trim().isNotEmpty == true,
+      );
+    }
 
-    final existing = DemoArtistData.find(name);
+    final existing = exact.firstOrNull ?? DemoArtistData.find(name);
     final accumulator = _ArtistAccumulator(name: existing?.name ?? name)
       ..genre = existing?.genre ?? normalizeCatalogGenre(fallbackGenre)
       ..origin = existing?.origin ?? existing?.location
@@ -408,6 +412,33 @@ class IndieCatalogApiService {
     final profile = accumulator.toProfile();
     DemoArtistData.registerProfiles([profile]);
     return profile;
+  }
+
+  Future<Map<String, String>> fetchArtistImageUrls(
+    Iterable<String> artistNames,
+  ) async {
+    final names = artistNames
+        .map((name) => name.trim())
+        .where((name) => name.isNotEmpty)
+        .toSet();
+    final entries = await Future.wait(
+      names.map((name) async {
+        var profile = DemoArtistData.find(name);
+        if (profile?.imageUrl?.trim().isNotEmpty != true) {
+          try {
+            profile = await fetchEnrichedArtistProfile(name);
+          } catch (error) {
+            debugPrint('Artist image lookup unavailable for $name: $error');
+          }
+        }
+        final url = profile?.imageUrl?.trim();
+        return url?.isNotEmpty == true ? MapEntry(_key(name), url!) : null;
+      }),
+    );
+    return Map.unmodifiable({
+      for (final entry in entries.whereType<MapEntry<String, String>>())
+        entry.key: entry.value,
+    });
   }
 
   Future<List<_SearchArtist>> _fetchJamendoArtists({
