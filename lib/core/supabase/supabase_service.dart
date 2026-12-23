@@ -98,7 +98,7 @@ class SupabaseService {
         .eq('id', user.id);
   }
 
-  static const supportedGenres = supportedMusicGenres;
+  static const supportedGenres = allSupportedMusicGenres;
 
   static List<String> normalizeGenres(Object? value) {
     final genres = parsePostgresTextArray(value);

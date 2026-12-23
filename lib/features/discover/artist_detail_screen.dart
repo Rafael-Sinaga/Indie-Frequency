@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router/router_names.dart';
@@ -33,15 +32,8 @@ class ArtistDetailScreen extends StatefulWidget {
 }
 
 class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
-  static const _collectionOptions = <String>[
-    'The Midnight Echoes',
-    'Gitar Fuzz Larut Malam',
-    'Malam di Tepi Laut',
-    'Folk untuk Perjalanan',
-  ];
   bool _loading = true;
   bool _followed = false;
-  bool _saved = false;
   List<IndieCatalogTrack> _artistTracks = const [];
   List<ConcertEvent> _artistEvents = const [];
 
@@ -68,7 +60,6 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
 
   Future<void> _loadState() async {
     final followedArtists = await LocalProfileStore().loadFollowedArtistNames();
-    final prefs = await SharedPreferences.getInstance();
     final artistProfile = await IndieCatalogApiService.instance
         .fetchEnrichedArtistProfile(widget.name, fallbackGenre: widget.genre);
     final catalog = await IndieCatalogApiService.instance.searchCatalog(
@@ -113,18 +104,9 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
       _artistTracks = tracks;
       _artistEvents = events;
       _followed = followedArtists.contains(_artistKey);
-      _saved = _collectionOptions.any(
-        (collection) =>
-            (prefs.getStringList(_artistCollectionKey(collection)) ?? []).any(
-              (artist) => artist.toLowerCase() == _artistKey,
-            ),
-      );
       _loading = false;
     });
   }
-
-  String _artistCollectionKey(String collection) =>
-      'demo_artist_collection_${Uri.encodeComponent(collection)}';
 
   Future<void> _toggleFollow() async {
     if (!requireAuthPrompt(context)) return;
@@ -134,62 +116,6 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
       followed: nextFollowed,
     );
     if (mounted) setState(() => _followed = nextFollowed);
-  }
-
-  Future<void> _saveToCollection(String collection) async {
-    if (!requireAuthPrompt(context)) return;
-    final prefs = await SharedPreferences.getInstance();
-    final key = _artistCollectionKey(collection);
-    final artists = (prefs.getStringList(key) ?? []).toSet()
-      ..add(widget.name.trim());
-    await prefs.setStringList(key, artists.toList());
-    if (!mounted) return;
-    setState(() => _saved = true);
-    Navigator.pop(context);
-    AppFeedbackPopup.success(
-      context,
-      title: 'Tersimpan',
-      message: '${widget.name} disimpan ke $collection (demo).',
-    );
-  }
-
-  void _showCollections() {
-    if (!requireAuthPrompt(context)) return;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.homeSurface,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('SIMPAN KE KOLEKSI', style: _sectionTitle),
-              const SizedBox(height: 12),
-              for (final collection in _collectionOptions)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    collection,
-                    style: const TextStyle(color: AppColors.homePrimaryText),
-                  ),
-                  trailing: const Icon(Icons.add, color: AppColors.homeAccent),
-                  onTap: () => _saveToCollection(collection),
-                ),
-              const Text(
-                'Penyimpanan lokal demo.',
-                style: TextStyle(
-                  color: AppColors.homeSecondaryText,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _openListening(String service) async {
@@ -441,53 +367,28 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: _toggleFollow,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _followed
-                                  ? const Color(0xFFFFFAF6)
-                                  : AppColors.primary,
-                              foregroundColor: _followed
-                                  ? AppColors.ink950
-                                  : const Color(0xFFFFFAF6),
-                              minimumSize: const Size(0, 42),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            ),
-                            icon: Icon(
-                              _followed ? Icons.check : Icons.add,
-                              size: 18,
-                            ),
-                            label: Text(_followed ? 'Mengikuti' : '+ Ikuti'),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _toggleFollow,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _followed
+                              ? const Color(0xFFFFFAF6)
+                              : AppColors.primary,
+                          foregroundColor: _followed
+                              ? AppColors.ink950
+                              : const Color(0xFFFFFAF6),
+                          minimumSize: const Size(0, 42),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _showCollections,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFFFFFAF6),
-                              backgroundColor: const Color(0x28FFFAF6),
-                              side: const BorderSide(color: Color(0x88FFFAF6)),
-                              minimumSize: const Size(0, 42),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            ),
-                            icon: Icon(
-                              _saved
-                                  ? Icons.bookmark
-                                  : Icons.bookmark_add_outlined,
-                              size: 18,
-                            ),
-                            label: Text(_saved ? 'Tersimpan' : 'Simpan'),
-                          ),
+                        icon: Icon(
+                          _followed ? Icons.check : Icons.add,
+                          size: 18,
                         ),
-                      ],
+                        label: Text(_followed ? 'Mengikuti' : '+ Ikuti'),
+                      ),
                     ),
                   ],
                 ),

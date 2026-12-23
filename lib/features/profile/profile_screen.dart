@@ -13,6 +13,7 @@ import '../../app/theme/app_colors.dart';
 import '../../core/auth/auth_gate.dart';
 import '../../core/services/indie_catalog_api_service.dart';
 import '../../core/services/indie_community_service.dart';
+import '../../core/services/music_genres.dart';
 import '../../core/services/in_app_audio_player_service.dart';
 import '../../core/supabase/supabase_service.dart';
 import '../community/data/community_feed_data.dart';
@@ -1159,6 +1160,9 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   static const _genreOptions = SupabaseService.supportedGenres;
+  static const _primaryGenres = primaryMusicGenres;
+  static const _genreGroups = musicGenreSubgenres;
+  static const _legacyGenres = legacyMusicGenres;
   static const _maxFavoriteArtists = 6;
 
   final _formKey = GlobalKey<FormState>();
@@ -1174,6 +1178,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final Set<String> _selectedArtists = {};
   List<DemoArtistProfile> _artistResults = const [];
   String _genreFilter = '';
+  bool _showAllGenres = false;
   bool _artistSearchLoading = false;
   int _artistSearchRequest = 0;
   Uint8List? _avatarBytes;
@@ -1272,6 +1277,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       }
     });
   }
+
+  Widget _genreChipWrap(Iterable<String> genres) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final genre in genres)
+        _ProfileGenreChip(
+          label: genre,
+          selected: _selectedGenres.contains(genre),
+          onTap: () => setState(() {
+            if (!_selectedGenres.add(genre)) _selectedGenres.remove(genre);
+          }),
+        ),
+    ],
+  );
 
   Future<void> _refreshProfileInBackground() async {
     if (!SupabaseService.isAvailable || SupabaseService.currentUser == null) {
@@ -1639,28 +1659,75 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final genre in _genreOptions.where(
+                  if (_genreFilter.isNotEmpty)
+                    _genreChipWrap(
+                      _genreOptions.where(
+                        (genre) => genre.toLowerCase().contains(_genreFilter),
+                      ),
+                    )
+                  else if (_showAllGenres) ...[
+                    for (final group in _genreGroups.entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10, bottom: 6),
+                        child: Text(
+                          group.key,
+                          style: _body(
+                            12,
+                            AppColors.homePrimaryText,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      _genreChipWrap([group.key, ...group.value]),
+                    ],
+                    if (_selectedGenres.any(_legacyGenres.contains)) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10, bottom: 6),
+                        child: Text(
+                          'Genre tersimpan sebelumnya',
+                          style: _body(
+                            12,
+                            AppColors.homePrimaryText,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      _genreChipWrap(
+                        _selectedGenres.where(_legacyGenres.contains),
+                      ),
+                    ],
+                  ] else
+                    _genreChipWrap([
+                      ..._primaryGenres,
+                      ..._selectedGenres.where(
+                        (genre) => !_primaryGenres.contains(genre),
+                      ),
+                    ]),
+                  if (_genreFilter.isEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              setState(() => _showAllGenres = !_showAllGenres),
+                          icon: Icon(
+                            _showAllGenres
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                          ),
+                          label: Text(
+                            _showAllGenres
+                                ? 'Tampilkan lebih sedikit'
+                                : 'Tampilkan lebih banyak genre',
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_genreFilter.isNotEmpty &&
+                      !_genreOptions.any(
                         (genre) => genre.toLowerCase().contains(_genreFilter),
                       ))
-                        _ProfileGenreChip(
-                          label: genre,
-                          selected: _selectedGenres.contains(genre),
-                          onTap: () => setState(() {
-                            if (!_selectedGenres.add(genre))
-                              _selectedGenres.remove(genre);
-                          }),
-                        ),
-                    ],
-                  ),
-                  if (_genreOptions
-                      .where(
-                        (genre) => genre.toLowerCase().contains(_genreFilter),
-                      )
-                      .isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
@@ -1801,7 +1868,7 @@ class EditMusicPreferencesScreen extends StatefulWidget {
 
 class _EditMusicPreferencesScreenState
     extends State<EditMusicPreferencesScreen> {
-  static const _allGenres = SupabaseService.supportedGenres;
+  static const _allGenres = primaryMusicGenres;
   final _store = LocalProfileStore();
   Map<String, dynamic> _profile = {};
   final Set<String> _selected = {};
@@ -1879,35 +1946,39 @@ class _EditMusicPreferencesScreenState
       Wrap(
         spacing: 8,
         runSpacing: 8,
-        children: _allGenres
-            .map(
-              (genre) => FilterChip(
-                label: Text(genre),
-                selected: _selected.contains(genre),
-                onSelected: (value) => setState(() {
-                  if (value) {
-                    _selected.add(genre);
-                  } else {
-                    _selected.remove(genre);
-                  }
-                }),
-                selectedColor: AppColors.homeAccent.withValues(alpha: .18),
-                checkmarkColor: AppColors.homeAccent,
-                backgroundColor: AppColors.homeSurface,
-                side: BorderSide(
-                  color: _selected.contains(genre)
-                      ? AppColors.homeAccent
-                      : AppColors.homeBorder,
-                ),
-                labelStyle: _body(
-                  12,
-                  _selected.contains(genre)
-                      ? AppColors.homeAccent
-                      : AppColors.homePrimaryText,
-                ),
-              ),
-            )
-            .toList(),
+        children:
+            [
+                  ..._allGenres,
+                  ..._selected.where((genre) => !_allGenres.contains(genre)),
+                ]
+                .map(
+                  (genre) => FilterChip(
+                    label: Text(genre),
+                    selected: _selected.contains(genre),
+                    onSelected: (value) => setState(() {
+                      if (value) {
+                        _selected.add(genre);
+                      } else {
+                        _selected.remove(genre);
+                      }
+                    }),
+                    selectedColor: AppColors.homeAccent.withValues(alpha: .18),
+                    checkmarkColor: AppColors.homeAccent,
+                    backgroundColor: AppColors.homeSurface,
+                    side: BorderSide(
+                      color: _selected.contains(genre)
+                          ? AppColors.homeAccent
+                          : AppColors.homeBorder,
+                    ),
+                    labelStyle: _body(
+                      12,
+                      _selected.contains(genre)
+                          ? AppColors.homeAccent
+                          : AppColors.homePrimaryText,
+                    ),
+                  ),
+                )
+                .toList(),
       ),
     ],
   );
