@@ -159,136 +159,147 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                 child: CatalogLoadingState(),
               ),
             )
-          : ListView(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).padding.bottom + 96,
-              ),
-              children: [
-                const SizedBox(height: 8),
-                _hero(artist),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _linerNotesSection(_editorialBio(artist)),
-                      _section(
-                        'LAGU POPULER',
-                        child: _artistTracks.isEmpty
-                            ? const CatalogEmptyState(
-                                title: 'Belum Ada Lagu di Katalog',
-                              )
-                            : Column(
-                                children: [
-                                  for (final track in _artistTracks.take(5))
-                                    CatalogTrackTile(
-                                      title: track.title,
-                                      artist: track.artistName,
-                                      album: track.albumName,
-                                      artworkUrl: track.artworkUrl,
-                                      artistImageUrl: track.artistImageUrl,
-                                      audioUrl: track.audioUrl,
-                                      duration: track.duration,
-                                      source: track.source,
-                                      textFreeArtworkFallback: true,
-                                    ),
-                                ],
-                              ),
-                      ),
-                      _section(
-                        'RILISAN / ALBUM',
-                        child: releases.isEmpty
-                            ? const CatalogEmptyState(
-                                title: 'Belum Ada Album di Katalog',
-                              )
-                            : _releasesSection(releases),
-                      ),
-                      _section(
-                        'DENGARKAN',
-                        child: Wrap(
-                          spacing: 10,
-                          children: [
-                            _listenButton('Spotify', Icons.play_circle_outline),
-                            _listenButton(
-                              'YouTube Music',
-                              Icons.music_note_outlined,
-                            ),
-                          ],
-                        ),
-                      ),
-                      _section(
-                        'KONSER MENDATANG',
-                        child: events.isEmpty
-                            ? Text(
-                                'Belum ada jadwal konser mendatang untuk ${widget.name}.',
-                                style: _bodyStyle,
-                              )
-                            : Column(
-                                children: [
-                                  for (final event in events) _eventCard(event),
-                                ],
-                              ),
-                      ),
-                      if (artist.gallery.isNotEmpty)
+          : ValueListenableBuilder<TrackItem?>(
+              valueListenable:
+                  InAppAudioPlayerService.instance.activeTrackNotifier,
+              builder: (context, activeTrack, _) => ListView(
+                padding: EdgeInsets.only(
+                  bottom:
+                      MediaQuery.of(context).padding.bottom +
+                      96 +
+                      (activeTrack == null ? 0 : 96),
+                ),
+                children: [
+                  const SizedBox(height: 8),
+                  _hero(artist),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _linerNotesSection(_editorialBio(artist)),
                         _section(
-                          'GALERI',
-                          child: SizedBox(
-                            height: 116,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: artist.gallery.length,
-                              separatorBuilder: (context, index) =>
-                                  const SizedBox(width: 10),
-                              itemBuilder: (_, index) => ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: Image.network(
-                                  artist.gallery[index],
-                                  width: 146,
-                                  height: 116,
-                                  fit: BoxFit.cover,
-                                  loadingBuilder: (_, child, progress) =>
-                                      progress == null
-                                      ? child
-                                      : CatalogImagePlaceholder(
-                                          label: artist.name,
-                                        ),
-                                  errorBuilder: (_, _, _) =>
-                                      CatalogImagePlaceholder(
-                                        label: artist.name,
+                          'LAGU POPULER',
+                          child: _artistTracks.isEmpty
+                              ? const CatalogEmptyState(
+                                  title: 'Belum Ada Lagu di Katalog',
+                                )
+                              : Column(
+                                  children: [
+                                    for (final track in _artistTracks.take(5))
+                                      CatalogTrackTile(
+                                        title: track.title,
+                                        artist: track.artistName,
+                                        album: track.albumName,
+                                        artworkUrl: track.artworkUrl,
+                                        artistImageUrl: track.artistImageUrl,
+                                        audioUrl: track.audioUrl,
+                                        duration: track.duration,
+                                        source: track.source,
+                                        textFreeArtworkFallback: true,
                                       ),
+                                  ],
                                 ),
-                              ),
-                            ),
-                          ),
                         ),
-                      if (artist.similar.isNotEmpty)
                         _section(
-                          'ARTIS SERUPA',
+                          'RILISAN / ALBUM',
+                          child: releases.isEmpty
+                              ? const CatalogEmptyState(
+                                  title: 'Belum Ada Album di Katalog',
+                                )
+                              : _releasesSection(releases),
+                        ),
+                        _section(
+                          'DENGARKAN',
                           child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                            spacing: 10,
                             children: [
-                              for (final similar in artist.similar)
-                                ActionChip(
-                                  label: Text(similar),
-                                  onPressed: () => context.push(
-                                    '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(similar)}&genre=Indie',
-                                  ),
-                                ),
+                              _listenButton(
+                                'Spotify',
+                                Icons.play_circle_outline,
+                              ),
+                              _listenButton(
+                                'YouTube Music',
+                                Icons.music_note_outlined,
+                              ),
                             ],
                           ),
                         ),
-                      OutlinedButton.icon(
-                        onPressed: () => context.go(
-                          '${RouteNames.discover}?q=${Uri.encodeQueryComponent(artist.genre)}',
+                        _section(
+                          'KONSER MENDATANG',
+                          child: events.isEmpty
+                              ? Text(
+                                  'Belum ada jadwal konser mendatang untuk ${widget.name}.',
+                                  style: _bodyStyle,
+                                )
+                              : Column(
+                                  children: [
+                                    for (final event in events)
+                                      _eventCard(event),
+                                  ],
+                                ),
                         ),
-                        icon: const Icon(Icons.search),
-                        label: const Text('JELAJAHI GENRE INI'),
-                      ),
-                    ],
+                        if (artist.gallery.isNotEmpty)
+                          _section(
+                            'GALERI',
+                            child: SizedBox(
+                              height: 116,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: artist.gallery.length,
+                                separatorBuilder: (context, index) =>
+                                    const SizedBox(width: 10),
+                                itemBuilder: (_, index) => ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.network(
+                                    artist.gallery[index],
+                                    width: 146,
+                                    height: 116,
+                                    fit: BoxFit.cover,
+                                    loadingBuilder: (_, child, progress) =>
+                                        progress == null
+                                        ? child
+                                        : CatalogImagePlaceholder(
+                                            label: artist.name,
+                                          ),
+                                    errorBuilder: (_, _, _) =>
+                                        CatalogImagePlaceholder(
+                                          label: artist.name,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (artist.similar.isNotEmpty)
+                          _section(
+                            'ARTIS SERUPA',
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final similar in artist.similar)
+                                  ActionChip(
+                                    label: Text(similar),
+                                    onPressed: () => context.push(
+                                      '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(similar)}&genre=Indie',
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: () => context.go(
+                            '${RouteNames.discover}?q=${Uri.encodeQueryComponent(artist.genre)}',
+                          ),
+                          icon: const Icon(Icons.search),
+                          label: const Text('JELAJAHI GENRE INI'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
     );
   }

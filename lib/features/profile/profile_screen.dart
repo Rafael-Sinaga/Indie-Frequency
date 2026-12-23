@@ -137,401 +137,414 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final genres = SupabaseService.normalizeGenres(profile['genres']);
           return EditorialRefreshWrapper(
             onRefresh: _handleRefresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              padding: EdgeInsets.fromLTRB(
-                20,
-                22,
-                20,
-                MediaQuery.of(context).padding.bottom + 192,
-              ),
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(child: Text('PROFIL', style: _display(38))),
-                    IconButton(
-                      tooltip: 'Edit profil',
-                      onPressed: () {
-                        if (!requireAuthPrompt(
-                          context,
-                          redirectTo: RouteNames.profileEdit,
-                        )) {
-                          return;
-                        }
-                        _open(RouteNames.profileEdit);
-                      },
-                      icon: const Icon(
-                        Icons.edit_outlined,
-                        color: AppColors.homeAccent,
-                      ),
-                    ),
-                  ],
+            child: ValueListenableBuilder<TrackItem?>(
+              valueListenable:
+                  InAppAudioPlayerService.instance.activeTrackNotifier,
+              builder: (context, activeTrack, _) => ListView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: AppColors.homeSurface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.homeBorder),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        AppColors.homeAccent.withValues(alpha: .09),
-                        AppColors.homeSurface,
-                        AppColors.homeSurface,
-                      ],
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  22,
+                  20,
+                  MediaQuery.of(context).padding.bottom +
+                      96 +
+                      (activeTrack == null ? 0 : 96),
+                ),
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Row(
-                        children: [
-                          ProfileAvatar(
-                            key: isGuest || _avatarBytes == null
-                                ? const ValueKey('profile-guest-avatar')
-                                : null,
-                            size: 76,
-                            displayName: name,
-                            avatarBytes: isGuest ? null : _avatarBytes,
-                            avatarUrl: isGuest ? null : _avatarUrl,
-                            fallback: Icon(
-                              Icons.person_outline_rounded,
-                              size: 34,
-                              color: AppColors.warm900,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(name, style: _display(25)),
-                                Text(
-                                  username,
-                                  style: _body(13, AppColors.homeSecondaryText),
-                                ),
-                                const SizedBox(height: 7),
-                                Text(
-                                  SupabaseService.currentUser != null
-                                      ? 'Profil tersinkron dengan akunmu.'
-                                      : LocalProfileStore.isGuestSessionActive
-                                      ? 'Mode tamu · tersimpan di perangkat ini.'
-                                      : 'Profil lokal di perangkat ini.',
-                                  style: _eyebrow(),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      Expanded(child: Text('PROFIL', style: _display(38))),
+                      IconButton(
+                        tooltip: 'Edit profil',
+                        onPressed: () {
+                          if (!requireAuthPrompt(
+                            context,
+                            redirectTo: RouteNames.profileEdit,
+                          )) {
+                            return;
+                          }
+                          _open(RouteNames.profileEdit);
+                        },
+                        icon: const Icon(
+                          Icons.edit_outlined,
+                          color: AppColors.homeAccent,
+                        ),
                       ),
-                      const SizedBox(height: 14),
-                      if (bio.trim().isNotEmpty) ...[
-                        Text(
-                          bio,
-                          style: _body(13, AppColors.homeSecondaryText),
-                        ),
-                        const SizedBox(height: 9),
-                      ],
-                      FutureBuilder<List<CommunityPost>>(
-                        future: _userPosts,
-                        builder: (context, postsSnapshot) =>
-                            FutureBuilder<UserFollowCounts>(
-                              future: _followCounts,
-                              builder: (context, countsSnapshot) {
-                                final counts = countsSnapshot.data;
-                                return Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 14,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: _ProfileStat(
-                                          value:
-                                              '${postsSnapshot.data?.length ?? 0}',
-                                          label: 'Postingan',
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: _ProfileStat(
-                                          value: '${counts?.followers ?? 0}',
-                                          label: 'Pengikut',
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: _ProfileStat(
-                                          value: '${counts?.following ?? 0}',
-                                          label: 'Mengikuti',
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                      ),
-                      if (genres.isEmpty)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: ActionChip(
-                            label: const Text('Tambah genre'),
-                            avatar: const Icon(Icons.add_rounded, size: 16),
-                            onPressed: () {
-                              if (!requireAuthPrompt(
-                                context,
-                                redirectTo: RouteNames.musicPreferences,
-                              ))
-                                return;
-                              _open(RouteNames.musicPreferences);
-                            },
-                          ),
-                        )
-                      else
-                        SizedBox(
-                          height: 34,
-                          width: double.infinity,
-                          child: SingleChildScrollView(
-                            key: const ValueKey('profile-genre-scroll'),
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                for (
-                                  var index = 0;
-                                  index < genres.length.clamp(0, 4);
-                                  index++
-                                ) ...[
-                                  if (index > 0) const SizedBox(width: 8),
-                                  _GenreBadge(label: genres[index]),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      if (SupabaseService.currentUser != null)
-                        TextButton.icon(
-                          onPressed: () async {
-                            await SupabaseService.client!.auth.signOut();
-                            await LocalAuthStore().signOut();
-                            await _store.clearGuestMode();
-                            OnboardingPreferences.resetForNewSession();
-                            if (context.mounted) {
-                              context.go(RouteNames.welcome);
-                            }
-                          },
-                          icon: const Icon(Icons.logout),
-                          label: const Text('Keluar dari akun'),
-                        )
-                      else
-                        TextButton.icon(
-                          onPressed: () async {
-                            await _store.clearGuestMode();
-                            await LocalAuthStore().signOut();
-                            OnboardingPreferences.resetForNewSession();
-                            if (context.mounted) {
-                              context.go(RouteNames.loginPath(RouteNames.home));
-                            }
-                          },
-                          icon: const Icon(Icons.login),
-                          label: const Text('Login / Daftar'),
-                        ),
                     ],
                   ),
-                ),
-                ValueListenableBuilder<int>(
-                  valueListenable: LocalProfileStore.revision,
-                  builder: (context, _, _) => FutureBuilder<List<String>>(
-                    future: _store.loadFollowedArtistNames(),
-                    builder: (context, state) {
-                      final seen = <String>{};
-                      final artists = (state.data ?? const <String>[])
-                          .where((name) {
-                            final normalized = name.trim().toLowerCase();
-                            return normalized.isNotEmpty &&
-                                seen.add(normalized);
-                          })
-                          .toList(growable: false);
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 18),
-                          _sectionTitle('BAND/MUSISI YANG DIIKUTI'),
-                          const SizedBox(height: 8),
-                          if (artists.isEmpty)
-                            Text(
-                              'Band/musisi yang diikuti akan muncul di sini.',
-                              style: _body(12, AppColors.homeSecondaryText),
-                            )
-                          else
-                            FollowedArtistCards(
-                              artists: artists,
-                              onTap: (displayName) {
-                                final artist =
-                                    demoArtistProfiles[displayName
-                                        .toLowerCase()];
-                                final genre =
-                                    artist?.genre ?? 'Band/musisi indie';
-                                context.push(
-                                  '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(displayName)}&genre=${Uri.encodeQueryComponent(genre)}',
-                                );
-                              },
-                            ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: AppColors.homeSurface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.homeBorder),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          AppColors.homeAccent.withValues(alpha: .09),
+                          AppColors.homeSurface,
+                          AppColors.homeSurface,
                         ],
-                      );
-                    },
-                  ),
-                ),
-                FutureBuilder<List<CommunityPost>>(
-                  future: _userPosts,
-                  builder: (context, postSnapshot) {
-                    final posts = postSnapshot.data ?? const <CommunityPost>[];
-                    final anthem = posts
-                        .where(
-                          (post) =>
-                              post.attachment?.kind ==
-                              CommunityAttachmentKind.musicTrack,
-                        )
-                        .firstOrNull;
-                    return Column(
+                      ),
+                    ),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SizedBox(height: 20),
-                        _sectionTitle('LAGU ANDALAN'),
-                        const SizedBox(height: 8),
-                        if (anthem?.attachment case final attachment?)
-                          AppPressScale(
-                            child: VinylMusicCard(
-                              track: TrackItem(
-                                id: attachment.trackId ?? anthem!.id,
-                                title: attachment.title,
-                                artist: attachment.subtitle,
-                                album: attachment.meta,
-                                artworkUrl: attachment.coverAsset,
-                                audioUrl: attachment.audioUrl ?? '',
+                        Row(
+                          children: [
+                            ProfileAvatar(
+                              key: isGuest || _avatarBytes == null
+                                  ? const ValueKey('profile-guest-avatar')
+                                  : null,
+                              size: 76,
+                              displayName: name,
+                              avatarBytes: isGuest ? null : _avatarBytes,
+                              avatarUrl: isGuest ? null : _avatarUrl,
+                              fallback: Icon(
+                                Icons.person_outline_rounded,
+                                size: 34,
+                                color: AppColors.warm900,
                               ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(name, style: _display(25)),
+                                  Text(
+                                    username,
+                                    style: _body(
+                                      13,
+                                      AppColors.homeSecondaryText,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 7),
+                                  Text(
+                                    SupabaseService.currentUser != null
+                                        ? 'Profil tersinkron dengan akunmu.'
+                                        : LocalProfileStore.isGuestSessionActive
+                                        ? 'Mode tamu · tersimpan di perangkat ini.'
+                                        : 'Profil lokal di perangkat ini.',
+                                    style: _eyebrow(),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        if (bio.trim().isNotEmpty) ...[
+                          Text(
+                            bio,
+                            style: _body(13, AppColors.homeSecondaryText),
+                          ),
+                          const SizedBox(height: 9),
+                        ],
+                        FutureBuilder<List<CommunityPost>>(
+                          future: _userPosts,
+                          builder: (context, postsSnapshot) =>
+                              FutureBuilder<UserFollowCounts>(
+                                future: _followCounts,
+                                builder: (context, countsSnapshot) {
+                                  final counts = countsSnapshot.data;
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: _ProfileStat(
+                                            value:
+                                                '${postsSnapshot.data?.length ?? 0}',
+                                            label: 'Postingan',
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _ProfileStat(
+                                            value: '${counts?.followers ?? 0}',
+                                            label: 'Pengikut',
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _ProfileStat(
+                                            value: '${counts?.following ?? 0}',
+                                            label: 'Mengikuti',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                        ),
+                        if (genres.isEmpty)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: ActionChip(
+                              label: const Text('Tambah genre'),
+                              avatar: const Icon(Icons.add_rounded, size: 16),
+                              onPressed: () {
+                                if (!requireAuthPrompt(
+                                  context,
+                                  redirectTo: RouteNames.musicPreferences,
+                                ))
+                                  return;
+                                _open(RouteNames.musicPreferences);
+                              },
                             ),
                           )
                         else
-                          ValueListenableBuilder<List<Map<String, dynamic>>>(
-                            valueListenable:
-                                LocalProfileStore.savedCommunityMusicPosts,
-                            builder: (context, savedPosts, _) =>
-                                savedPosts.isNotEmpty
-                                ? AppPressScale(
-                                    child: VinylMusicCard(
-                                      track: TrackItem(
-                                        id:
-                                            savedPosts.first['trackId']
-                                                ?.toString() ??
-                                            savedPosts.first['postId']
-                                                ?.toString() ??
-                                            'saved-anthem',
-                                        title:
-                                            savedPosts.first['title']
-                                                ?.toString() ??
-                                            'Lagu tersimpan',
-                                        artist:
-                                            savedPosts.first['subtitle']
-                                                ?.toString() ??
-                                            '',
-                                        album: savedPosts.first['meta']
-                                            ?.toString(),
-                                        artworkUrl: savedPosts
-                                            .first['coverAsset']
-                                            ?.toString(),
-                                        audioUrl:
-                                            savedPosts.first['audioUrl']
-                                                ?.toString() ??
-                                            '',
-                                      ),
-                                    ),
-                                  )
-                                : _profileEmpty(
-                                    'Belum ada lagu andalan. Simpan kartu lagu dari Komunitas untuk menampilkannya di sini.',
-                                    Icons.music_note_rounded,
-                                  ),
+                          SizedBox(
+                            height: 34,
+                            width: double.infinity,
+                            child: SingleChildScrollView(
+                              key: const ValueKey('profile-genre-scroll'),
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  for (
+                                    var index = 0;
+                                    index < genres.length.clamp(0, 4);
+                                    index++
+                                  ) ...[
+                                    if (index > 0) const SizedBox(width: 8),
+                                    _GenreBadge(label: genres[index]),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (SupabaseService.currentUser != null)
+                          TextButton.icon(
+                            onPressed: () async {
+                              await SupabaseService.client!.auth.signOut();
+                              await LocalAuthStore().signOut();
+                              await _store.clearGuestMode();
+                              OnboardingPreferences.resetForNewSession();
+                              if (context.mounted) {
+                                context.go(RouteNames.welcome);
+                              }
+                            },
+                            icon: const Icon(Icons.logout),
+                            label: const Text('Keluar dari akun'),
+                          )
+                        else
+                          TextButton.icon(
+                            onPressed: () async {
+                              await _store.clearGuestMode();
+                              await LocalAuthStore().signOut();
+                              OnboardingPreferences.resetForNewSession();
+                              if (context.mounted) {
+                                context.go(
+                                  RouteNames.loginPath(RouteNames.home),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.login),
+                            label: const Text('Login / Daftar'),
                           ),
                       ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 22),
-                _ProfileContentTabs(
-                  selectedIndex: _selectedContentTab,
-                  onSelected: (index) =>
-                      setState(() => _selectedContentTab = index),
-                ),
-                const SizedBox(height: 14),
-                if (_selectedContentTab == 0)
+                    ),
+                  ),
+                  ValueListenableBuilder<int>(
+                    valueListenable: LocalProfileStore.revision,
+                    builder: (context, _, _) => FutureBuilder<List<String>>(
+                      future: _store.loadFollowedArtistNames(),
+                      builder: (context, state) {
+                        final seen = <String>{};
+                        final artists = (state.data ?? const <String>[])
+                            .where((name) {
+                              final normalized = name.trim().toLowerCase();
+                              return normalized.isNotEmpty &&
+                                  seen.add(normalized);
+                            })
+                            .toList(growable: false);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 18),
+                            _sectionTitle('BAND/MUSISI YANG DIIKUTI'),
+                            const SizedBox(height: 8),
+                            if (artists.isEmpty)
+                              Text(
+                                'Band/musisi yang diikuti akan muncul di sini.',
+                                style: _body(12, AppColors.homeSecondaryText),
+                              )
+                            else
+                              FollowedArtistCards(
+                                artists: artists,
+                                onTap: (displayName) {
+                                  final artist =
+                                      demoArtistProfiles[displayName
+                                          .toLowerCase()];
+                                  final genre =
+                                      artist?.genre ?? 'Band/musisi indie';
+                                  context.push(
+                                    '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(displayName)}&genre=${Uri.encodeQueryComponent(genre)}',
+                                  );
+                                },
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
                   FutureBuilder<List<CommunityPost>>(
                     future: _userPosts,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting)
-                        return const _ProfilePostSkeleton();
-                      final posts = snapshot.data ?? const <CommunityPost>[];
-                      if (posts.isEmpty)
-                        return _profileEmpty(
-                          'Postingan musikmu akan muncul di sini.',
-                          Icons.forum_outlined,
-                        );
+                    builder: (context, postSnapshot) {
+                      final posts =
+                          postSnapshot.data ?? const <CommunityPost>[];
+                      final anthem = posts
+                          .where(
+                            (post) =>
+                                post.attachment?.kind ==
+                                CommunityAttachmentKind.musicTrack,
+                          )
+                          .firstOrNull;
                       return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (var i = 0; i < posts.length; i++)
-                            _ProfilePostEntrance(
-                              key: ValueKey('profile-post-${posts[i].id}'),
-                              index: i,
-                              child: _ProfilePostTile(post: posts[i]),
+                          const SizedBox(height: 20),
+                          _sectionTitle('LAGU ANDALAN'),
+                          const SizedBox(height: 8),
+                          if (anthem?.attachment case final attachment?)
+                            AppPressScale(
+                              child: VinylMusicCard(
+                                track: TrackItem(
+                                  id: attachment.trackId ?? anthem!.id,
+                                  title: attachment.title,
+                                  artist: attachment.subtitle,
+                                  album: attachment.meta,
+                                  artworkUrl: attachment.coverAsset,
+                                  audioUrl: attachment.audioUrl ?? '',
+                                ),
+                              ),
+                            )
+                          else
+                            ValueListenableBuilder<List<Map<String, dynamic>>>(
+                              valueListenable:
+                                  LocalProfileStore.savedCommunityMusicPosts,
+                              builder: (context, savedPosts, _) =>
+                                  savedPosts.isNotEmpty
+                                  ? AppPressScale(
+                                      child: VinylMusicCard(
+                                        track: TrackItem(
+                                          id:
+                                              savedPosts.first['trackId']
+                                                  ?.toString() ??
+                                              savedPosts.first['postId']
+                                                  ?.toString() ??
+                                              'saved-anthem',
+                                          title:
+                                              savedPosts.first['title']
+                                                  ?.toString() ??
+                                              'Lagu tersimpan',
+                                          artist:
+                                              savedPosts.first['subtitle']
+                                                  ?.toString() ??
+                                              '',
+                                          album: savedPosts.first['meta']
+                                              ?.toString(),
+                                          artworkUrl: savedPosts
+                                              .first['coverAsset']
+                                              ?.toString(),
+                                          audioUrl:
+                                              savedPosts.first['audioUrl']
+                                                  ?.toString() ??
+                                              '',
+                                        ),
+                                      ),
+                                    )
+                                  : _profileEmpty(
+                                      'Belum ada lagu andalan. Simpan kartu lagu dari Komunitas untuk menampilkannya di sini.',
+                                      Icons.music_note_rounded,
+                                    ),
                             ),
                         ],
                       );
                     },
-                  )
-                else if (_selectedContentTab == 1)
-                  ValueListenableBuilder<List<Map<String, dynamic>>>(
-                    valueListenable: LocalProfileStore.savedCommunityMusicPosts,
-                    builder: (context, savedPosts, _) => savedPosts.isEmpty
-                        ? _profileEmpty(
-                            'Musik yang kamu simpan akan tampil di sini.',
-                            Icons.bookmark_border_rounded,
-                          )
-                        : Column(
-                            children: [
-                              for (final post in savedPosts)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: _SavedCommunityPostTile(
-                                    post: post,
-                                    onRemove: () async {
-                                      if (!requireAuthPrompt(context)) return;
-                                      await _store.setCommunityMusicPostSaved(
-                                        post,
-                                        saved: false,
-                                      );
-                                      if (!context.mounted) return;
-                                      AppFeedbackPopup.info(
-                                        context,
-                                        title: 'Simpanan Diperbarui',
-                                        message: 'Dihapus dari Simpanan.',
-                                        autoDismissAfter: const Duration(
-                                          seconds: 2,
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                            ],
-                          ),
-                  )
-                else
-                  _ProfileConcertsTab(
-                    onExploreConcerts: () => context.go(RouteNames.concerts),
                   ),
-              ],
+                  const SizedBox(height: 22),
+                  _ProfileContentTabs(
+                    selectedIndex: _selectedContentTab,
+                    onSelected: (index) =>
+                        setState(() => _selectedContentTab = index),
+                  ),
+                  const SizedBox(height: 14),
+                  if (_selectedContentTab == 0)
+                    FutureBuilder<List<CommunityPost>>(
+                      future: _userPosts,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting)
+                          return const _ProfilePostSkeleton();
+                        final posts = snapshot.data ?? const <CommunityPost>[];
+                        if (posts.isEmpty)
+                          return _profileEmpty(
+                            'Postingan musikmu akan muncul di sini.',
+                            Icons.forum_outlined,
+                          );
+                        return Column(
+                          children: [
+                            for (var i = 0; i < posts.length; i++)
+                              _ProfilePostEntrance(
+                                key: ValueKey('profile-post-${posts[i].id}'),
+                                index: i,
+                                child: _ProfilePostTile(post: posts[i]),
+                              ),
+                          ],
+                        );
+                      },
+                    )
+                  else if (_selectedContentTab == 1)
+                    ValueListenableBuilder<List<Map<String, dynamic>>>(
+                      valueListenable:
+                          LocalProfileStore.savedCommunityMusicPosts,
+                      builder: (context, savedPosts, _) => savedPosts.isEmpty
+                          ? _profileEmpty(
+                              'Musik yang kamu simpan akan tampil di sini.',
+                              Icons.bookmark_border_rounded,
+                            )
+                          : Column(
+                              children: [
+                                for (final post in savedPosts)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: _SavedCommunityPostTile(
+                                      post: post,
+                                      onRemove: () async {
+                                        if (!requireAuthPrompt(context)) return;
+                                        await _store.setCommunityMusicPostSaved(
+                                          post,
+                                          saved: false,
+                                        );
+                                        if (!context.mounted) return;
+                                        AppFeedbackPopup.info(
+                                          context,
+                                          title: 'Simpanan Diperbarui',
+                                          message: 'Dihapus dari Simpanan.',
+                                          autoDismissAfter: const Duration(
+                                            seconds: 2,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                              ],
+                            ),
+                    )
+                  else
+                    _ProfileConcertsTab(
+                      onExploreConcerts: () => context.go(RouteNames.concerts),
+                    ),
+                ],
+              ),
             ),
           );
         },

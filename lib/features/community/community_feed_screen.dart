@@ -282,22 +282,28 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
           Expanded(
             child: EditorialRefreshWrapper(
               onRefresh: _handleRefresh,
-              child: ListView(
-                key: ValueKey(
-                  _searching
-                      ? 'community-search-results'
-                      : 'community-feed-scroll',
+              child: ValueListenableBuilder<TrackItem?>(
+                valueListenable:
+                    InAppAudioPlayerService.instance.activeTrackNotifier,
+                builder: (context, activeTrack, _) => ListView(
+                  key: ValueKey(
+                    _searching
+                        ? 'community-search-results'
+                        : 'community-feed-scroll',
+                  ),
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    12,
+                    20,
+                    MediaQuery.of(context).padding.bottom +
+                        96 +
+                        (activeTrack == null ? 0 : 96),
+                  ),
+                  children: _searching ? _searchChildren() : _feedChildren(),
                 ),
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  12,
-                  20,
-                  MediaQuery.of(context).padding.bottom + 96,
-                ),
-                children: _searching ? _searchChildren() : _feedChildren(),
               ),
             ),
           ),
@@ -1555,13 +1561,6 @@ class _StoryCanvasPreviewState extends State<StoryCanvasPreview> {
     _track = widget.initialTrack;
   }
 
-  @override
-  void dispose() {
-    final player = InAppAudioPlayerService.instance;
-    if (player.currentTrack?.id == _track?.id) unawaited(player.stopAndClose());
-    super.dispose();
-  }
-
   Future<void> _editText() async {
     var input = _overlayText;
     final value = await showDialog<String>(
@@ -1605,13 +1604,6 @@ class _StoryCanvasPreviewState extends State<StoryCanvasPreview> {
   @override
   Widget build(BuildContext context) => PopScope<CommunityStory>(
     canPop: true,
-    onPopInvokedWithResult: (didPop, result) {
-      if (didPop) {
-        final player = InAppAudioPlayerService.instance;
-        if (player.currentTrack?.id == _track?.id)
-          unawaited(player.stopAndClose());
-      }
-    },
     child: Scaffold(
       key: const ValueKey('story-canvas-preview'),
       backgroundColor: Colors.black,

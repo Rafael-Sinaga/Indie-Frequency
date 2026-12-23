@@ -419,9 +419,10 @@ class _HomeScreenState extends State<HomeScreen> {
         bottom: false,
         child: EditorialRefreshWrapper(
           onRefresh: _handleRefresh,
-          child: AnimatedBuilder(
-            animation: InAppAudioPlayerService.instance,
-            builder: (context, _) => ListView(
+          child: ValueListenableBuilder<TrackItem?>(
+            valueListenable:
+                InAppAudioPlayerService.instance.activeTrackNotifier,
+            builder: (context, activeTrack, _) => ListView(
               key: ValueKey('home-feed-$_refreshTick'),
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
@@ -432,9 +433,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 20,
                 MediaQuery.of(context).padding.bottom +
                     96 +
-                    (InAppAudioPlayerService.instance.currentTrack == null
-                        ? 0
-                        : 96),
+                    (activeTrack == null ? 0 : 96),
               ),
               children: homeContent,
             ),

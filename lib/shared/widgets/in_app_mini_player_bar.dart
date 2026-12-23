@@ -3,10 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/auth/auth_gate.dart';
 import '../../core/services/in_app_audio_player_service.dart';
 import '../../app/router/router_names.dart';
-import '../../features/profile/data/local_profile_store.dart';
 import 'app_feedback_popup.dart';
 
 class InAppMiniPlayerBar extends StatefulWidget {
@@ -45,7 +43,7 @@ class _InAppMiniPlayerBarState extends State<InAppMiniPlayerBar> {
         reduceMotion,
         Container(
           key: const ValueKey('mini-player-visible'),
-          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           decoration: BoxDecoration(
             color: _surface,
             borderRadius: BorderRadius.circular(18),
@@ -168,7 +166,6 @@ class _InAppMiniPlayerBarState extends State<InAppMiniPlayerBar> {
                         ),
                       ),
                     ),
-                    _PreferenceActions(track: track),
                     IconButton(
                       key: const ValueKey('mini-player-toggle'),
                       tooltip: player.isPlaying ? 'Jeda' : 'Putar',
@@ -384,71 +381,6 @@ class _MiniPlayerEqualizerState extends State<_MiniPlayerEqualizer>
   );
 }
 
-class _PreferenceActions extends StatefulWidget {
-  const _PreferenceActions({required this.track});
-  final TrackItem track;
-
-  @override
-  State<_PreferenceActions> createState() => _PreferenceActionsState();
-}
-
-class _PreferenceActionsState extends State<_PreferenceActions> {
-  @override
-  void initState() {
-    super.initState();
-    LocalProfileStore().loadSavedCommunityMusicPosts();
-  }
-
-  Future<void> _setPreference({bool? liked, bool? saved}) async {
-    if (!requireAuthPrompt(context)) return;
-    await LocalProfileStore().setCatalogTrackPreference(
-      widget.track,
-      liked: liked,
-      saved: saved,
-    );
-  }
-
-  @override
-  Widget build(
-    BuildContext context,
-  ) => ValueListenableBuilder<List<Map<String, dynamic>>>(
-    valueListenable: LocalProfileStore.savedCommunityMusicPosts,
-    builder: (context, records, _) {
-      final postId = 'catalog:${widget.track.id}';
-      final record = records
-          .where((entry) => entry['postId'] == postId)
-          .firstOrNull;
-      final liked = record?['isLiked'] == true;
-      final saved = record?['isSaved'] == true;
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            key: const ValueKey('mini-player-like'),
-            tooltip: liked ? 'Batalkan suka' : 'Sukai lagu',
-            onPressed: () => _setPreference(liked: !liked),
-            color: liked ? const Color(0xFFC42537) : const Color(0xFF181615),
-            icon: Icon(
-              liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              size: 19,
-            ),
-          ),
-          IconButton(
-            key: const ValueKey('mini-player-save'),
-            tooltip: saved ? 'Hapus dari koleksi' : 'Simpan ke koleksi',
-            onPressed: () => _setPreference(saved: !saved),
-            color: saved ? const Color(0xFFC42537) : const Color(0xFF181615),
-            icon: Icon(
-              saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-              size: 19,
-            ),
-          ),
-        ],
-      );
-    },
-  );
-}
-
 class _PlayerArtwork extends StatelessWidget {
   const _PlayerArtwork({required this.url, required this.title});
   final String? url;
@@ -468,6 +400,7 @@ class _PlayerArtwork extends StatelessWidget {
                   width: 48,
                   height: 48,
                   fit: BoxFit.cover,
+                  gaplessPlayback: true,
                   loadingBuilder: (context, child, progress) =>
                       progress == null ? child : _fallback(),
                   errorBuilder: (_, _, _) => _fallback(),
