@@ -369,118 +369,114 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const SizedBox(height: 18),
-                            _sectionTitle('ARTIS DIIKUTI'),
+                            _sectionTitle('BAND/MUSISI YANG DIIKUTI'),
                             const SizedBox(height: 8),
                             if (artists.isEmpty)
                               Text(
-                                'Artis yang diikuti akan muncul di sini.',
+                                'Band/musisi yang diikuti akan muncul di sini.',
                                 style: _body(12, AppColors.homeSecondaryText),
                               )
                             else
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: artists
-                                    .map((name) {
-                                      final artist =
-                                          demoArtistProfiles[name
-                                              .trim()
-                                              .toLowerCase()];
-                                      final displayName =
-                                          artist?.name ??
-                                          _formatArtistName(name);
-                                      final genre =
-                                          artist?.genre ?? 'Artis indie';
-                                      return InkWell(
-                                        key: ValueKey(
-                                          'profile-followed-artist-${name.trim().toLowerCase()}',
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                        onTap: () => context.push(
-                                          '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(displayName)}&genre=${Uri.encodeQueryComponent(genre)}',
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            7,
-                                            6,
-                                            12,
-                                            6,
+                              SizedBox(
+                                height: 130,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: artists.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(width: 10),
+                                  itemBuilder: (context, index) {
+                                    final name = artists[index];
+                                    final artist =
+                                        demoArtistProfiles[name
+                                            .trim()
+                                            .toLowerCase()];
+                                    final displayName =
+                                        artist?.name ?? _formatArtistName(name);
+                                    final genre =
+                                        artist?.genre ?? 'Band/musisi indie';
+                                    return InkWell(
+                                      key: ValueKey(
+                                        'profile-followed-artist-${name.trim().toLowerCase()}',
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: () => context.push(
+                                        '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(displayName)}&genre=${Uri.encodeQueryComponent(genre)}',
+                                      ),
+                                      child: Container(
+                                        width: 112,
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.homeSurface,
+                                          borderRadius: BorderRadius.circular(
+                                            14,
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.homeSurface,
-                                            borderRadius: BorderRadius.circular(
-                                              999,
-                                            ),
-                                            border: Border.all(
-                                              color: AppColors.homeBorder,
-                                            ),
+                                          border: Border.all(
+                                            color: AppColors.homeBorder,
                                           ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              CircleAvatar(
-                                                radius: 14,
-                                                backgroundColor:
-                                                    AppColors.brandSubtleLight,
-                                                backgroundImage:
-                                                    artist?.imageUrl
-                                                            ?.trim()
-                                                            .isNotEmpty ??
-                                                        false
-                                                    ? NetworkImage(
-                                                        artist!.imageUrl!,
-                                                      )
-                                                    : null,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(9),
+                                              child: SizedBox(
+                                                width: 96,
+                                                height: 76,
                                                 child:
                                                     artist?.imageUrl
                                                             ?.trim()
-                                                            .isNotEmpty ??
-                                                        false
-                                                    ? null
-                                                    : Text(
-                                                        _artistInitials(
-                                                          displayName,
-                                                        ),
-                                                        style: _body(
-                                                          9,
-                                                          AppColors.primary,
-                                                          weight:
-                                                              FontWeight.w700,
+                                                            .isNotEmpty ==
+                                                        true
+                                                    ? Image.network(
+                                                        artist!.imageUrl!,
+                                                        fit: BoxFit.cover,
+                                                        errorBuilder:
+                                                            (_, _, _) => Center(
+                                                              child: Text(
+                                                                _artistInitials(
+                                                                  displayName,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                      )
+                                                    : ColoredBox(
+                                                        color: AppColors
+                                                            .brandSubtleLight,
+                                                        child: Center(
+                                                          child: Text(
+                                                            _artistInitials(
+                                                              displayName,
+                                                            ),
+                                                            style: _body(
+                                                              12,
+                                                              AppColors.primary,
+                                                              weight: FontWeight
+                                                                  .w700,
+                                                            ),
+                                                          ),
                                                         ),
                                                       ),
                                               ),
-                                              const SizedBox(width: 8),
-                                              ConstrainedBox(
-                                                constraints:
-                                                    const BoxConstraints(
-                                                      maxWidth: 180,
-                                                    ),
-                                                child: Text(
-                                                  displayName,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: _body(
-                                                    12,
-                                                    AppColors.homePrimaryText,
-                                                    weight: FontWeight.w700,
-                                                  ),
-                                                ),
+                                            ),
+                                            const SizedBox(height: 7),
+                                            Text(
+                                              displayName,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: _body(
+                                                12,
+                                                AppColors.homePrimaryText,
+                                                weight: FontWeight.w700,
                                               ),
-                                              const SizedBox(width: 4),
-                                              const Icon(
-                                                Icons.chevron_right_rounded,
-                                                size: 16,
-                                                color: AppColors.homeAccent,
-                                              ),
-                                            ],
-                                          ),
+                                            ),
+                                          ],
                                         ),
-                                      );
-                                    })
-                                    .toList(growable: false),
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                           ],
                         );
@@ -1730,7 +1726,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   _sectionTitle('SELERA MUSIK'),
                   const SizedBox(height: 4),
                   Text(
-                    'Pilih vibe dan artis yang sering kamu dengarkan.',
+                    'Pilih vibe dan band/musisi yang sering kamu dengarkan.',
                     style: _body(12, AppColors.homeSecondaryText),
                   ),
                   const SizedBox(height: 10),
@@ -1774,10 +1770,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                     ),
                   const SizedBox(height: 18),
-                  _sectionTitle('ARTIS FAVORIT'),
+                  _sectionTitle('BAND/MUSISI FAVORIT'),
                   const SizedBox(height: 4),
                   Text(
-                    'Cari artis dari katalog musik.',
+                    'Cari band/musisi dari katalog musik.',
                     style: _body(12, AppColors.homeSecondaryText),
                   ),
                   const SizedBox(height: 10),
@@ -1816,7 +1812,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     textInputAction: TextInputAction.search,
                     decoration:
                         _profileSearchDecoration(
-                          'Cari nama artis',
+                          'Cari nama band/musisi',
                           Icons.search_rounded,
                         ).copyWith(
                           suffixIcon: _artistSearch.text.isEmpty
@@ -1833,7 +1829,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${_selectedArtists.length}/$_maxFavoriteArtists artis dipilih',
+                    '${_selectedArtists.length}/$_maxFavoriteArtists band/musisi dipilih',
                     style: _body(10, AppColors.homeSecondaryText),
                   ),
                   const SizedBox(height: 6),
@@ -1853,7 +1849,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             key: const ValueKey('artist-search-empty'),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             child: Text(
-                              'Artis belum ditemukan. Coba kata kunci lain.',
+                              'Band/musisi belum ditemukan. Coba kata kunci lain.',
                               style: _body(12, AppColors.homeSecondaryText),
                             ),
                           )

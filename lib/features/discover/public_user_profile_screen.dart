@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/auth/auth_gate.dart';
 import '../../core/services/indie_community_service.dart';
+import '../../core/services/taste_recommendation_service.dart';
 import '../community/data/community_feed_data.dart';
 import '../../shared/widgets/app_feedback_popup.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
@@ -47,16 +48,23 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   }
 
   Future<void> _hydrateProfile() async {
-    final profile = await IndieCommunityService.instance.fetchProfile(
-      widget.person.id,
-    );
-    if (profile != null && mounted)
-      setState(
-        () => _person = DiscoverPerson(
-          profile: profile,
-          match: widget.person.match,
-        ),
-      );
+    final service = IndieCommunityService.instance;
+    final profile = await service.fetchProfile(widget.person.id);
+    final currentId = service.currentUserId;
+    final currentProfile = currentId == null
+        ? null
+        : await service.fetchProfile(currentId);
+    if (profile != null && mounted) {
+      final match = currentProfile == null
+          ? null
+          : const TasteRecommendationService()
+                .rankFriendSuggestions(
+                  currentUser: currentProfile,
+                  candidates: [profile],
+                )
+                .firstOrNull;
+      setState(() => _person = DiscoverPerson(profile: profile, match: match));
+    }
   }
 
   Future<void> _hydrateFollowing() async {

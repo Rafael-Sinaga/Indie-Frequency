@@ -17,6 +17,7 @@ import '../../../core/services/indie_community_service.dart';
 import '../../../core/services/in_app_audio_player_service.dart';
 import '../../../core/services/indie_concert_service.dart';
 import '../../../core/services/indie_story_service.dart';
+import '../../../core/services/github_release_service.dart';
 import '../../../core/supabase/supabase_service.dart';
 import '../../../shared/widgets/app_feedback_popup.dart';
 import '../../../shared/widgets/app_skeleton.dart';
@@ -62,6 +63,8 @@ class _HomeScreenState extends State<HomeScreen> {
   String _currentUserName = 'Cerita Anda';
   String? _currentUserAvatar;
   Uint8List? _currentUserAvatarBytes;
+  GithubReleaseUpdate? _releaseUpdate;
+  bool _updateUnread = false;
 
   @override
   void initState() {
@@ -70,6 +73,17 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadConcerts();
     _loadCommunityHighlight();
     _loadStories();
+    _checkReleaseUpdate();
+  }
+
+  Future<void> _checkReleaseUpdate() async {
+    final update = await GithubReleaseService.instance.checkForUpdate();
+    if (!mounted) return;
+    setState(() {
+      _releaseUpdate = update;
+      _updateUnread =
+          update != null && GithubReleaseService.instance.hasUnreadUpdate;
+    });
   }
 
   Future<void> _loadStories() async {
@@ -316,7 +330,18 @@ class _HomeScreenState extends State<HomeScreen> {
         sections.featuredArtist;
     final spotlightIsLocal = localArtist != null || concertSpotlight != null;
     final homeContent = <Widget>[
-      _HomeHeader(),
+      _HomeHeader(
+        update: _releaseUpdate,
+        updateUnread: _updateUnread,
+        onRead: () => setState(() => _updateUnread = false),
+      ),
+      if (_releaseUpdate != null) ...[
+        const SizedBox(height: 14),
+        _ReleaseUpdateCard(
+          update: _releaseUpdate!,
+          onRead: () => setState(() => _updateUnread = false),
+        ),
+      ],
       const SizedBox(height: 16),
       CommunityStoriesBar(
         key: const ValueKey('home-stories-bar'),
@@ -420,7 +445,69 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+class _ReleaseUpdateCard extends StatelessWidget {
+  const _ReleaseUpdateCard({required this.update, required this.onRead});
+  final GithubReleaseUpdate update;
+  final VoidCallback onRead;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: AppColors.homeSurface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.homeBorder),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.system_update_rounded, color: AppColors.homeAccent),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Versi ${update.version} tersedia',
+                style: _bodyStyle(
+                  fontSize: 13,
+                  color: AppColors.homePrimaryText,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (update.changelog.isNotEmpty)
+                Text(
+                  update.changelog,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _bodyStyle(
+                    fontSize: 11,
+                    color: AppColors.homeSecondaryText,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        TextButton(
+          onPressed: () async {
+            await GithubReleaseService.instance.openUpdate();
+            onRead();
+          },
+          child: const Text('Update Now'),
+        ),
+      ],
+    ),
+  );
+}
+
 class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({
+    required this.update,
+    required this.updateUnread,
+    required this.onRead,
+  });
+  final GithubReleaseUpdate? update;
+  final bool updateUnread;
+  final VoidCallback onRead;
   @override
   Widget build(BuildContext context) {
     final hour = DateTime.now().hour;
@@ -466,53 +553,86 @@ class _HomeHeader extends StatelessWidget {
               children: [
                 IconButton(
                   tooltip: 'Notifikasi',
-                  onPressed: () => showModalBottomSheet<void>(
-                    context: context,
-                    showDragHandle: true,
-                    backgroundColor: AppColors.homeSurface,
-                    builder: (sheetContext) => SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'NOTIFIKASI',
-                              style: GoogleFonts.oswald(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.homePrimaryText,
+                  onPressed: () async {
+                    await GithubReleaseService.instance.markRead();
+                    onRead();
+                    if (!context.mounted) return;
+                    await showModalBottomSheet<void>(
+                      context: context,
+                      showDragHandle: true,
+                      backgroundColor: AppColors.homeSurface,
+                      builder: (sheetContext) => SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'NOTIFIKASI',
+                                style: GoogleFonts.oswald(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.homePrimaryText,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                            const ListTile(
-                              leading: Icon(
-                                Icons.notifications_none_rounded,
-                                color: AppColors.homeAccent,
-                              ),
-                              title: Text('Belum ada notifikasi'),
-                              subtitle: Text(
-                                'Aktivitas baru dari komunitas akan muncul di sini.',
-                              ),
-                            ),
-                          ],
+                              const SizedBox(height: 16),
+                              if (update != null)
+                                ListTile(
+                                  leading: const Icon(
+                                    Icons.system_update_rounded,
+                                    color: AppColors.homeAccent,
+                                  ),
+                                  title: Text(
+                                    'Indie Frequency ${update!.version} tersedia',
+                                  ),
+                                  subtitle: Text(
+                                    update!.changelog.isEmpty
+                                        ? 'Pembaruan aplikasi tersedia.'
+                                        : update!.changelog,
+                                    maxLines: 4,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  trailing: TextButton(
+                                    onPressed: () async {
+                                      await GithubReleaseService.instance
+                                          .openUpdate();
+                                      if (context.mounted)
+                                        Navigator.pop(sheetContext);
+                                    },
+                                    child: const Text('Update Now'),
+                                  ),
+                                )
+                              else
+                                const ListTile(
+                                  leading: Icon(
+                                    Icons.notifications_none_rounded,
+                                    color: AppColors.homeAccent,
+                                  ),
+                                  title: Text('Belum ada notifikasi'),
+                                  subtitle: Text(
+                                    'Aktivitas baru dari komunitas akan muncul di sini.',
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  icon: const Stack(
+                    );
+                  },
+                  icon: Stack(
                     clipBehavior: Clip.none,
                     children: [
                       Icon(Icons.notifications_none_rounded),
-                      Positioned(
-                        right: -1,
-                        top: 0,
-                        child: CircleAvatar(
-                          radius: 3,
-                          backgroundColor: AppColors.homeAccent,
+                      if (updateUnread)
+                        Positioned(
+                          right: -1,
+                          top: 0,
+                          child: CircleAvatar(
+                            radius: 3,
+                            backgroundColor: AppColors.homeAccent,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),

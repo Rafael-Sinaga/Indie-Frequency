@@ -11,11 +11,13 @@ class VinylMusicCard extends StatefulWidget {
     required this.track,
     this.compact = false,
     this.trailing,
+    this.artistImageUrl,
   });
 
   final TrackItem track;
   final bool compact;
   final Widget? trailing;
+  final String? artistImageUrl;
 
   @override
   State<VinylMusicCard> createState() => _VinylMusicCardState();
@@ -61,11 +63,26 @@ class _VinylMusicCardState extends State<VinylMusicCard>
         ),
         child: Row(
           children: [
-            _artwork(size: widget.compact ? 54 : 76),
-            const SizedBox(width: 12),
+            if (widget.compact &&
+                widget.artistImageUrl?.trim().isNotEmpty == true) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(
+                  widget.artistImageUrl!,
+                  width: 44,
+                  height: 52,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             RotationTransition(
               turns: _rotation,
-              child: _VinylDisc(size: widget.compact ? 54 : 76),
+              child: _VinylDisc(
+                size: widget.compact ? 58 : 76,
+                artworkUrl: widget.track.artworkUrl,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -75,7 +92,7 @@ class _VinylMusicCardState extends State<VinylMusicCard>
                 children: [
                   Text(
                     widget.track.title,
-                    maxLines: 1,
+                    maxLines: widget.compact ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
@@ -84,8 +101,10 @@ class _VinylMusicCardState extends State<VinylMusicCard>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 5),
-                  _Waveform(active: playing),
+                  if (!widget.compact) ...[
+                    const SizedBox(height: 5),
+                    _Waveform(active: playing),
+                  ],
                 ],
               ),
             ),
@@ -131,31 +150,12 @@ class _VinylMusicCardState extends State<VinylMusicCard>
       );
     }
   }
-
-  Widget _artwork({required double size}) => ClipRRect(
-    borderRadius: BorderRadius.circular(12),
-    child: SizedBox(
-      width: size,
-      height: size,
-      child: widget.track.artworkUrl?.isNotEmpty == true
-          ? Image.network(
-              widget.track.artworkUrl!,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _artFallback(size),
-            )
-          : _artFallback(size),
-    ),
-  );
-
-  Widget _artFallback(double size) => ColoredBox(
-    color: const Color(0xff342b31),
-    child: Icon(Icons.album_rounded, size: size * .55, color: Colors.white70),
-  );
 }
 
 class _VinylDisc extends StatelessWidget {
-  const _VinylDisc({required this.size});
+  const _VinylDisc({required this.size, this.artworkUrl});
   final double size;
+  final String? artworkUrl;
   @override
   Widget build(BuildContext context) => Container(
     key: const ValueKey('vinyl-disc'),
@@ -171,17 +171,26 @@ class _VinylDisc extends StatelessWidget {
       ),
     ),
     child: Center(
-      child: Container(
-        width: size * .22,
-        height: size * .22,
-        decoration: const BoxDecoration(
-          color: Color(0xffc2383b),
-          shape: BoxShape.circle,
-        ),
-        child: const Center(
-          child: Icon(Icons.music_note_rounded, size: 13, color: Colors.white),
+      child: ClipOval(
+        child: SizedBox(
+          width: size * .46,
+          height: size * .46,
+          child: artworkUrl?.trim().isNotEmpty == true
+              ? Image.network(
+                  artworkUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => _labelFallback(),
+                )
+              : _labelFallback(),
         ),
       ),
+    ),
+  );
+
+  Widget _labelFallback() => const ColoredBox(
+    color: Color(0xffc2383b),
+    child: Center(
+      child: Icon(Icons.music_note_rounded, size: 15, color: Colors.white),
     ),
   );
 }

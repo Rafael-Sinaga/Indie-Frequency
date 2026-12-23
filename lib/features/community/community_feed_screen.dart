@@ -31,6 +31,7 @@ import '../../shared/widgets/vinyl_music_card.dart';
 import '../profile/data/local_profile_store.dart';
 import 'data/community_feed_data.dart';
 import '../discover/data/discover_people_data.dart';
+import '../discover/data/demo_artist_data.dart';
 import '../discover/widgets/shared_taste_badges.dart';
 import 'story_viewer_screen.dart';
 import 'widgets/community_reply_avatar.dart';
@@ -1896,7 +1897,7 @@ class _CommunityPostCardState extends State<_CommunityPostCard>
                         : () {
                             final currentId = SupabaseService.currentUser?.id;
                             if (post.ownerId == currentId) {
-                              context.go('/profile');
+                              context.go(RouteNames.profile);
                               return;
                             }
                             context.push(
@@ -2097,6 +2098,8 @@ class CommunityVinylMusicPostCard extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 14),
     child: VinylMusicCard(
+      compact: true,
+      artistImageUrl: DemoArtistData.find(attachment.subtitle)?.imageUrl,
       track: TrackItem(
         id: attachment.trackId ?? postId,
         title: attachment.title,

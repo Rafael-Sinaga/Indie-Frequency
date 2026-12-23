@@ -29,6 +29,21 @@ import 'router_names.dart';
 
 final appRouter = GoRouter(
   initialLocation: RouteNames.splash,
+  errorBuilder: (context, state) => Scaffold(
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Halaman tidak ditemukan'),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => context.go(RouteNames.home),
+            child: const Text('Home'),
+          ),
+        ],
+      ),
+    ),
+  ),
   routes: [
     GoRoute(
       path: RouteNames.splash,

@@ -192,9 +192,18 @@ class IndieCommunityService {
           debugPrint('Community author profiles unavailable: $error');
         }
       }
-      final posts =
-          maps.map((row) => _post(row, profiles[_authorId(row)])).toList()
-            ..sort((a, b) => b.sortDate.compareTo(a.sortDate));
+      final postsById = <String, _MappedCommunityPost>{};
+      for (final row in maps) {
+        final mapped = _post(row, profiles[_authorId(row)]);
+        final id = mapped.value.id.trim();
+        if (id.isEmpty) continue;
+        final previous = postsById[id];
+        if (previous == null || mapped.sortDate.isAfter(previous.sortDate)) {
+          postsById[id] = mapped;
+        }
+      }
+      final posts = postsById.values.toList()
+        ..sort((a, b) => b.sortDate.compareTo(a.sortDate));
       return List.unmodifiable(posts.map((post) => post.value));
     } catch (error) {
       debugPrint('Community posts unavailable: $error');
