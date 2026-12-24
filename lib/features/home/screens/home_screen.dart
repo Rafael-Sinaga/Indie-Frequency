@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -1427,19 +1428,41 @@ class _ArtistSection extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final artist = artists[index];
                   final artistKey = artist.name.trim().toLowerCase();
+                  final primaryImageUrl = artist.imageUrl?.trim();
                   String? catalogCover = artist.releases
                       .map((release) => release.coverUrl?.trim())
                       .whereType<String>()
-                      .where((url) => url.isNotEmpty)
+                      .where((url) => url.isNotEmpty && url != primaryImageUrl)
                       .firstOrNull;
-                  if (catalogCover == null) {
-                    for (final track in tracks) {
-                      if (track.artistName.trim().toLowerCase() == artistKey &&
-                          track.artworkUrl?.trim().isNotEmpty == true) {
-                        catalogCover = track.artworkUrl!.trim();
-                        break;
-                      }
+                  for (final track in tracks) {
+                    final trackArtistKey = track.artistName
+                        .trim()
+                        .toLowerCase();
+                    if ((trackArtistKey == artistKey ||
+                            trackArtistKey.replaceAll(
+                                  RegExp(r'[^a-z0-9]'),
+                                  '',
+                                ) ==
+                                artistKey.replaceAll(
+                                  RegExp(r'[^a-z0-9]'),
+                                  '',
+                                )) &&
+                        track.artworkUrl?.trim().isNotEmpty == true &&
+                        track.artworkUrl!.trim() != primaryImageUrl) {
+                      catalogCover ??= track.artworkUrl!.trim();
                     }
+                  }
+                  if (kDebugMode &&
+                      const {
+                        'pamungkas',
+                        'hmgnc',
+                        'mocca',
+                        'reality club',
+                      }.contains(artistKey)) {
+                    debugPrint(
+                      'MUSISI INDIE artwork ${artist.name}: '
+                      'imageUrl=${artist.imageUrl}, fallbackUrl=$catalogCover',
+                    );
                   }
                   return _HomeArtistCard(
                     artist: artist,

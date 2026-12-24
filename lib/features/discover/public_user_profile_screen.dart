@@ -71,7 +71,14 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                   candidates: [profile],
                 )
                 .firstOrNull;
-      setState(() => _person = DiscoverPerson(profile: profile, match: match));
+      // Keep the already loaded match score while the current user's profile
+      // is unavailable or the refreshed profiles produce no match yet.
+      setState(
+        () => _person = DiscoverPerson(
+          profile: profile,
+          match: match ?? _person.match,
+        ),
+      );
     }
   }
 
