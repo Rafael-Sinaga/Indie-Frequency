@@ -491,6 +491,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 28),
         _ArtistSection(
           artists: sections.musicians,
+          tracks: _catalog.tracks,
           loading: _catalogLoading,
           onSeeAll: () => context.go(RouteNames.discover),
         ),
@@ -1386,11 +1387,13 @@ class _RadarHeroState extends State<_RadarHero> {
 class _ArtistSection extends StatelessWidget {
   const _ArtistSection({
     required this.artists,
+    required this.tracks,
     required this.loading,
     required this.onSeeAll,
   });
 
   final List<DemoArtistProfile> artists;
+  final List<IndieCatalogTrack> tracks;
   final bool loading;
   final VoidCallback onSeeAll;
 
@@ -1413,16 +1416,34 @@ class _ArtistSection extends StatelessWidget {
           _HomeSectionEntrance(
             index: 1,
             child: SizedBox(
-              height: 214,
+              height: 238,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
                 itemCount: artists.length,
                 separatorBuilder: (_, _) =>
                     const SizedBox(width: AppSpacing.sm),
                 itemBuilder: (context, index) {
                   final artist = artists[index];
+                  final artistKey = artist.name.trim().toLowerCase();
+                  String? catalogCover = artist.releases
+                      .map((release) => release.coverUrl?.trim())
+                      .whereType<String>()
+                      .where((url) => url.isNotEmpty)
+                      .firstOrNull;
+                  if (catalogCover == null) {
+                    for (final track in tracks) {
+                      if (track.artistName.trim().toLowerCase() == artistKey &&
+                          track.artworkUrl?.trim().isNotEmpty == true) {
+                        catalogCover = track.artworkUrl!.trim();
+                        break;
+                      }
+                    }
+                  }
                   return _HomeArtistCard(
                     artist: artist,
+                    fallbackImageUrl: catalogCover,
                     onTap: () {
                       final query = Uri(
                         queryParameters: {
@@ -1443,8 +1464,13 @@ class _ArtistSection extends StatelessWidget {
 }
 
 class _HomeArtistCard extends StatelessWidget {
-  const _HomeArtistCard({required this.artist, required this.onTap});
+  const _HomeArtistCard({
+    required this.artist,
+    required this.fallbackImageUrl,
+    required this.onTap,
+  });
   final DemoArtistProfile artist;
+  final String? fallbackImageUrl;
   final VoidCallback onTap;
 
   @override
@@ -1452,7 +1478,15 @@ class _HomeArtistCard extends StatelessWidget {
     child: SizedBox(
       width: 164,
       child: Container(
-        decoration: AppDecorations.glossyCard(radius: 16),
+        decoration: AppDecorations.glossyCard(radius: 16).copyWith(
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0F000000),
+              blurRadius: 14,
+              offset: Offset(0, 6),
+            ),
+          ],
+        ),
         child: Material(
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(16),
@@ -1467,6 +1501,7 @@ class _HomeArtistCard extends StatelessWidget {
                     width: double.infinity,
                     child: CatalogArtwork(
                       url: artist.imageUrl,
+                      fallbackUrl: fallbackImageUrl,
                       label: artist.name,
                       textFreeFallback: true,
                     ),
