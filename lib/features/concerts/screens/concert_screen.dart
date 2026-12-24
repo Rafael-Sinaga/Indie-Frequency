@@ -879,7 +879,7 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(18),
               child: SizedBox(
-                height: 172,
+                height: 138,
                 child: Stack(
                   fit: StackFit.passthrough,
                   children: [
@@ -914,7 +914,7 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.oswald(
                               color: AppColors.lightSurface,
-                              fontSize: 25,
+                              fontSize: 20,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -931,9 +931,9 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
             const _Eyebrow('PILIH MODE PEMESANAN'),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             RadioGroup<ConcertBookingMode>(
               groupValue: _mode,
               onChanged: (value) => setState(() {
@@ -943,19 +943,51 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
               child: Column(
                 children: [
                   for (final mode in ConcertBookingMode.values)
-                    Card(
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 9),
+                      decoration: BoxDecoration(
+                        color: _mode == mode
+                            ? const Color(0xFFFFF8F7)
+                            : const Color(0xFFFFFDF9),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: _mode == mode
+                              ? AppColors.crimson.withValues(alpha: .55)
+                              : AppColors.homeBorder,
+                          width: 1,
+                        ),
+                      ),
                       child: RadioListTile<ConcertBookingMode>(
                         value: mode,
+                        dense: true,
+                        visualDensity: const VisualDensity(
+                          horizontal: -2,
+                          vertical: -2,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 5,
+                        ),
                         title: Text(
                           mode == ConcertBookingMode.perorangan
                               ? 'Perorangan · 1 Tiket'
                               : 'Rombongan / Kolektif · 2–$maxCount Tiket',
+                          style: _body(
+                            14,
+                            AppColors.homePrimaryText,
+                            weight: FontWeight.w600,
+                          ),
                         ),
                         subtitle: Text(
                           mode == ConcertBookingMode.perorangan
                               ? '1 QR individu'
                               : 'Semua tiket dan kursi terikat dalam 1 QR Bundle Non-Splittable. Masuk bersama Lead Booker.',
+                          style: _body(
+                            12,
+                            const Color(0xFF6B6363),
+                          ).copyWith(height: 1.3),
                         ),
+                        activeColor: AppColors.crimson,
                       ),
                     ),
                 ],
@@ -963,11 +995,21 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
             ),
             const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: const Color(0xFFFFFDF9),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.crimson, width: 1.5),
+                border: Border.all(
+                  color: AppColors.crimson.withValues(alpha: .65),
+                  width: 1.2,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x12C42537),
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1004,16 +1046,16 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const Icon(Icons.check_circle, color: AppColors.crimson),
+                      const Icon(
+                        Icons.check_circle,
+                        color: AppColors.crimson,
+                        size: 19,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   const Divider(height: 1, color: AppColors.homeBorder),
                   const SizedBox(height: 8),
-                  Text(
-                    'Satu jenis tiket tersedia untuk acara ini.',
-                    style: _body(11, AppColors.homeSecondaryText),
-                  ),
                   Row(
                     children: [
                       Expanded(
@@ -1044,7 +1086,12 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                           onPressed: _count > 1
                               ? () => setState(() => _count--)
                               : null,
-                          icon: const Icon(Icons.remove),
+                          icon: const Icon(Icons.remove, size: 17),
+                          constraints: const BoxConstraints.tightFor(
+                            width: 34,
+                            height: 34,
+                          ),
+                          padding: EdgeInsets.zero,
                         ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1079,7 +1126,12 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                           onPressed: _count < maxCount
                               ? () => setState(() => _count++)
                               : null,
-                          icon: const Icon(Icons.add),
+                          icon: const Icon(Icons.add, size: 17),
+                          constraints: const BoxConstraints.tightFor(
+                            width: 34,
+                            height: 34,
+                          ),
+                          padding: EdgeInsets.zero,
                         ),
                     ],
                   ),
@@ -1093,29 +1145,7 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: _panel(),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Subtotal \u00B7 tanpa biaya tambahan',
-                      style: _body(13, AppColors.homePrimaryText),
-                    ),
-                  ),
-                  Text(
-                    formatRupiah(subtotal),
-                    style: _body(
-                      16,
-                      AppColors.homeAccent,
-                      weight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
             Text(
               'Biaya layanan  Rp0',
               style: _body(12, AppColors.homeSecondaryText),
@@ -1127,7 +1157,7 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
           decoration: const BoxDecoration(
             color: Color(0xFFFFFDF9),
             border: Border(top: BorderSide(color: Color(0x33231D19))),
@@ -1143,7 +1173,7 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                       'SUBTOTAL',
                       style: TextStyle(
                         color: Color(0xFF756C65),
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: .8,
                       ),
@@ -1152,7 +1182,7 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                       formatRupiah(subtotal),
                       style: GoogleFonts.oswald(
                         color: const Color(0xFF181615),
-                        fontSize: 23,
+                        fontSize: 19,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1165,7 +1195,7 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                   foregroundColor: Colors.white,
                   shape: const StadiumBorder(),
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  minimumSize: const Size(0, 48),
+                  minimumSize: const Size(0, 42),
                 ),
                 onPressed: () {
                   if (!requireAuthPrompt(
@@ -1178,7 +1208,10 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                     RouteNames.orderSummaryPath(event.id, _count, _ticketType),
                   );
                 },
-                child: const Text('LANJUTKAN'),
+                child: const Text(
+                  'LANJUTKAN',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           ),
