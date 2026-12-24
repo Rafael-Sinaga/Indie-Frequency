@@ -1156,64 +1156,82 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-          decoration: const BoxDecoration(
-            color: Color(0xFFFFFDF9),
-            border: Border(top: BorderSide(color: Color(0x33231D19))),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'SUBTOTAL',
-                      style: TextStyle(
-                        color: Color(0xFF756C65),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: .8,
-                      ),
-                    ),
-                    Text(
-                      formatRupiah(subtotal),
-                      style: GoogleFonts.oswald(
-                        color: const Color(0xFF181615),
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: Colors.black.withValues(alpha: 0.06),
+                width: 1,
               ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFC42537),
-                  foregroundColor: Colors.white,
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  minimumSize: const Size(0, 42),
+              boxShadow: [
+                BoxShadow(
+                  offset: const Offset(0, 6),
+                  blurRadius: 16,
+                  color: Colors.black.withValues(alpha: 0.06),
                 ),
-                onPressed: () {
-                  if (!requireAuthPrompt(
-                    context,
-                    redirectTo: RouteNames.ticketSelectionPath(event.id),
-                  )) {
-                    return;
-                  }
-                  context.push(
-                    RouteNames.orderSummaryPath(event.id, _count, _ticketType),
-                  );
-                },
-                child: const Text(
-                  'LANJUTKAN',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'SUBTOTAL',
+                        style: TextStyle(
+                          color: Color(0xFF756C65),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: .8,
+                        ),
+                      ),
+                      Text(
+                        formatRupiah(subtotal),
+                        style: GoogleFonts.oswald(
+                          color: const Color(0xFF181615),
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFC42537),
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    minimumSize: const Size(0, 42),
+                  ),
+                  onPressed: () {
+                    if (!requireAuthPrompt(
+                      context,
+                      redirectTo: RouteNames.ticketSelectionPath(event.id),
+                    )) {
+                      return;
+                    }
+                    context.push(
+                      RouteNames.orderSummaryPath(
+                        event.id,
+                        _count,
+                        _ticketType,
+                      ),
+                    );
+                  },
+                  child: const Text(
+                    'LANJUTKAN',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
