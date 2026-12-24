@@ -66,6 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Uint8List? _currentUserAvatarBytes;
   GithubReleaseUpdate? _releaseUpdate;
   bool _updateUnread = false;
+  bool _releaseDialogShowing = false;
 
   @override
   void initState() {
@@ -85,6 +86,133 @@ class _HomeScreenState extends State<HomeScreen> {
       _updateUnread =
           update != null && GithubReleaseService.instance.hasUnreadUpdate;
     });
+    if (update == null || !_updateUnread) return;
+    if (!await GithubReleaseService.instance.shouldShowUpdatePrompt(
+      update.version,
+    )) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showReleaseUpdateDialog(update);
+    });
+  }
+
+  Future<void> _showReleaseUpdateDialog(GithubReleaseUpdate update) async {
+    if (_releaseDialogShowing || !mounted) return;
+    _releaseDialogShowing = true;
+    final changelog = GithubReleaseService.instance.cleanChangelog(
+      update.changelog,
+    );
+    final shouldUpdate = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: AppDecorations.glossyCard(radius: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: AppDecorations.glossyChipActive(),
+                    child: Text(
+                      'UPDATE TERSEDIA',
+                      style: _bodyStyle(
+                        fontSize: 9,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    update.version,
+                    style: _bodyStyle(
+                      fontSize: 11,
+                      color: AppColors.homeSecondaryText,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Versi ${update.version} tersedia',
+                style: _bodyStyle(
+                  fontSize: 20,
+                  color: AppColors.homePrimaryText,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                changelog.isEmpty ? 'Pembaruan aplikasi tersedia.' : changelog,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: _bodyStyle(
+                  fontSize: 13,
+                  color: AppColors.homeSecondaryText,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  style:
+                      ElevatedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: const StadiumBorder(),
+                      ).copyWith(
+                        backgroundBuilder:
+                            AppDecorations.filledButtonBackground,
+                      ),
+                  child: const Text('Update'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () async {
+                    await GithubReleaseService.instance.dismissUpdatePrompt(
+                      update.version,
+                    );
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  },
+                  style:
+                      OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.homePrimaryText,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        side: BorderSide.none,
+                        shape: const StadiumBorder(),
+                      ).copyWith(
+                        backgroundBuilder:
+                            AppDecorations.secondaryButtonBackground,
+                      ),
+                  child: const Text('Lanjut jelajah'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    _releaseDialogShowing = false;
+    if (shouldUpdate == true) {
+      await GithubReleaseService.instance.openUpdate();
+      if (mounted) setState(() => _updateUnread = false);
+    }
   }
 
   Future<void> _loadStories() async {
@@ -336,13 +464,6 @@ class _HomeScreenState extends State<HomeScreen> {
         updateUnread: _updateUnread,
         onRead: () => setState(() => _updateUnread = false),
       ),
-      if (_releaseUpdate != null) ...[
-        const SizedBox(height: 14),
-        _ReleaseUpdateCard(
-          update: _releaseUpdate!,
-          onRead: () => setState(() => _updateUnread = false),
-        ),
-      ],
       const SizedBox(height: 16),
       CommunityStoriesBar(
         key: const ValueKey('home-stories-bar'),
@@ -445,56 +566,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _ReleaseUpdateCard extends StatelessWidget {
-  const _ReleaseUpdateCard({required this.update, required this.onRead});
-  final GithubReleaseUpdate update;
-  final VoidCallback onRead;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: AppDecorations.glossyCard(radius: 16),
-    child: Row(
-      children: [
-        const Icon(Icons.system_update_rounded, color: AppColors.homeAccent),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Versi ${update.version} tersedia',
-                style: _bodyStyle(
-                  fontSize: 13,
-                  color: AppColors.homePrimaryText,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (update.changelog.isNotEmpty)
-                Text(
-                  update.changelog,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: _bodyStyle(
-                    fontSize: 11,
-                    color: AppColors.homeSecondaryText,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        TextButton(
-          onPressed: () async {
-            await GithubReleaseService.instance.openUpdate();
-            onRead();
-          },
-          child: const Text('Update Now'),
-        ),
-      ],
-    ),
-  );
-}
-
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
     required this.update,
@@ -574,30 +645,16 @@ class _HomeHeader extends StatelessWidget {
                               ),
                               const SizedBox(height: 16),
                               if (update != null)
-                                ListTile(
-                                  leading: const Icon(
-                                    Icons.system_update_rounded,
-                                    color: AppColors.homeAccent,
-                                  ),
-                                  title: Text(
-                                    'Indie Frequency ${update!.version} tersedia',
-                                  ),
-                                  subtitle: Text(
-                                    update!.changelog.isEmpty
-                                        ? 'Pembaruan aplikasi tersedia.'
-                                        : update!.changelog,
-                                    maxLines: 4,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  trailing: TextButton(
-                                    onPressed: () async {
-                                      await GithubReleaseService.instance
-                                          .openUpdate();
-                                      if (context.mounted)
-                                        Navigator.pop(sheetContext);
-                                    },
-                                    child: const Text('Update Now'),
-                                  ),
+                                _ReleaseNotificationCard(
+                                  update: update!,
+                                  onUpdate: () async {
+                                    await GithubReleaseService.instance
+                                        .openUpdate();
+                                    if (sheetContext.mounted) {
+                                      Navigator.pop(sheetContext);
+                                    }
+                                    onRead();
+                                  },
                                 )
                               else
                                 const ListTile(
@@ -625,8 +682,12 @@ class _HomeHeader extends StatelessWidget {
                           right: -1,
                           top: 0,
                           child: CircleAvatar(
-                            radius: 3,
-                            backgroundColor: AppColors.homeAccent,
+                            radius: 5,
+                            backgroundColor: Colors.white,
+                            child: CircleAvatar(
+                              radius: 3.5,
+                              backgroundColor: AppColors.crimson,
+                            ),
                           ),
                         ),
                     ],
@@ -720,6 +781,106 @@ class _HomeHeader extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _ReleaseNotificationCard extends StatelessWidget {
+  const _ReleaseNotificationCard({
+    required this.update,
+    required this.onUpdate,
+  });
+
+  final GithubReleaseUpdate update;
+  final VoidCallback onUpdate;
+
+  @override
+  Widget build(BuildContext context) {
+    final changelog = GithubReleaseService.instance.cleanChangelog(
+      update.changelog,
+    );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: AppDecorations.glossyCard(radius: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: AppDecorations.glossyChipActive(),
+                child: Text(
+                  'Update',
+                  style: _bodyStyle(
+                    fontSize: 10,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: AppDecorations.glossyChipInactive(),
+                  child: Text(
+                    '${update.version} • Indie Frequency',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _bodyStyle(
+                      fontSize: 10,
+                      color: AppColors.homeSecondaryText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Versi ${update.version} Tersedia',
+            style: _bodyStyle(
+              fontSize: 16,
+              color: AppColors.homePrimaryText,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            changelog.isEmpty ? 'Pembaruan aplikasi tersedia.' : changelog,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: _bodyStyle(fontSize: 12, color: AppColors.homeSecondaryText),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: ElevatedButton(
+              onPressed: onUpdate,
+              style:
+                  ElevatedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 9,
+                    ),
+                    shape: const StadiumBorder(),
+                  ).copyWith(
+                    backgroundBuilder: AppDecorations.filledButtonBackground,
+                  ),
+              child: const Text('Update'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

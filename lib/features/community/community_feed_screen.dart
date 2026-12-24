@@ -24,6 +24,7 @@ import '../../core/supabase/supabase_service.dart';
 import '../../shared/widgets/app_components.dart';
 import '../../shared/widgets/app_feedback_popup.dart';
 import '../../shared/widgets/app_search_field.dart';
+import '../../shared/widgets/animated_follow_button.dart';
 import '../../shared/widgets/editorial_refresh_wrapper.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
 import '../../shared/widgets/catalog_music_widgets.dart';
@@ -626,12 +627,13 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
       else
         SizedBox(
           key: const ValueKey('community-affinity-section'),
-          height: 216,
+          height: 232,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             key: const ValueKey('community-affinity-carousel'),
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
             itemCount: _friendMatches.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final match = _friendMatches[index];
               final person = DiscoverPerson(
@@ -666,17 +668,21 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
           style: _text(11, AppColors.homeSecondaryText),
         ),
         const SizedBox(height: 8),
-        for (final suggestion in suggestions) ...[
+        for (var index = 0; index < suggestions.length; index++) ...[
           CatalogTrackTile(
-            title: suggestion.track.title,
-            artist: suggestion.track.artistName,
-            album: suggestion.track.albumName,
-            artworkUrl: suggestion.track.artworkUrl,
-            artistImageUrl: suggestion.track.artistImageUrl,
-            audioUrl: suggestion.track.audioUrl,
-            duration: suggestion.track.duration,
-            source: suggestion.reasons.join(' · '),
+            key: ValueKey(
+              'community-suggested-track-${suggestions[index].track.id}',
+            ),
+            title: suggestions[index].track.title,
+            artist: suggestions[index].track.artistName,
+            album: suggestions[index].track.albumName,
+            artworkUrl: suggestions[index].track.artworkUrl,
+            artistImageUrl: suggestions[index].track.artistImageUrl,
+            audioUrl: suggestions[index].track.audioUrl,
+            duration: suggestions[index].track.duration,
+            source: suggestions[index].reasons.join(' · '),
           ),
+          if (index < suggestions.length - 1) const SizedBox(height: 10),
         ],
       ],
     );
@@ -2132,7 +2138,7 @@ class _CommunityAffinityCard extends StatelessWidget {
     width: 244,
     child: Container(
       key: ValueKey('community-affinity-card-${match.profile.username}'),
-      decoration: AppDecorations.glossyCard(radius: 20),
+      decoration: AppDecorations.glossyCompactCard(radius: 20),
       child: Column(
         children: [
           Expanded(
@@ -2230,36 +2236,15 @@ class _CommunityAffinityCard extends StatelessWidget {
                 final isFollowed = followedPeople.contains(
                   match.profile.username.toLowerCase(),
                 );
-                return SizedBox(
-                  width: double.infinity,
+                return AnimatedFollowButton(
+                  key: ValueKey(
+                    'community-suggestion-follow-${match.profile.username}',
+                  ),
+                  isFollowing: isFollowed,
+                  matchScore: match.matchPercentage,
+                  onPressed: () => onFollow(!isFollowed),
                   height: 36,
-                  child: isFollowed
-                      ? OutlinedButton(
-                          key: ValueKey(
-                            'community-suggestion-follow-${match.profile.username}',
-                          ),
-                          onPressed: () => onFollow(false),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.homePrimaryText,
-                            side: const BorderSide(color: AppColors.homeBorder),
-                            padding: EdgeInsets.zero,
-                            shape: const StadiumBorder(),
-                          ),
-                          child: const Text('Mengikuti'),
-                        )
-                      : FilledButton(
-                          key: ValueKey(
-                            'community-suggestion-follow-${match.profile.username}',
-                          ),
-                          onPressed: () => onFollow(true),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.crimson,
-                            foregroundColor: AppColors.homeSurface,
-                            padding: EdgeInsets.zero,
-                            shape: const StadiumBorder(),
-                          ),
-                          child: const Text('Ikuti'),
-                        ),
+                  fontSize: 11,
                 );
               },
             ),

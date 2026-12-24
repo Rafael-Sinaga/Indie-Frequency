@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -12,6 +12,7 @@ import '../../core/services/taste_recommendation_service.dart';
 import '../community/data/community_feed_data.dart';
 import '../profile/widgets/followed_artist_cards.dart';
 import '../../shared/widgets/app_feedback_popup.dart';
+import '../../shared/widgets/animated_follow_button.dart';
 import '../../shared/widgets/catalog_empty_state.dart';
 import '../../shared/widgets/profile_avatar.dart';
 import 'data/discover_people_data.dart';
@@ -233,40 +234,15 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _followLoading || _followStatusLoading
-                          ? null
-                          : _toggleFollow,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _followed
-                            ? AppColors.homeSurface
-                            : AppColors.primary,
-                        foregroundColor: _followed
-                            ? AppColors.homePrimaryText
-                            : const Color(0xFFFFFAF6),
-                        side: _followed
-                            ? const BorderSide(color: AppColors.homeBorder)
-                            : null,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                      icon: _followStatusLoading
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Icon(_followed ? Icons.check : Icons.add, size: 18),
-                      label: Text(
-                        _followStatusLoading
-                            ? 'Memuat'
-                            : _followed
-                            ? 'Mengikuti'
-                            : 'Ikuti',
-                      ),
-                    ),
+                  AnimatedFollowButton(
+                    isFollowing: _followed,
+                    matchScore: widget.person.score,
+                    onPressed: _followLoading || _followStatusLoading
+                        ? null
+                        : _toggleFollow,
+                    isLoading: _followLoading || _followStatusLoading,
+                    height: 48,
+                    fontSize: 14,
                   ),
                 ],
               ),
@@ -446,5 +422,3 @@ class _ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) =>
       ProfileAvatar(size: 60, displayName: name, avatarUrl: url);
 }
-
-

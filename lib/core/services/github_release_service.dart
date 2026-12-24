@@ -29,6 +29,7 @@ class GithubReleaseService {
   static const owner = 'Rafael-Sinaga';
   static const repository = 'Indie-Frequency';
   static const _seenKey = 'github_release_seen_version';
+  static const _dismissedPromptKey = 'github_release_dismissed_prompt_version';
 
   GithubReleaseUpdate? latestUpdate;
   bool hasUnreadUpdate = false;
@@ -85,6 +86,23 @@ class GithubReleaseService {
     await prefs.setString(_seenKey, update.version);
     hasUnreadUpdate = false;
   }
+
+  Future<bool> shouldShowUpdatePrompt(String version) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_dismissedPromptKey) != version;
+  }
+
+  Future<void> dismissUpdatePrompt(String version) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_dismissedPromptKey, version);
+  }
+
+  String cleanChangelog(String value) => value
+      .replaceAll(RegExp(r'\[([^\]]+)\]\([^)]+\)'), r'$1')
+      .replaceAll(RegExp(r'^\s{0,3}#{1,6}\s*', multiLine: true), '')
+      .replaceAll(RegExp(r'^\s*[-*+]\s+', multiLine: true), '• ')
+      .replaceAll(RegExp(r'[*_`~]'), '')
+      .trim();
 
   Future<void> openUpdate() async {
     final update = latestUpdate;
