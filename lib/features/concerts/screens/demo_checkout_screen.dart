@@ -817,7 +817,7 @@ const _bookingCodeStyle = TextStyle(
 );
 final _checkoutPrimaryButton = FilledButton.styleFrom(
   backgroundColor: _receiptCrimson,
-  foregroundColor: _receiptPaper,
+  foregroundColor: Colors.white,
   minimumSize: const Size.fromHeight(50),
   shape: const StadiumBorder(),
   textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: .5),

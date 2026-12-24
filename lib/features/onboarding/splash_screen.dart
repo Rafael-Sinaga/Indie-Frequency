@@ -57,48 +57,80 @@ class _SplashScreenState extends State<SplashScreen>
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
       body: LayoutBuilder(
-        builder: (context, constraints) => Stack(
-          fit: StackFit.expand,
-          children: [
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(0, -.12),
-                  radius: 1.12,
-                  colors: [
-                    AppColors.brandSubtleLight,
-                    AppColors.homeBackground,
-                  ],
-                  stops: [0, .78],
+        builder: (context, constraints) => SizedBox.expand(
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment(0, -.12),
+                    radius: 1.12,
+                    colors: [
+                      AppColors.brandSubtleLight,
+                      AppColors.homeBackground,
+                    ],
+                    stops: [0, .78],
+                  ),
                 ),
               ),
-            ),
-            Positioned.fill(child: CustomPaint(painter: _ResonancePainter())),
-            Center(
-              child: FadeTransition(
-                opacity: _opacity,
-                child: ScaleTransition(
-                  scale: _scale,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+              Positioned.fill(child: CustomPaint(painter: _ResonancePainter())),
+              Center(
+                child: FadeTransition(
+                  opacity: _opacity,
+                  child: ScaleTransition(
+                    scale: _scale,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _SoundwaveMark(size: 112, radius: 16),
+                        const SizedBox(height: 10),
+                        Text(
+                          'INDIE FREQUENCY',
+                          style: GoogleFonts.spaceGrotesk(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: .6,
+                            color: AppColors.homePrimaryText,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'JELAJAH MUSIK BERSAMA',
+                          style: GoogleFonts.spaceGrotesk(
+                            fontSize: 12,
+                            letterSpacing: .6,
+                            color: AppColors.homePrimaryText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 88,
+                right: 88,
+                bottom: 48,
+                child: AnimatedBuilder(
+                  animation: _reveal,
+                  builder: (context, child) => Column(
                     children: [
-                      _SoundwaveMark(size: 112, radius: 16),
-                      const SizedBox(height: 10),
-                      Text(
-                        'INDIE FREQUENCY',
-                        style: GoogleFonts.spaceGrotesk(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: .6,
-                          color: AppColors.homePrimaryText,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: _reveal.value,
+                          minHeight: 3,
+                          backgroundColor: AppColors.homeBorder,
+                          color: AppColors.homeAccent,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Text(
-                        'JELAJAH MUSIK BERSAMA',
+                        'MEMUAT',
                         style: GoogleFonts.spaceGrotesk(
-                          fontSize: 12,
-                          letterSpacing: .6,
+                          fontSize: 10,
+                          letterSpacing: .5,
                           color: AppColors.homePrimaryText,
                         ),
                       ),
@@ -106,38 +138,8 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              left: 88,
-              right: 88,
-              bottom: 48,
-              child: AnimatedBuilder(
-                animation: _reveal,
-                builder: (context, child) => Column(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: LinearProgressIndicator(
-                        value: _reveal.value,
-                        minHeight: 3,
-                        backgroundColor: AppColors.homeBorder,
-                        color: AppColors.homeAccent,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'MEMUAT',
-                      style: GoogleFonts.spaceGrotesk(
-                        fontSize: 10,
-                        letterSpacing: .5,
-                        color: AppColors.homePrimaryText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

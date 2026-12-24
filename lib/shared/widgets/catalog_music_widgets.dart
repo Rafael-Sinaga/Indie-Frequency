@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_decorations.dart';
 import '../../core/services/in_app_audio_player_service.dart';
 import 'catalog_empty_state.dart';
 
@@ -25,58 +26,61 @@ class CatalogArtistCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: 184,
-    child: Material(
-      color: AppColors.homeSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: AppColors.homeBorder),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: double.infinity,
-              height: 124,
-              child: CatalogArtwork(
-                url: imageUrl,
-                label: name,
-                textFreeFallback: textFreeArtworkFallback,
+    child: Container(
+      decoration: AppDecorations.glossyCard(radius: 8),
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: AppColors.homeBorder),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                height: 124,
+                child: CatalogArtwork(
+                  url: imageUrl,
+                  label: name,
+                  textFreeFallback: textFreeArtworkFallback,
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.homePrimaryText,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.homePrimaryText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    [genre, origin]
-                        .where((value) => value?.trim().isNotEmpty ?? false)
-                        .join(' · '),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.homeSecondaryText,
-                      fontSize: 11,
+                    const SizedBox(height: 3),
+                    Text(
+                      [genre, origin]
+                          .where((value) => value?.trim().isNotEmpty ?? false)
+                          .join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.homeSecondaryText,
+                        fontSize: 11,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
@@ -110,62 +114,71 @@ class CatalogTrackTile extends StatelessWidget {
   final bool textFreeArtworkFallback;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: SizedBox(
-      width: 54,
-      height: 54,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
-        child: CatalogArtwork(
-          url: artistImageUrl ?? artworkUrl,
-          fallbackUrl: artistImageUrl == null ? null : artworkUrl,
-          label: title,
-          textFreeFallback: textFreeArtworkFallback,
+  Widget build(BuildContext context) => Container(
+    decoration: AppDecorations.glossyTrackTile(radius: 14),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: SizedBox(
+          width: 48,
+          height: 48,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: CatalogArtwork(
+              url: artistImageUrl ?? artworkUrl,
+              fallbackUrl: artistImageUrl == null ? null : artworkUrl,
+              label: title,
+              textFreeFallback: textFreeArtworkFallback,
+            ),
+          ),
+        ),
+        title: Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.homePrimaryText,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
+        ),
+        subtitle: Text(
+          [
+            artist,
+            _formatDuration(duration),
+          ].where((value) => value?.trim().isNotEmpty ?? false).join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.homeSecondaryText,
+            fontSize: 11,
+          ),
+        ),
+        onTap: onTap,
+        trailing: IconButton(
+          tooltip: audioUrl?.trim().isNotEmpty == true
+              ? 'Putar cuplikan'
+              : 'Audio tidak tersedia',
+          onPressed: audioUrl?.trim().isNotEmpty == true
+              ? () => InAppAudioPlayerService.instance.playTrack(
+                  TrackItem(
+                    id: '$artist:$title',
+                    title: title,
+                    artist: artist,
+                    album: album,
+                    artworkUrl: artworkUrl,
+                    audioUrl: audioUrl!,
+                    duration: duration,
+                  ),
+                )
+              : null,
+          icon: const Icon(Icons.play_circle_outline_rounded),
+          color: audioUrl?.trim().isNotEmpty == true
+              ? AppColors.homeAccent
+              : AppColors.homeSecondaryText,
         ),
       ),
-    ),
-    title: Text(
-      title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        color: AppColors.homePrimaryText,
-        fontWeight: FontWeight.w700,
-        fontSize: 13,
-      ),
-    ),
-    subtitle: Text(
-      [
-        artist,
-        _formatDuration(duration),
-      ].where((value) => value?.trim().isNotEmpty ?? false).join(' · '),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: AppColors.homeSecondaryText, fontSize: 11),
-    ),
-    onTap: onTap,
-    trailing: IconButton(
-      tooltip: audioUrl?.trim().isNotEmpty == true
-          ? 'Putar cuplikan'
-          : 'Audio tidak tersedia',
-      onPressed: audioUrl?.trim().isNotEmpty == true
-          ? () => InAppAudioPlayerService.instance.playTrack(
-              TrackItem(
-                id: '$artist:$title',
-                title: title,
-                artist: artist,
-                album: album,
-                artworkUrl: artworkUrl,
-                audioUrl: audioUrl!,
-                duration: duration,
-              ),
-            )
-          : null,
-      icon: const Icon(Icons.play_circle_outline_rounded),
-      color: audioUrl?.trim().isNotEmpty == true
-          ? AppColors.homeAccent
-          : AppColors.homeSecondaryText,
     ),
   );
 }
@@ -224,7 +237,7 @@ class CatalogAbstractArtwork extends StatelessWidget {
   Widget build(BuildContext context) => const ColoredBox(
     color: Color(0xFF2A2021),
     child: Stack(
-      fit: StackFit.expand,
+      fit: StackFit.passthrough,
       children: [
         DecoratedBox(
           decoration: BoxDecoration(

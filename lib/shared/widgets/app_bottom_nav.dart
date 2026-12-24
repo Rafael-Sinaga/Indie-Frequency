@@ -69,10 +69,7 @@ class AppBottomNav extends StatelessWidget {
                       child: Container(
                         height: 66,
                         padding: const EdgeInsets.symmetric(horizontal: 6),
-                        decoration: AppDecorations.glossyCard(
-                          radius: 999,
-                          elevated: true,
-                        ).copyWith(gradient: AppDecorations.frostedPearl),
+                        decoration: AppDecorations.glossyNavBar(),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(999),
                           child: Row(
@@ -98,7 +95,7 @@ class AppBottomNav extends StatelessWidget {
   Widget _destination(int index, {bool vertical = false}) {
     final item = _items[index];
     final selected = index == navigationShell.currentIndex;
-    final foreground = selected ? AppColors.primary : AppColors.secondaryText;
+    final foreground = selected ? Colors.white : AppColors.secondaryText;
     return Semantics(
       container: true,
       button: true,
@@ -121,12 +118,9 @@ class AppBottomNav extends StatelessWidget {
                   horizontal: vertical ? 10 : 8,
                   vertical: 6,
                 ),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? const Color(0xFFF3DDE0)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(999),
-                ),
+                decoration: selected
+                    ? AppDecorations.glossyNavActivePill()
+                    : BoxDecoration(borderRadius: BorderRadius.circular(999)),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,

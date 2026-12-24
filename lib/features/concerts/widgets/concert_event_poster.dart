@@ -33,7 +33,7 @@ class _AbstractConcertArtwork extends StatelessWidget {
   Widget build(BuildContext context) => const ColoredBox(
     color: Color(0xFF21191A),
     child: Stack(
-      fit: StackFit.expand,
+      fit: StackFit.passthrough,
       children: [
         DecoratedBox(
           decoration: BoxDecoration(

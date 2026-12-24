@@ -190,7 +190,7 @@ class _AuthEntryScreenState extends State<AuthEntryScreen> {
                 width: double.infinity,
                 height: 190,
                 child: Stack(
-                  fit: StackFit.expand,
+                  fit: StackFit.passthrough,
                   children: [
                     AppLoadingImage(
                       path: 'assets/images/onboarding-musician.png',

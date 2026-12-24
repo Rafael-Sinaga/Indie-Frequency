@@ -258,7 +258,7 @@ class _EditorialRefreshWrapperState extends State<EditorialRefreshWrapper>
         child: IgnorePointer(
           ignoring: true,
           child: Stack(
-            fit: StackFit.expand,
+            fit: StackFit.passthrough,
             children: [
               AnimatedOpacity(
                 opacity: _refreshing ? 1 : 0,
@@ -332,7 +332,7 @@ class _VinylIndicator extends StatelessWidget {
         width: size,
         height: size,
         child: Stack(
-          fit: StackFit.expand,
+          fit: StackFit.passthrough,
           children: [
             Transform.rotate(
               angle: spinning ? rotation : progress * math.pi * .7,

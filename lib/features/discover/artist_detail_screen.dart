@@ -316,7 +316,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
         child: SizedBox(
           height: 356,
           child: Stack(
-            fit: StackFit.expand,
+            fit: StackFit.passthrough,
             children: [
               if (artist.image?.trim().isNotEmpty ?? false)
                 Image.network(
@@ -618,7 +618,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
         children: [
           Expanded(
             child: Stack(
-              fit: StackFit.expand,
+              fit: StackFit.passthrough,
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),

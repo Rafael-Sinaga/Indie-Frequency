@@ -249,7 +249,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
         if (groupIndex == _groupIndex && mounted) _progress.forward();
       },
       child: Stack(
-        fit: StackFit.expand,
+        fit: StackFit.passthrough,
         children: [
           _storyImage(story),
           const DecoratedBox(

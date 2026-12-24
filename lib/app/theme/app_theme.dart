@@ -48,6 +48,8 @@ abstract final class AppTheme {
         borderRadius: BorderRadius.circular(AppRadii.full),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      elevation: 2,
+      pressElevation: 3,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -74,7 +76,7 @@ abstract final class AppTheme {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: Colors.transparent,
-        foregroundColor: const Color(0xFFFFFAF6),
+        foregroundColor: Colors.white,
         disabledBackgroundColor: Colors.transparent,
         disabledForegroundColor: AppColors.disabledText,
         minimumSize: const Size(48, 48),
@@ -91,13 +93,13 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.full),
         ),
-      ),
+      ).copyWith(backgroundBuilder: AppDecorations.secondaryButtonBackground),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: AppColors.primary,
         minimumSize: const Size(44, 44),
-      ),
+      ).copyWith(backgroundBuilder: AppDecorations.secondaryButtonBackground),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(

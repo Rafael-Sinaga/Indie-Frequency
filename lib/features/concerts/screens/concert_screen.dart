@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../app/motion/app_motion.dart';
 import '../../../app/router/router_names.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_decorations.dart';
 import '../../../core/auth/auth_gate.dart';
 import '../../../core/services/indie_concert_service.dart';
 import '../../../shared/widgets/catalog_empty_state.dart';
@@ -196,11 +197,7 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                         Expanded(
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14),
-                            decoration: BoxDecoration(
-                              color: AppColors.homeSurface,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: AppColors.homeBorder),
-                            ),
+                            decoration: AppDecorations.glossySecondaryButton(),
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<String>(
                                 value: _genre,
@@ -431,6 +428,13 @@ class _ConcertCalendar extends StatelessWidget {
                   Icons.chevron_left_rounded,
                   color: AppColors.homeSecondaryText,
                 ),
+                style:
+                    IconButton.styleFrom(
+                      foregroundColor: AppColors.homeSecondaryText,
+                    ).copyWith(
+                      backgroundBuilder:
+                          AppDecorations.secondaryIconButtonBackground,
+                    ),
               ),
               IconButton(
                 key: const ValueKey('concert-calendar-next'),
@@ -443,6 +447,13 @@ class _ConcertCalendar extends StatelessWidget {
                   Icons.chevron_right_rounded,
                   color: AppColors.homeSecondaryText,
                 ),
+                style:
+                    IconButton.styleFrom(
+                      foregroundColor: AppColors.homeSecondaryText,
+                    ).copyWith(
+                      backgroundBuilder:
+                          AppDecorations.secondaryIconButtonBackground,
+                    ),
               ),
             ],
           ),
@@ -499,19 +510,18 @@ class _ConcertCalendar extends StatelessWidget {
                       customBorder: const CircleBorder(),
                       onTap: () => onDateSelected(date),
                       child: Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isSelected
-                              ? AppColors.homeAccent
-                              : Colors.transparent,
-                          border: isToday
-                              ? Border.all(
-                                  color: isSelected
-                                      ? AppColors.homePrimaryText
-                                      : AppColors.homeAccent,
-                                )
-                              : null,
-                        ),
+                        decoration:
+                            AppDecorations.glossyCalendarDay(
+                              selected: isSelected,
+                            ).copyWith(
+                              border: isToday
+                                  ? Border.all(
+                                      color: isSelected
+                                          ? Colors.white
+                                          : AppColors.homeAccent,
+                                    )
+                                  : null,
+                            ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -520,7 +530,7 @@ class _ConcertCalendar extends StatelessWidget {
                               style: _body(
                                 11,
                                 isSelected
-                                    ? AppColors.homeBackground
+                                    ? Colors.white
                                     : AppColors.homePrimaryText,
                                 weight: isSelected || isToday
                                     ? FontWeight.w700
@@ -806,6 +816,11 @@ class _ConcertDetailsScreenState extends State<ConcertDetailsScreen> {
                   for (final artist in similarArtists)
                     ActionChip(
                       label: Text(artist),
+                      backgroundColor: AppColors.homeSurface,
+                      side: const BorderSide(color: Color(0xBFFFFFFF)),
+                      elevation: 1,
+                      pressElevation: 2,
+                      shape: const StadiumBorder(),
                       onPressed: () => context.push(
                         '${RouteNames.artistDetails}?name=${Uri.encodeQueryComponent(artist)}&genre=${Uri.encodeQueryComponent(event.genre)}',
                       ),
@@ -866,7 +881,7 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
               child: SizedBox(
                 height: 172,
                 child: Stack(
-                  fit: StackFit.expand,
+                  fit: StackFit.passthrough,
                   children: [
                     ConcertEventPoster(event: event),
                     const DecoratedBox(
@@ -1010,18 +1025,22 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                       if (_mode == ConcertBookingMode.rombongan)
                         IconButton(
                           tooltip: 'Kurangi jumlah tiket',
-                          style: IconButton.styleFrom(
-                            backgroundColor: _count > 1
-                                ? AppColors.homeAccent
-                                : AppColors.homeRaisedSurface,
-                            foregroundColor: _count > 1
-                                ? AppColors.homeBackground
-                                : AppColors.homeSecondaryText,
-                            disabledBackgroundColor:
-                                AppColors.homeRaisedSurface,
-                            disabledForegroundColor:
-                                AppColors.homeSecondaryText,
-                          ),
+                          style:
+                              IconButton.styleFrom(
+                                backgroundColor: _count > 1
+                                    ? AppColors.homeAccent
+                                    : AppColors.homeRaisedSurface,
+                                foregroundColor: _count > 1
+                                    ? Colors.white
+                                    : AppColors.homeSecondaryText,
+                                disabledBackgroundColor:
+                                    AppColors.homeRaisedSurface,
+                                disabledForegroundColor:
+                                    AppColors.homeSecondaryText,
+                              ).copyWith(
+                                backgroundBuilder:
+                                    AppDecorations.metallicIconButtonBackground,
+                              ),
                           onPressed: _count > 1
                               ? () => setState(() => _count--)
                               : null,
@@ -1041,18 +1060,22 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
                       if (_mode == ConcertBookingMode.rombongan)
                         IconButton(
                           tooltip: 'Tambah jumlah tiket',
-                          style: IconButton.styleFrom(
-                            backgroundColor: _count < maxCount
-                                ? AppColors.homeAccent
-                                : AppColors.homeRaisedSurface,
-                            foregroundColor: _count < maxCount
-                                ? AppColors.homeBackground
-                                : AppColors.homeSecondaryText,
-                            disabledBackgroundColor:
-                                AppColors.homeRaisedSurface,
-                            disabledForegroundColor:
-                                AppColors.homeSecondaryText,
-                          ),
+                          style:
+                              IconButton.styleFrom(
+                                backgroundColor: _count < maxCount
+                                    ? AppColors.homeAccent
+                                    : AppColors.homeRaisedSurface,
+                                foregroundColor: _count < maxCount
+                                    ? Colors.white
+                                    : AppColors.homeSecondaryText,
+                                disabledBackgroundColor:
+                                    AppColors.homeRaisedSurface,
+                                disabledForegroundColor:
+                                    AppColors.homeSecondaryText,
+                              ).copyWith(
+                                backgroundBuilder:
+                                    AppDecorations.metallicIconButtonBackground,
+                              ),
                           onPressed: _count < maxCount
                               ? () => setState(() => _count++)
                               : null,
@@ -1139,7 +1162,7 @@ class _TicketSelectionScreenState extends State<TicketSelectionScreen> {
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFFC42537),
-                  foregroundColor: const Color(0xFFF7F3EB),
+                  foregroundColor: Colors.white,
                   shape: const StadiumBorder(),
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   minimumSize: const Size(0, 48),
@@ -1172,103 +1195,117 @@ class _ConcertListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppPressScale(
-    child: Material(
-      color: AppColors.homeSurface,
-      elevation: 2,
-      shadowColor: AppColors.homePrimaryText.withValues(alpha: .08),
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        key: ValueKey('concert-event-${event.id}'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Container(
-                width: 68,
-                height: 78,
-                decoration: BoxDecoration(
-                  color: AppColors.homeAccent.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${event.dateTime.day}',
-                      style: _display(
-                        30,
-                      ).copyWith(color: AppColors.homeAccent, height: 1),
+    child: Container(
+      decoration: AppDecorations.glossyConcertCard(radius: 20),
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('concert-event-${event.id}'),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 68,
+                  height: 78,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFFFBE8E9), Color(0xFFF2DADD)],
                     ),
-                    Text(
-                      _monthShort(event.dateTime.month).toUpperCase(),
-                      style: _body(
-                        10,
-                        AppColors.homeAccent,
-                        weight: FontWeight.w700,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0x99FFFFFF)),
+                    boxShadow: AppDecorations.glossyActionShadow,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '${event.dateTime.day}',
+                        style: _display(
+                          30,
+                        ).copyWith(color: AppColors.homeAccent, height: 1),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 14),
-              Container(width: 1, height: 76, color: AppColors.homeBorder),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      event.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: _display(21),
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 15,
-                          color: AppColors.homeSecondaryText,
+                      Text(
+                        _monthShort(event.dateTime.month).toUpperCase(),
+                        style: _body(
+                          10,
+                          AppColors.homeAccent,
+                          weight: FontWeight.w700,
                         ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            '${event.venue} · ${event.artist}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: _body(11, AppColors.homeSecondaryText),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Container(width: 1, height: 76, color: AppColors.homeBorder),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        event.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: _display(21),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 15,
+                            color: AppColors.homeSecondaryText,
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 9),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 5,
-                      children: [
-                        _ticketTag(event.genre),
-                        _ticketTag(
-                          event.isDemoSchedule
-                              ? 'DEMO'
-                              : event.hasTicketPrice
-                              ? 'MULAI ${formatRupiah(event.price)}'
-                              : 'INFO TIKET',
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              '${event.venue} · ${event.artist}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _body(11, AppColors.homeSecondaryText),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 9),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 5,
+                        children: [
+                          _ticketTag(event.genre),
+                          _ticketTag(
+                            event.isDemoSchedule
+                                ? 'DEMO'
+                                : event.hasTicketPrice
+                                ? 'MULAI ${formatRupiah(event.price)}'
+                                : 'INFO TIKET',
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              const Icon(
-                Icons.arrow_forward_rounded,
-                color: AppColors.homeAccent,
-                size: 18,
-              ),
-            ],
+                const SizedBox(width: 6),
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: AppDecorations.glossySecondaryButton(radius: 999),
+                  child: const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: AppColors.homeAccent,
+                    size: 18,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1293,10 +1330,7 @@ String _monthShort(int month) => const [
 
 Widget _ticketTag(String label) => Container(
   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-  decoration: BoxDecoration(
-    color: AppColors.homeBackground,
-    borderRadius: BorderRadius.circular(999),
-  ),
+  decoration: AppDecorations.glossySecondaryButton(radius: 999),
   child: Text(
     label,
     maxLines: 1,
@@ -1365,21 +1399,20 @@ class _PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppPressScale(
     enabled: onTap != null,
-    child: Material(
-      color: AppColors.homeAccent,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
+    child: Container(
+      decoration: AppDecorations.metallicButton(radius: 12),
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          height: 54,
-          child: Center(
-            child: Text(
-              label,
-              style: _body(
-                13,
-                AppColors.homeBackground,
-                weight: FontWeight.w700,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: 54,
+            child: Center(
+              child: Text(
+                label,
+                style: _body(13, Colors.white, weight: FontWeight.w700),
               ),
             ),
           ),
@@ -1435,15 +1468,15 @@ AppBar _appBar(BuildContext context, String title) => AppBar(
       onPressed: () => context.pop(),
       icon: const Icon(Icons.arrow_back_rounded),
       tooltip: 'Kembali',
+      style: IconButton.styleFrom(foregroundColor: AppColors.homePrimaryText)
+          .copyWith(
+            backgroundBuilder: AppDecorations.secondaryIconButtonBackground,
+          ),
     ),
   ),
 );
 
-BoxDecoration _panel() => BoxDecoration(
-  color: AppColors.homeSurface,
-  borderRadius: BorderRadius.circular(12),
-  border: Border.all(color: AppColors.homeBorder),
-);
+BoxDecoration _panel() => AppDecorations.glossyConcertCard(radius: 12);
 TextStyle _display(double size) => GoogleFonts.oswald(
   fontSize: size,
   height: 1.04,

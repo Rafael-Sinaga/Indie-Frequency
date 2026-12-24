@@ -67,59 +67,64 @@ class _AppLoadingScreenState extends State<AppLoadingScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.homeBackground,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(0, -.1),
-                radius: 1,
-                colors: [AppColors.brandSubtleLight, AppColors.homeBackground],
-                stops: [0, .8],
+      body: SizedBox.expand(
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0, -.1),
+                  radius: 1,
+                  colors: [
+                    AppColors.brandSubtleLight,
+                    AppColors.homeBackground,
+                  ],
+                  stops: [0, .8],
+                ),
               ),
             ),
-          ),
-          Center(
-            child: FadeTransition(
-              opacity: CurvedAnimation(
-                parent: _progress,
-                curve: AppMotion.easeOut,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const _LoadingBrandMark(),
-                  const SizedBox(height: 14),
-                  Text(
-                    'INDIE FREQUENCY',
-                    style: GoogleFonts.spaceGrotesk(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: .6,
-                      color: AppColors.homePrimaryText,
+            Center(
+              child: FadeTransition(
+                opacity: CurvedAnimation(
+                  parent: _progress,
+                  curve: AppMotion.easeOut,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const _LoadingBrandMark(),
+                    const SizedBox(height: 14),
+                    Text(
+                      'INDIE FREQUENCY',
+                      style: GoogleFonts.spaceGrotesk(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: .6,
+                        color: AppColors.homePrimaryText,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 28),
-                  AnimatedBuilder(
-                    animation: _progress,
-                    builder: (context, child) =>
-                        _LoadingBars(progress: _progress.value),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'MENYIAPKAN FREKUENSI',
-                    style: GoogleFonts.spaceGrotesk(
-                      fontSize: 10,
-                      letterSpacing: 1.2,
-                      color: AppColors.homeSecondaryText,
+                    const SizedBox(height: 28),
+                    AnimatedBuilder(
+                      animation: _progress,
+                      builder: (context, child) =>
+                          _LoadingBars(progress: _progress.value),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 18),
+                    Text(
+                      'MENYIAPKAN FREKUENSI',
+                      style: GoogleFonts.spaceGrotesk(
+                        fontSize: 10,
+                        letterSpacing: 1.2,
+                        color: AppColors.homeSecondaryText,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

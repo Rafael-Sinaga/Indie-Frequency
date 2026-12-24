@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_decorations.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../app/motion/app_motion.dart';
 import '../../core/auth/auth_gate.dart';
@@ -246,7 +247,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 builder: (context, activeTrack, _) {
                   final hasActiveTrack = activeTrack != null;
                   return Stack(
-                    fit: StackFit.expand,
+                    fit: StackFit.passthrough,
                     children: [
                       _categoryLayer(
                         0,
@@ -537,7 +538,7 @@ class _DiscoverRefreshScrollState extends State<_DiscoverRefreshScroll> {
         : AppMotion.stateDuration;
 
     return Stack(
-      fit: StackFit.expand,
+      fit: StackFit.passthrough,
       children: [
         EditorialRefreshWrapper(
           onRefresh: widget.onRefresh,
@@ -589,23 +590,9 @@ class _DiscoverCategoryTabs extends StatelessWidget {
                       curve: AppMotion.easeOut,
                       height: 36,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: selectedIndex == index
-                            ? AppColors.homeAccent
-                            : AppColors.homeSurface,
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: selectedIndex == index
-                            ? [
-                                BoxShadow(
-                                  color: AppColors.homeAccent.withValues(
-                                    alpha: .16,
-                                  ),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ]
-                            : null,
-                      ),
+                      decoration: selectedIndex == index
+                          ? AppDecorations.glossySegmentedPill()
+                          : AppDecorations.glossyChipInactive(),
                       child: AnimatedDefaultTextStyle(
                         duration: AppMotion.stateDuration,
                         curve: AppMotion.easeOut,
@@ -1857,12 +1844,14 @@ class _DiscoverFilterSheetState extends State<_DiscoverFilterSheet> {
                       ? AppColors.primary
                       : AppColors.homePrimaryText,
                 ),
-                selectedColor: const Color(0xFFF3DDE0),
-                backgroundColor: AppColors.homeSurface,
+                selectedColor: const Color(0xFFE5949E),
+                backgroundColor: const Color(0xFFF6EFEA),
+                elevation: 2,
+                pressElevation: 3,
                 side: BorderSide(
                   color: _selectedGenres.contains(label)
-                      ? AppColors.primary
-                      : AppColors.homeBorder,
+                      ? const Color(0x80FFF8F5)
+                      : const Color(0xD9FFFFFF),
                 ),
                 shape: const StadiumBorder(),
                 onSelected: (selected) => setState(() {
@@ -2082,82 +2071,91 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
                   key: ValueKey('discover-release-press-${track.id}'),
                   child: SizedBox(
                     width: 164,
-                    child: Material(
-                      color: const Color(0xFFFFFDF9),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: const BorderSide(color: Color(0x1A181615)),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        key: ValueKey('discover-release-${track.id}'),
-                        onTap: () =>
-                            _openArtistDetail(context, track.artistName, genre),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: CatalogArtwork(
-                                  url: track.artistImageUrl ?? track.artworkUrl,
-                                  fallbackUrl: track.artworkUrl,
-                                  label: track.title,
-                                  textFreeFallback: true,
+                    child: Container(
+                      decoration: AppDecorations.glossyCard(radius: 8),
+                      child: Material(
+                        color: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: const BorderSide(color: Color(0x1A181615)),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          key: ValueKey('discover-release-${track.id}'),
+                          onTap: () => _openArtistDetail(
+                            context,
+                            track.artistName,
+                            genre,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: CatalogArtwork(
+                                    url:
+                                        track.artistImageUrl ??
+                                        track.artworkUrl,
+                                    fallbackUrl: track.artworkUrl,
+                                    label: track.title,
+                                    textFreeFallback: true,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(10, 8, 6, 5),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          track.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Color(0xFF181615),
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12,
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(10, 8, 6, 5),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            track.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Color(0xFF181615),
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12,
+                                            ),
                                           ),
-                                        ),
-                                        Text(
-                                          '${track.artistName} • $genre',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Color(0xFF625D58),
-                                            fontSize: 10,
+                                          Text(
+                                            '${track.artistName} • $genre',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Color(0xFF625D58),
+                                              fontSize: 10,
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Putar',
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed:
-                                        track.audioUrl?.trim().isNotEmpty ==
-                                            true
-                                        ? () => InAppAudioPlayerService.instance
-                                              .playTrack(
-                                                TrackItem.fromCatalog(track),
-                                              )
-                                        : null,
-                                    icon: const Icon(
-                                      Icons.play_circle_outline_rounded,
+                                    IconButton(
+                                      tooltip: 'Putar',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed:
+                                          track.audioUrl?.trim().isNotEmpty ==
+                                              true
+                                          ? () => InAppAudioPlayerService
+                                                .instance
+                                                .playTrack(
+                                                  TrackItem.fromCatalog(track),
+                                                )
+                                          : null,
+                                      icon: const Icon(
+                                        Icons.play_circle_outline_rounded,
+                                      ),
+                                      color: const Color(0xFFC42537),
                                     ),
-                                    color: const Color(0xFFC42537),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -2171,26 +2169,31 @@ class _MusicSearchResultsState extends State<_MusicSearchResults> {
           const SizedBox(height: 6),
           ...List.generate(visibleTracks.length, (index) {
             final track = visibleTracks[index];
-            return _StaggeredEntrance(
-              key: ValueKey('discover-stagger-${track.id}'),
-              index: index,
-              child: AppPressScale(
-                child: CatalogTrackTile(
-                  key: ValueKey('discover-track-${track.id}'),
-                  title: track.title,
-                  artist: track.artistName,
-                  album: track.albumName,
-                  artworkUrl: track.artworkUrl,
-                  artistImageUrl: track.artistImageUrl,
-                  audioUrl: track.audioUrl,
-                  duration: track.duration,
-                  source: track.source,
-                  onTap: () => _openArtistDetail(
-                    context,
-                    track.artistName,
-                    normalizeCatalogGenre(track.genre),
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: index < visibleTracks.length - 1 ? 10 : 0,
+              ),
+              child: _StaggeredEntrance(
+                key: ValueKey('discover-stagger-${track.id}'),
+                index: index,
+                child: AppPressScale(
+                  child: CatalogTrackTile(
+                    key: ValueKey('discover-track-${track.id}'),
+                    title: track.title,
+                    artist: track.artistName,
+                    album: track.albumName,
+                    artworkUrl: track.artworkUrl,
+                    artistImageUrl: track.artistImageUrl,
+                    audioUrl: track.audioUrl,
+                    duration: track.duration,
+                    source: track.source,
+                    onTap: () => _openArtistDetail(
+                      context,
+                      track.artistName,
+                      normalizeCatalogGenre(track.genre),
+                    ),
+                    textFreeArtworkFallback: true,
                   ),
-                  textFreeArtworkFallback: true,
                 ),
               ),
             );
@@ -2370,7 +2373,7 @@ class _GenreSpotlights extends StatelessWidget {
                     key: ValueKey('genre-spotlight-${genre.$1}'),
                     onTap: () => onSelected(genre.$1),
                     child: Stack(
-                      fit: StackFit.expand,
+                      fit: StackFit.passthrough,
                       children: [
                         CatalogArtwork(
                           url: imageUrl,

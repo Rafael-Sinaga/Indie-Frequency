@@ -5,6 +5,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../app/router/router_names.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_decorations.dart';
 import '../data/concert_demo_data.dart';
 import '../data/demo_booking_store.dart';
 
@@ -29,6 +30,13 @@ class TicketDetailScreen extends StatelessWidget {
             tooltip: 'Kembali ke Tiket Saya',
             onPressed: () => context.go(RouteNames.myTickets),
             icon: const Icon(Icons.arrow_back),
+            style:
+                IconButton.styleFrom(
+                  foregroundColor: AppColors.homePrimaryText,
+                ).copyWith(
+                  backgroundBuilder:
+                      AppDecorations.secondaryIconButtonBackground,
+                ),
           ),
           title: const Text(
             'RINCIAN PESANAN',

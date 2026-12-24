@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../app/router/router_names.dart';
 import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_decorations.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/motion/app_motion.dart';
 import '../../../core/auth/auth_gate.dart';
@@ -452,11 +453,7 @@ class _ReleaseUpdateCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: AppColors.homeSurface,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppColors.homeBorder),
-    ),
+    decoration: AppDecorations.glossyCard(radius: 16),
     child: Row(
       children: [
         const Icon(Icons.system_update_rounded, color: AppColors.homeAccent),
@@ -788,59 +785,52 @@ class _QuickVibePills extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 40,
-    child: ListView.separated(
-      key: const ValueKey('home-quick-vibes'),
-      scrollDirection: Axis.horizontal,
-      itemCount: _items.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 8),
-      itemBuilder: (context, index) {
-        final item = _items[index];
-        final active = item.$1 == selected;
-        return AppPressScale(
-          child: AnimatedContainer(
-            duration: AppMotion.stateDuration,
-            curve: AppMotion.easeOut,
-            decoration: BoxDecoration(
-              color: active ? AppColors.homeAccent : AppColors.homeSurface,
-              borderRadius: BorderRadius.circular(999),
-              boxShadow: active
-                  ? const [
-                      BoxShadow(
-                        color: Color(0x1CC52E3E),
-                        blurRadius: 10,
-                        offset: Offset(0, 3),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: SizedBox(
+      height: 40,
+      child: ListView.separated(
+        key: const ValueKey('home-quick-vibes'),
+        scrollDirection: Axis.horizontal,
+        itemCount: _items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final item = _items[index];
+          final active = item.$1 == selected;
+          return AppPressScale(
+            child: AnimatedContainer(
+              duration: AppMotion.stateDuration,
+              curve: AppMotion.easeOut,
+              decoration: active
+                  ? AppDecorations.glossyChipActive()
+                  : AppDecorations.glossyChipInactive(),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => onSelected(item.$1),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 9,
+                    ),
+                    child: Text(
+                      item.$2,
+                      style: _bodyStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: active
+                            ? const Color(0xFFFFFAF6)
+                            : AppColors.homeSecondaryText,
                       ),
-                    ]
-                  : null,
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => onSelected(item.$1),
-                borderRadius: BorderRadius.circular(999),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 15,
-                    vertical: 9,
-                  ),
-                  child: Text(
-                    item.$2,
-                    style: _bodyStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: active
-                          ? const Color(0xFFFFFAF6)
-                          : AppColors.homeSecondaryText,
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 }
@@ -1065,7 +1055,7 @@ class _RadarHeroState extends State<_RadarHero> {
                               ? null
                               : () => _openArtist(artistName, genre),
                           child: Stack(
-                            fit: StackFit.expand,
+                            fit: StackFit.passthrough,
                             children: [
                               CatalogArtwork(
                                 url: imageUrl,
@@ -1300,54 +1290,57 @@ class _HomeArtistCard extends StatelessWidget {
   Widget build(BuildContext context) => AppPressScale(
     child: SizedBox(
       width: 164,
-      child: Material(
-        color: AppColors.homeSurface,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: SizedBox(
-                  width: double.infinity,
-                  child: CatalogArtwork(
-                    url: artist.imageUrl,
-                    label: artist.name,
-                    textFreeFallback: true,
+      child: Container(
+        decoration: AppDecorations.glossyCard(radius: 16),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: CatalogArtwork(
+                      url: artist.imageUrl,
+                      label: artist.name,
+                      textFreeFallback: true,
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(11, 9, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      artist.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _bodyStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.homePrimaryText,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(11, 9, 10, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        artist.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _bodyStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.homePrimaryText,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${artist.genre} · ${artist.origin ?? artist.location ?? 'Musisi indie'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _bodyStyle(
-                        fontSize: 10,
-                        color: AppColors.homeSecondaryText,
+                      const SizedBox(height: 3),
+                      Text(
+                        '${artist.genre} · ${artist.origin ?? artist.location ?? 'Musisi indie'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _bodyStyle(
+                          fontSize: 10,
+                          color: AppColors.homeSecondaryText,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1379,97 +1372,106 @@ class _FeaturedArtistSpotlight extends StatelessWidget {
     return _HomeSectionEntrance(
       index: 4,
       child: AppPressScale(
-        child: Material(
-          color: AppColors.brandSubtleLight,
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            onTap: () => context.push(
-              Uri(
-                path: RouteNames.artistDetails,
-                queryParameters: {'name': artist.name, 'genre': artist.genre},
-              ).toString(),
-            ),
+        child: Container(
+          decoration: AppDecorations.glossyCard(radius: 18),
+          child: Material(
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(18),
-            child: Padding(
-              padding: const EdgeInsets.all(15),
-              child: Row(
-                children: [
-                  ClipOval(
-                    child: image.isEmpty
-                        ? const SizedBox(
-                            width: 62,
-                            height: 62,
-                            child: CatalogAbstractArtwork(),
-                          )
-                        : Image.network(
-                            image,
-                            width: 62,
-                            height: 62,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const SizedBox(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => context.push(
+                Uri(
+                  path: RouteNames.artistDetails,
+                  queryParameters: {'name': artist.name, 'genre': artist.genre},
+                ).toString(),
+              ),
+              borderRadius: BorderRadius.circular(18),
+              child: Padding(
+                padding: const EdgeInsets.all(15),
+                child: Row(
+                  children: [
+                    ClipOval(
+                      child: image.isEmpty
+                          ? const SizedBox(
                               width: 62,
                               height: 62,
                               child: CatalogAbstractArtwork(),
+                            )
+                          : Image.network(
+                              image,
+                              width: 62,
+                              height: 62,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const SizedBox(
+                                width: 62,
+                                height: 62,
+                                child: CatalogAbstractArtwork(),
+                              ),
+                            ),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isLocal ? 'SOROTAN MUSISI LOKAL' : 'SOROTAN MUSISI',
+                            style: _bodyStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.homeAccent,
                             ),
                           ),
-                  ),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          isLocal ? 'SOROTAN MUSISI LOKAL' : 'SOROTAN MUSISI',
-                          style: _bodyStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.homeAccent,
+                          const SizedBox(height: 3),
+                          Text(
+                            artist.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.oswald(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.homePrimaryText,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          artist.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.oswald(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.homePrimaryText,
+                          Text(
+                            '${artist.genre} · ${artist.location ?? artist.origin ?? 'Skena independen'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _bodyStyle(
+                              fontSize: 10,
+                              color: AppColors.homeSecondaryText,
+                            ),
                           ),
-                        ),
-                        Text(
-                          '${artist.genre} · ${artist.location ?? artist.origin ?? 'Skena independen'}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _bodyStyle(
-                            fontSize: 10,
-                            color: AppColors.homeSecondaryText,
+                          const SizedBox(height: 7),
+                          FilledButton.tonalIcon(
+                            onPressed: previewTrack == null
+                                ? null
+                                : () => InAppAudioPlayerService.instance
+                                      .playTrack(
+                                        TrackItem.fromCatalog(previewTrack!),
+                                      ),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 17,
+                            ),
+                            label: Text(
+                              previewTrack == null
+                                  ? 'Preview belum tersedia'
+                                  : 'Putar preview',
+                            ),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 34),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 7),
-                        FilledButton.tonalIcon(
-                          onPressed: previewTrack == null
-                              ? null
-                              : () =>
-                                    InAppAudioPlayerService.instance.playTrack(
-                                      TrackItem.fromCatalog(previewTrack!),
-                                    ),
-                          icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                          label: Text(
-                            previewTrack == null
-                                ? 'Preview belum tersedia'
-                                : 'Putar preview',
-                          ),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 34),
-                            padding: const EdgeInsets.symmetric(horizontal: 11),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1554,8 +1556,9 @@ class _HomeGenrePicksSection extends StatelessWidget {
               height: 204,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
                 itemCount: picks.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                separatorBuilder: (_, _) => const SizedBox(width: 14),
                 itemBuilder: (context, index) => _HomeCatalogTrackCard(
                   track: picks[index].track,
                   eyebrow: picks[index].genre,
@@ -1636,30 +1639,33 @@ class _HomeSquareReleaseCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Material(
-                    color: AppColors.homeRaisedSurface,
-                    child: InkWell(
-                      onTap: onTap,
-                      child: CatalogArtwork(
-                        url: track.artworkUrl,
-                        fallbackUrl: track.artistImageUrl,
-                        label: track.title,
-                        textFreeFallback: true,
+            child: Container(
+              decoration: AppDecorations.glossyCard(radius: 16),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Stack(
+                  fit: StackFit.passthrough,
+                  children: [
+                    Material(
+                      color: AppColors.homeRaisedSurface,
+                      child: InkWell(
+                        onTap: onTap,
+                        child: CatalogArtwork(
+                          url: track.artworkUrl,
+                          fallbackUrl: track.artistImageUrl,
+                          label: track.title,
+                          textFreeFallback: true,
+                        ),
                       ),
                     ),
-                  ),
-                  if (track.audioUrl?.trim().isNotEmpty == true)
-                    Positioned(
-                      right: 8,
-                      bottom: 8,
-                      child: _HomeTrackPlayButton(track: track),
-                    ),
-                ],
+                    if (track.audioUrl?.trim().isNotEmpty == true)
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: _HomeTrackPlayButton(track: track),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1825,72 +1831,75 @@ class _HomeCatalogTrackCard extends StatelessWidget {
   Widget build(BuildContext context) => AppPressScale(
     child: SizedBox(
       width: 164,
-      child: Material(
-        color: AppColors.homeSurface,
-        borderRadius: BorderRadius.circular(15),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: SizedBox(
-                  width: double.infinity,
-                  child: CatalogArtwork(
-                    url: track.artistImageUrl ?? track.artworkUrl,
-                    fallbackUrl: track.artworkUrl,
-                    label: track.title,
+      child: Container(
+        decoration: AppDecorations.glossyCompactCard(radius: 15),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(15),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: CatalogArtwork(
+                      url: track.artistImageUrl ?? track.artworkUrl,
+                      fallbackUrl: track.artworkUrl,
+                      label: track.title,
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            eyebrow.toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFFC42537),
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              eyebrow.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFFC42537),
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            track.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF181615),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                            const SizedBox(height: 2),
+                            Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF181615),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          Text(
-                            track.artistName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF655F5A),
-                              fontSize: 10,
+                            Text(
+                              track.artistName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF655F5A),
+                                fontSize: 10,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    if (track.audioUrl?.trim().isNotEmpty == true)
-                      _HomeTrackPlayButton(track: track),
-                  ],
+                      if (track.audioUrl?.trim().isNotEmpty == true)
+                        _HomeTrackPlayButton(track: track),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1916,45 +1925,49 @@ class _HomeCommunityHighlight extends StatelessWidget {
       else
         _HomeSectionEntrance(
           index: 6,
-          child: Material(
-            color: AppColors.homeSurface,
-            borderRadius: BorderRadius.circular(16),
-            child: InkWell(
-              onTap: () => context.go(RouteNames.community),
+          child: Container(
+            decoration: AppDecorations.glossyCard(radius: 16),
+            child: Material(
+              color: Colors.transparent,
               borderRadius: BorderRadius.circular(16),
-              child: Padding(
-                padding: const EdgeInsets.all(15),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      post!.author,
-                      style: _bodyStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.homeAccent,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => context.go(RouteNames.community),
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        post!.author,
+                        style: _bodyStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.homeAccent,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      post!.caption,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: _bodyStyle(
-                        fontSize: 13,
-                        color: AppColors.homePrimaryText,
-                        height: 1.4,
+                      const SizedBox(height: 5),
+                      Text(
+                        post!.caption,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: _bodyStyle(
+                          fontSize: 13,
+                          color: AppColors.homePrimaryText,
+                          height: 1.4,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      '${post!.timestamp}  ·  Buka diskusi',
-                      style: _bodyStyle(
-                        fontSize: 10,
-                        color: AppColors.homeSecondaryText,
+                      const SizedBox(height: 7),
+                      Text(
+                        '${post!.timestamp}  ·  Buka diskusi',
+                        style: _bodyStyle(
+                          fontSize: 10,
+                          color: AppColors.homeSecondaryText,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -2020,96 +2033,100 @@ class _ConcertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppPressScale(
-    child: Material(
-      color: AppColors.homeSurface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        key: ValueKey('home-concert-${event.id}'),
-        onTap: () => context.push(RouteNames.concertDetailsPath(event.id)),
+    child: Container(
+      decoration: AppDecorations.glossyCard(radius: 16),
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 58,
-                height: 66,
-                decoration: BoxDecoration(
-                  color: AppColors.brandSubtleLight,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${event.dateTime.day}',
-                      style: GoogleFonts.oswald(
-                        fontSize: 24,
-                        height: 1,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.homeAccent,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _homeMonth(event.dateTime.month),
-                      style: _bodyStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.homeSecondaryText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (event.isDemoSchedule)
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('home-concert-${event.id}'),
+          onTap: () => context.push(RouteNames.concertDetailsPath(event.id)),
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 58,
+                  height: 66,
+                  decoration: BoxDecoration(
+                    color: AppColors.brandSubtleLight,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
                       Text(
-                        'KURASI ILUSTRATIF',
-                        style: _bodyStyle(
-                          fontSize: 8,
+                        '${event.dateTime.day}',
+                        style: GoogleFonts.oswald(
+                          fontSize: 24,
+                          height: 1,
                           fontWeight: FontWeight.w700,
                           color: AppColors.homeAccent,
                         ),
                       ),
-                    Text(
-                      event.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _bodyStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.homePrimaryText,
+                      const SizedBox(height: 4),
+                      Text(
+                        _homeMonth(event.dateTime.month),
+                        style: _bodyStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.homeSecondaryText,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${event.venue} · ${event.location}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _bodyStyle(
-                        fontSize: 10,
-                        color: AppColors.homeSecondaryText,
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (event.isDemoSchedule)
+                        Text(
+                          'KURASI ILUSTRATIF',
+                          style: _bodyStyle(
+                            fontSize: 8,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.homeAccent,
+                          ),
+                        ),
+                      Text(
+                        event.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _bodyStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.homePrimaryText,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 3),
+                      Text(
+                        '${event.venue} · ${event.location}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _bodyStyle(
+                          fontSize: 10,
+                          color: AppColors.homeSecondaryText,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 5),
-              TextButton(
-                onPressed: () =>
-                    context.push(RouteNames.concertDetailsPath(event.id)),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                const SizedBox(width: 5),
+                TextButton(
+                  onPressed: () =>
+                      context.push(RouteNames.concertDetailsPath(event.id)),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: const Text('Lihat'),
                 ),
-                child: const Text('Lihat'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

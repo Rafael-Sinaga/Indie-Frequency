@@ -76,7 +76,15 @@ class AppFilterChip extends StatelessWidget {
     selected: selected,
     onSelected: onSelected,
     showCheckmark: false,
-    side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
+    backgroundColor: AppColors.elevated,
+    selectedColor: AppColors.primary,
+    elevation: 2,
+    pressElevation: 3,
+    shape: const StadiumBorder(),
+    side: BorderSide(
+      color: selected ? const Color(0x80FFF8F5) : const Color(0xD9FFFFFF),
+      width: 1,
+    ),
     labelStyle: TextStyle(
       color: selected ? AppColors.primaryText : AppColors.secondaryText,
     ),

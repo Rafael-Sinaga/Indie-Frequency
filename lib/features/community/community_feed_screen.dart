@@ -11,6 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../app/router/router_names.dart';
 import '../../app/motion/app_motion.dart';
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_decorations.dart';
 import '../../app/theme/app_radii.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../core/auth/auth_gate.dart';
@@ -397,9 +398,8 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
       final reducedMotion = MediaQuery.disableAnimationsOf(context);
       return Container(
         height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadii.medium),
+        decoration: AppDecorations.glossySegmentedTrack(
+          radius: AppRadii.medium,
         ),
         child: Stack(
           children: [
@@ -411,9 +411,8 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
               bottom: 0,
               width: itemWidth,
               child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppColors.subtle,
-                  borderRadius: BorderRadius.circular(AppRadii.medium),
+                decoration: AppDecorations.glossySegmentedPill(
+                  radius: AppRadii.medium,
                 ),
               ),
             ),
@@ -447,11 +446,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   Widget _buildComposer() => Container(
     key: const ValueKey('community-composer'),
     padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: AppColors.homeSurface,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: AppColors.homeBorder),
-    ),
+    decoration: AppDecorations.glossyCard(radius: 20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1613,7 +1608,7 @@ class _StoryCanvasPreviewState extends State<StoryCanvasPreview> {
           child: AspectRatio(
             aspectRatio: 9 / 16,
             child: Stack(
-              fit: StackFit.expand,
+              fit: StackFit.passthrough,
               children: [
                 if (widget.imageBytes != null)
                   GestureDetector(
@@ -1795,7 +1790,7 @@ class _FeedTabButton extends StatelessWidget {
                 curve: AppMotion.easeOut,
                 style: _text(
                   14,
-                  selected ? AppColors.primaryText : AppColors.secondaryText,
+                  selected ? Colors.white : AppColors.secondaryText,
                   weight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
                 child: Text(label),
@@ -1976,7 +1971,7 @@ class _CommunityPostCardState extends State<_CommunityPostCard>
                   CommunityPostKind.thought => 2.0,
                 },
                 child: Stack(
-                  fit: StackFit.expand,
+                  fit: StackFit.passthrough,
                   children: [
                     Image.network(
                       post.mediaAsset!,
@@ -2137,11 +2132,7 @@ class _CommunityAffinityCard extends StatelessWidget {
     width: 244,
     child: Container(
       key: ValueKey('community-affinity-card-${match.profile.username}'),
-      decoration: BoxDecoration(
-        color: AppColors.homeSurface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.homeBorder),
-      ),
+      decoration: AppDecorations.glossyCard(radius: 20),
       child: Column(
         children: [
           Expanded(
