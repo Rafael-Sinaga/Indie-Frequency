@@ -71,6 +71,9 @@ class _AnimatedFollowButtonState extends State<AnimatedFollowButton>
       if (_controller.isAnimating) _controller.stop();
       _isAnimating = false;
       _activeTier = null;
+      debugPrint(
+        'FOLLOW BTN -> following=${widget.isFollowing}, score=${widget.matchScore}, tier=$_tier, animating=$_isAnimating',
+      );
       return;
     }
 
@@ -87,6 +90,9 @@ class _AnimatedFollowButtonState extends State<AnimatedFollowButton>
     _activeTier = _tier;
     _isAnimating = true;
     _controller.repeat();
+    debugPrint(
+      'FOLLOW BTN -> following=${widget.isFollowing}, score=${widget.matchScore}, tier=$_tier, animating=$_isAnimating',
+    );
   }
 
   @override
@@ -267,7 +273,6 @@ class _FollowBorderPainter extends CustomPainter {
       _drawRunner(
         canvas,
         metric,
-        rect,
         progress,
         .22,
         Colors.white,
@@ -279,7 +284,6 @@ class _FollowBorderPainter extends CustomPainter {
     _drawRunner(
       canvas,
       metric,
-      rect,
       progress,
       .26,
       const Color(0xFFF6C1C7),
@@ -288,7 +292,6 @@ class _FollowBorderPainter extends CustomPainter {
     _drawRunner(
       canvas,
       metric,
-      rect,
       progress + .5,
       .26,
       Colors.white,
@@ -299,7 +302,6 @@ class _FollowBorderPainter extends CustomPainter {
   void _drawRunner(
     Canvas canvas,
     PathMetric metric,
-    Rect rect,
     double position,
     double fraction,
     Color color,
@@ -308,18 +310,10 @@ class _FollowBorderPainter extends CustomPainter {
     final start = (position % 1) * metric.length;
     final end = start + fraction * metric.length;
     final paint = Paint()
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        colors: [
-          color.withValues(alpha: 0),
-          color.withValues(alpha: .22),
-          color,
-        ],
-        stops: const [0, .72, 1],
-        transform: GradientRotation(progress * math.pi * 2),
-      ).createShader(rect);
+      ..strokeCap = StrokeCap.round;
 
     if (end <= metric.length) {
       canvas.drawPath(metric.extractPath(start, end), paint);
