@@ -66,9 +66,7 @@ class _AnimatedFollowButtonState extends State<AnimatedFollowButton>
 
   void _syncAnimation() {
     final shouldAnimate =
-        !widget.isFollowing &&
-        _tier.index >= _MatchTier.subtle.index &&
-        !MediaQuery.disableAnimationsOf(context);
+        !widget.isFollowing && _tier.index >= _MatchTier.subtle.index;
     if (!shouldAnimate) {
       if (_controller.isAnimating) _controller.stop();
       _isAnimating = false;
