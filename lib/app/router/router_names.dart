@@ -10,6 +10,7 @@ class RouteNames {
   static const discover = '/app/discover';
   static const artistDetails = '/app/discover/artist';
   static const publicUserProfile = '/app/discover/person';
+  static const chatRoom = '/app/chat/:conversationId';
   static const curatedStoryDetails = '/app/discover/story/:storyId';
   static const concerts = '/app/concerts';
   static const profile = '/app/profile';
@@ -33,6 +34,8 @@ class RouteNames {
   static String ticketSelectionPath(String id) => '/app/concerts/$id/tickets';
   static String collectionDetailPath(String id) =>
       '/app/profile/collection/$id';
+  static String chatRoomPath(String conversationId) =>
+      '/app/chat/${Uri.encodeComponent(conversationId)}';
   static String orderSummaryPath(String id, int quantity, String ticketType) =>
       '/app/concerts/$id/tickets/order?quantity=$quantity&ticketType=$ticketType';
   static String demoPaymentPath(String id, int quantity, String ticketType) =>

@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_decorations.dart';
 import '../../core/auth/auth_gate.dart';
 import '../../core/services/indie_community_service.dart';
 import '../../core/services/in_app_audio_player_service.dart';
 import '../../core/services/taste_recommendation_service.dart';
+import '../chat/services/chat_service.dart';
 import '../community/data/community_feed_data.dart';
 import '../profile/widgets/followed_artist_cards.dart';
 import '../../shared/widgets/app_feedback_popup.dart';
@@ -43,6 +46,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       .fetchPosts(ownerId: widget.person.id);
   bool _followLoading = false;
   bool _followStatusLoading = true;
+  bool _openingChat = false;
 
   @override
   void initState() {
@@ -126,6 +130,35 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     );
     await widget.onFollowChanged?.call(next);
     if (mounted) setState(() => _followCounts = _loadFollowCounts());
+  }
+
+  Future<void> _openChat(DiscoverPerson person) async {
+    if (_openingChat) return;
+    setState(() => _openingChat = true);
+    try {
+      final conversationId = await ChatService.instance.getOrCreateDm(
+        person.id,
+      );
+      if (!mounted) return;
+      await context.push<void>(
+        RouteNames.chatRoomPath(conversationId),
+        extra: {
+          'peerName': person.name,
+          'peerUsername': person.username,
+          'peerAvatarUrl': person.avatarUrl,
+        },
+      );
+    } catch (error) {
+      if (mounted) {
+        AppFeedbackPopup.info(
+          context,
+          title: 'Chat belum tersedia',
+          message: 'Percakapan tidak dapat dibuka: $error',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingChat = false);
+    }
   }
 
   @override
@@ -234,15 +267,54 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  AnimatedFollowButton(
-                    isFollowing: _followed,
-                    matchScore: widget.person.score,
-                    onPressed: _followLoading || _followStatusLoading
-                        ? null
-                        : _toggleFollow,
-                    isLoading: _followLoading || _followStatusLoading,
-                    height: 48,
-                    fontSize: 14,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AnimatedFollowButton(
+                          isFollowing: _followed,
+                          matchScore: person.score,
+                          onPressed: _followLoading || _followStatusLoading
+                              ? null
+                              : _toggleFollow,
+                          isLoading: _followLoading || _followStatusLoading,
+                          height: 48,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox.square(
+                        dimension: 48,
+                        child: DecoratedBox(
+                          decoration: AppDecorations.glossySecondaryButton(
+                            radius: 999,
+                          ),
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
+                              onTap: _openingChat
+                                  ? null
+                                  : () => _openChat(person),
+                              customBorder: const CircleBorder(),
+                              child: Center(
+                                child: _openingChat
+                                    ? const SizedBox.square(
+                                        dimension: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.crimson,
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.chat_bubble_outline_rounded,
+                                        color: AppColors.crimson,
+                                        size: 20,
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

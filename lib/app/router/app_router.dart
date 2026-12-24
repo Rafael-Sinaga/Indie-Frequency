@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../motion/app_motion.dart';
 import '../../features/home/screens/home_screen.dart';
 import '../../features/community/community_feed_screen.dart';
+import '../../features/chat/screens/chat_room_screen.dart';
 import 'package:indie_frequency/features/discover/discover_screen.dart';
 import '../../features/discover/artist_detail_screen.dart';
 import '../../features/discover/curated_story_detail_screen.dart';
@@ -79,6 +80,21 @@ final appRouter = GoRouter(
           redirectTo: state.uri.queryParameters['from'],
         ),
       ),
+    ),
+    GoRoute(
+      path: RouteNames.chatRoom,
+      pageBuilder: (context, state) {
+        final extra = state.extra as Map<String, dynamic>? ?? const {};
+        return AppMotion.page(
+          key: state.pageKey,
+          child: ChatRoomScreen(
+            conversationId: state.pathParameters['conversationId']!,
+            peerName: extra['peerName'] as String? ?? 'Pendengar Indie',
+            peerUsername: extra['peerUsername'] as String? ?? '',
+            peerAvatarUrl: extra['peerAvatarUrl'] as String?,
+          ),
+        );
+      },
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
