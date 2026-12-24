@@ -50,6 +50,7 @@ class _AnimatedFollowButtonState extends State<AnimatedFollowButton>
   @override
   void initState() {
     super.initState();
+    _syncAnimation();
   }
 
   @override
@@ -82,9 +83,9 @@ class _AnimatedFollowButtonState extends State<AnimatedFollowButton>
     _controller.stop();
     _controller.value = 0;
     _controller.duration = switch (_tier) {
-      _MatchTier.subtle => const Duration(milliseconds: 3200),
-      _MatchTier.luxury => const Duration(milliseconds: 2800),
-      _MatchTier.max => const Duration(milliseconds: 4400),
+      _MatchTier.subtle => const Duration(milliseconds: 2800),
+      _MatchTier.luxury => const Duration(milliseconds: 2400),
+      _MatchTier.max => const Duration(milliseconds: 3600),
       _MatchTier.base => const Duration(milliseconds: 3200),
     };
     _activeTier = _tier;
@@ -108,98 +109,109 @@ class _AnimatedFollowButtonState extends State<AnimatedFollowButton>
       final following = widget.isFollowing;
       final tier = _tier;
       final activeAnimation = _isAnimating && !following;
-      final decoration = following
-          ? AppDecorations.glossySecondaryButton(radius: 999)
-          : AppDecorations.metallicButton(radius: 999);
       final foreground = following ? AppColors.primaryText : Colors.white;
       return SizedBox(
         width: widget.width,
         height: widget.height,
-        child: DecoratedBox(
-          decoration: decoration,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              if (activeAnimation && tier == _MatchTier.luxury)
-                Positioned.fill(
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      painter: _FollowSheenPainter(
-                        progress: _controller.value,
-                        radius: widget.height / 2,
-                      ),
-                    ),
-                  ),
-                ),
-              Positioned.fill(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    onTap: widget.isLoading ? null : widget.onPressed,
-                    borderRadius: BorderRadius.circular(999),
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (widget.isLoading)
-                              SizedBox.square(
-                                dimension: widget.fontSize + 4,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(3),
+              child: SizedBox(
+                width: double.infinity,
+                height: math.max(0, widget.height - 6),
+                child: DecoratedBox(
+                  decoration: following
+                      ? AppDecorations.glossySecondaryButton(radius: 999)
+                      : AppDecorations.metallicButton(radius: 999),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      onTap: widget.isLoading ? null : widget.onPressed,
+                      borderRadius: BorderRadius.circular(999),
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (widget.isLoading)
+                                SizedBox.square(
+                                  dimension: widget.fontSize + 4,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: foreground,
+                                  ),
+                                )
+                              else
+                                Icon(
+                                  following ? Icons.check_rounded : Icons.add,
+                                  size: widget.fontSize + 5,
                                   color: foreground,
                                 ),
-                              )
-                            else
-                              Icon(
-                                following ? Icons.check_rounded : Icons.add,
-                                size: widget.fontSize + 5,
-                                color: foreground,
+                              const SizedBox(width: 4),
+                              Text(
+                                widget.isLoading
+                                    ? 'Memuat'
+                                    : following
+                                    ? 'Mengikuti'
+                                    : 'Ikuti',
+                                style: TextStyle(
+                                  color: foreground,
+                                  fontSize: widget.fontSize,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            const SizedBox(width: 4),
-                            Text(
-                              widget.isLoading
-                                  ? 'Memuat'
-                                  : following
-                                  ? 'Mengikuti'
-                                  : 'Ikuti',
-                              style: TextStyle(
-                                color: foreground,
-                                fontSize: widget.fontSize,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-              if (activeAnimation)
-                Positioned.fill(
+            ),
+            if (activeAnimation && tier == _MatchTier.luxury)
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
                   child: IgnorePointer(
                     child: RepaintBoundary(
                       child: CustomPaint(
-                        foregroundPainter: _FollowBorderPainter(
-                          tier: tier,
+                        size: Size.infinite,
+                        painter: _FollowSheenPainter(
                           progress: _controller.value,
-                          radius: widget.height / 2,
-                          glow: tier == _MatchTier.max
-                              ? .09 +
-                                    (math.sin(_controller.value * math.pi * 2) +
-                                            1) *
-                                        .055
-                              : 0,
+                          radius: math.max(0, widget.height / 2 - 3),
                         ),
                       ),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+            if (activeAnimation)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      size: Size.infinite,
+                      foregroundPainter: _FollowBorderPainter(
+                        tier: tier,
+                        progress: _controller.value,
+                        radius: widget.height / 2,
+                        glow: tier == _MatchTier.max
+                            ? .09 +
+                                  (math.sin(_controller.value * math.pi * 2) +
+                                          1) *
+                                      .055
+                            : 0,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       );
     },
@@ -224,9 +236,9 @@ class _FollowBorderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final strokeWidth = switch (tier) {
-      _MatchTier.subtle => 1.6,
-      _MatchTier.luxury => 2.0,
-      _MatchTier.max => 2.4,
+      _MatchTier.subtle => 2.6,
+      _MatchTier.luxury => 3.0,
+      _MatchTier.max => 3.2,
       _MatchTier.base => 0.0,
     };
     if (strokeWidth == 0 || size.isEmpty) return;
@@ -256,13 +268,12 @@ class _FollowBorderPainter extends CustomPainter {
         ..strokeWidth = strokeWidth
         ..shader = SweepGradient(
           colors: const [
-            Colors.white,
+            Color(0xFFC52E3E),
             Color(0xFFF2D19A),
             Color(0xFFE8B4A0),
-            Color(0xFFC52E3E),
             Colors.white,
           ],
-          stops: const [0, .25, .5, .75, 1],
+          stops: const [0, .34, .68, 1],
           transform: GradientRotation(progress * math.pi * 2),
         ).createShader(rect);
       canvas.drawPath(path, auraPaint);
@@ -274,9 +285,10 @@ class _FollowBorderPainter extends CustomPainter {
         canvas,
         metric,
         progress,
-        .22,
-        Colors.white,
+        .30,
+        const Color(0xFFC52E3E),
         strokeWidth,
+        leadingColor: const Color(0xFFE8B4A0),
       );
       return;
     }
@@ -285,17 +297,19 @@ class _FollowBorderPainter extends CustomPainter {
       canvas,
       metric,
       progress,
-      .26,
-      const Color(0xFFF6C1C7),
+      .28,
+      const Color(0xFFE8B4A0),
       strokeWidth,
+      leadingColor: const Color(0xFFFFF8F5),
     );
     _drawRunner(
       canvas,
       metric,
       progress + .5,
-      .26,
-      Colors.white,
+      .28,
+      const Color(0xFF9E1F2E),
       strokeWidth,
+      leadingColor: const Color(0xFFE8B4A0),
     );
   }
 
@@ -305,8 +319,9 @@ class _FollowBorderPainter extends CustomPainter {
     double position,
     double fraction,
     Color color,
-    double strokeWidth,
-  ) {
+    double strokeWidth, {
+    required Color leadingColor,
+  }) {
     final start = (position % 1) * metric.length;
     final end = start + fraction * metric.length;
     final paint = Paint()
@@ -314,13 +329,41 @@ class _FollowBorderPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round;
+    final path = _extractRunnerPath(metric, start, end);
+    canvas.drawPath(path, paint);
+    final tipStart = end - metric.length * .07;
+    final tip = _extractRunnerPath(metric, tipStart, end);
+    canvas.drawPath(
+      tip,
+      Paint()
+        ..color = leadingColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round,
+    );
+  }
 
-    if (end <= metric.length) {
-      canvas.drawPath(metric.extractPath(start, end), paint);
+  Path _extractRunnerPath(PathMetric metric, double start, double end) {
+    var normalizedStart = start % metric.length;
+    if (normalizedStart < 0) normalizedStart += metric.length;
+    final normalizedEnd = normalizedStart + (end - start);
+    final path = Path();
+    if (normalizedEnd <= metric.length) {
+      path.addPath(
+        metric.extractPath(normalizedStart, normalizedEnd),
+        Offset.zero,
+      );
     } else {
-      canvas.drawPath(metric.extractPath(start, metric.length), paint);
-      canvas.drawPath(metric.extractPath(0, end - metric.length), paint);
+      path.addPath(
+        metric.extractPath(normalizedStart, metric.length),
+        Offset.zero,
+      );
+      path.addPath(
+        metric.extractPath(0, normalizedEnd - metric.length),
+        Offset.zero,
+      );
     }
+    return path;
   }
 
   @override
