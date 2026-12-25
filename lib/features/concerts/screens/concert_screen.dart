@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/motion/app_motion.dart';
 import '../../../app/router/router_names.dart';
@@ -25,6 +26,7 @@ class ConcertsScreen extends StatefulWidget {
 }
 
 class _ConcertsScreenState extends State<ConcertsScreen> {
+  static const _demoNoticeSeenKey = 'has_seen_concert_demo_notice';
   final _search = TextEditingController();
   String _genre = 'Semua genre';
   late DateTime _visibleMonth;
@@ -44,6 +46,75 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
     final initialDate = upcoming.isEmpty ? today : upcoming.first.dateTime;
     _visibleMonth = DateTime(initialDate.year, initialDate.month);
     _loadConcerts();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showConcertDemoNoticeIfNeeded();
+    });
+  }
+
+  Future<void> _showConcertDemoNoticeIfNeeded() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || prefs.getBool(_demoNoticeSeenKey) == true) return;
+    await _showConcertDemoNotice();
+  }
+
+  Future<void> _showConcertDemoNotice() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: AppDecorations.glossyCard(radius: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: AppDecorations.glossyChipActive(),
+                child: Text(
+                  'INFO DEMO',
+                  style: _body(9, Colors.white, weight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text('Pemberitahuan Fitur Konser (Demo)', style: _display(22)),
+              const SizedBox(height: 10),
+              Text(
+                'Fitur pemesanan tiket di halaman ini bersifat demo dan simulasi untuk keperluan pengujian skripsi. Seluruh daftar konser, jadwal, harga, serta transaksi yang tampil merupakan data fiktif dan tidak melibatkan pembayaran nyata.',
+                style: _body(13, AppColors.homeSecondaryText),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool(_demoNoticeSeenKey, true);
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  },
+                  style:
+                      ElevatedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: const StadiumBorder(),
+                      ).copyWith(
+                        backgroundBuilder:
+                            AppDecorations.filledButtonBackground,
+                      ),
+                  child: const Text('Saya Mengerti'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadConcerts({bool forceRefresh = false}) async {
@@ -157,7 +228,23 @@ class _ConcertsScreenState extends State<ConcertsScreen> {
                   delegate: SliverChildListDelegate([
                     _Eyebrow('INDIE FREQUENCY  /  LIVE'),
                     const SizedBox(height: 8),
-                    Text('KONSER\nMENDATANG/', style: _display(42)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'KONSER\nMENDATANG/',
+                            style: _display(42),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Info fitur konser demo',
+                          onPressed: _showConcertDemoNotice,
+                          icon: const Icon(Icons.info_outline_rounded),
+                          color: AppColors.crimson,
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       'Temui musisi independen di panggung dekatmu.',

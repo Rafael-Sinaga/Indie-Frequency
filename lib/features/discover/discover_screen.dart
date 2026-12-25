@@ -43,6 +43,17 @@ const _discoverGenreQueries = <(String, String, String)>[
   ('Shoegaze', 'Lapisan gitar dan atmosfer luas', 'shoegaze'),
 ];
 
+const _fallbackGenreArtistQueries = <String, List<String>>{
+  'Indie': ['Pamungkas', 'Mocca', 'Reality Club'],
+  'Indie Rock': ['Sajama Cut', 'The Adams', 'Sore'],
+  'Indie Pop': ['Mocca', 'Reality Club', 'White Shoes & The Couples Company'],
+  'Folk': ['Banda Neira', 'Payung Teduh', 'Fourtwnty'],
+  'Alternative': ['Reality Club', 'Sajama Cut', 'The Adams'],
+  'Electronic': ['HMGNC', 'Bottlesmoker', 'Soundwave'],
+  'Lo-Fi': ['Mondo Gascaro', 'Float', 'Fourtwnty'],
+  'Shoegaze': ['Jirapah', 'Enola', 'Seaside', 'Sajama Cut'],
+};
+
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({this.initialQuery = '', super.key});
 
@@ -85,9 +96,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       _discoverGenreQueries.map(
         (genre) async => MapEntry(
           genre.$1,
-          await IndieCatalogApiService.instance.searchCatalog(
+          await IndieCatalogApiService.instance.searchIndonesianGenre(
             genre.$3,
             limit: 8,
+            allowedArtists: _fallbackGenreArtistQueries[genre.$1] ?? const [],
           ),
         ),
       ),
@@ -97,7 +109,19 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final counts = <String, int>{};
     for (final entry in snapshots) {
       counts[entry.key] = entry.value.tracks.length;
-      resultsByGenre[entry.key] = entry.value.tracks;
+      var tracks = entry.value.tracks;
+      if (tracks.isEmpty) {
+        for (final artist
+            in _fallbackGenreArtistQueries[entry.key] ?? const <String>[]) {
+          final representative = await IndieCatalogApiService.instance
+              .lookupIndonesianRepresentativeTrack(artist);
+          if (representative?.artworkUrl?.isNotEmpty == true) {
+            tracks = [representative!];
+            break;
+          }
+        }
+      }
+      resultsByGenre[entry.key] = tracks;
     }
     final picks = selectDistinctGenreSpotlightTracks(resultsByGenre);
     setState(() {
@@ -190,15 +214,46 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final displayQuery = (query ?? _searchController.text).trim();
     final requestedQuery = _queryFor(displayQuery);
     if (mounted && _catalog.isEmpty) setState(() => _catalogLoading = true);
-    final result = genres == null
+    final genreItem = _discoverGenreQueries
+        .where(
+          (item) =>
+              item.$3.toLowerCase() == requestedQuery.toLowerCase() ||
+              item.$1.toLowerCase() == requestedQuery.toLowerCase(),
+        )
+        .firstOrNull;
+    var result = genres == null && genreItem == null
         ? await IndieCatalogApiService.instance.searchCatalog(
             requestedQuery,
             forceRefresh: forceRefresh,
+          )
+        : genres == null
+        ? await IndieCatalogApiService.instance.searchIndonesianGenre(
+            genreItem!.$3,
+            allowedArtists:
+                _fallbackGenreArtistQueries[genreItem.$1] ?? const [],
           )
         : await IndieCatalogApiService.instance.searchCatalogByGenres(
             genres,
             forceRefresh: forceRefresh,
           );
+    if (genres != null) {
+      final allowed = genres
+          .expand(
+            (genre) => _fallbackGenreArtistQueries[genre] ?? const <String>[],
+          )
+          .map((name) => name.toLowerCase())
+          .toSet();
+      final artists = result.artists
+          .where((artist) => allowed.contains(artist.name.toLowerCase()))
+          .toList(growable: false);
+      final names = artists.map((artist) => artist.name.toLowerCase()).toSet();
+      result = IndieCatalogSnapshot(
+        artists: artists,
+        tracks: result.tracks
+            .where((track) => names.contains(track.artistName.toLowerCase()))
+            .toList(growable: false),
+      );
+    }
     if (!mounted || generation != _catalogRequestGeneration) return;
     setState(() {
       _catalog = result;

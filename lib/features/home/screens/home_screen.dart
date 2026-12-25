@@ -53,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _HomeConcertSort _concertSort = _HomeConcertSort.soonest;
   int _refreshTick = 0;
   IndieCatalogSnapshot _catalog = const IndieCatalogSnapshot();
+  Map<String, String> _artistArtwork = const {};
   bool _catalogLoading = true;
   List<ConcertEvent> _concerts = const [];
   bool _concertLoading = true;
@@ -331,9 +332,24 @@ class _HomeScreenState extends State<HomeScreen> {
     final catalog = await IndieCatalogApiService.instance.fetchCatalog(
       forceRefresh: forceRefresh,
     );
+    final artwork = await Future.wait(
+      catalog.artists.map((artist) async {
+        final existing = artist.imageUrl?.trim();
+        if (existing != null && Uri.tryParse(existing)?.hasScheme == true)
+          return MapEntry(artist.name.toLowerCase(), existing);
+        final url = await IndieCatalogApiService.instance.lookupArtistArtwork(
+          artist.name,
+        );
+        return url == null ? null : MapEntry(artist.name.toLowerCase(), url);
+      }),
+    );
     if (!mounted) return;
     setState(() {
       _catalog = catalog;
+      _artistArtwork = Map.unmodifiable({
+        for (final entry in artwork.whereType<MapEntry<String, String>>())
+          entry.key: entry.value,
+      });
       _catalogLoading = false;
     });
   }
@@ -492,6 +508,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 28),
         _ArtistSection(
           artists: sections.musicians,
+          artworkUrls: _artistArtwork,
           tracks: _catalog.tracks,
           loading: _catalogLoading,
           onSeeAll: () => context.go(RouteNames.discover),
@@ -646,6 +663,11 @@ class _HomeHeader extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 16),
+                              _ThesisNoticeCard(
+                                onTap: () =>
+                                    _showThesisNoticeDialog(sheetContext),
+                              ),
+                              const SizedBox(height: 12),
                               if (update != null)
                                 _ReleaseNotificationCard(
                                   update: update!,
@@ -785,6 +807,118 @@ class _HomeHeader extends StatelessWidget {
       ],
     );
   }
+}
+
+Future<void> _showThesisNoticeDialog(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (dialogContext) => Dialog(
+    backgroundColor: Colors.transparent,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+    child: Container(
+      padding: const EdgeInsets.all(22),
+      decoration: AppDecorations.glossyCard(radius: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: AppDecorations.glossyChipActive(),
+            child: Text(
+              'INFO TESTING',
+              style: _bodyStyle(
+                fontSize: 9,
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Tentang Versi Uji Coba (Skripsi)',
+            style: _bodyStyle(
+              fontSize: 20,
+              color: AppColors.homePrimaryText,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Selamat datang di Indie Frequency! Aplikasi ini dikembangkan sebagai bagian dari penelitian tugas akhir (skripsi) dan saat ini berada dalam tahap pengujian pengguna (testing). Seluruh fitur dapat dicoba secara bebas untuk keperluan evaluasi. Jika Anda menemukan kendala atau memiliki masukan, silakan sampaikan melalui kuesioner penelitian. Terima kasih atas partisipasi Anda!',
+            style: _bodyStyle(fontSize: 13, color: AppColors.homeSecondaryText),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              style:
+                  ElevatedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: const StadiumBorder(),
+                  ).copyWith(
+                    backgroundBuilder: AppDecorations.filledButtonBackground,
+                  ),
+              child: const Text('Mengerti'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
+);
+
+class _ThesisNoticeCard extends StatelessWidget {
+  const _ThesisNoticeCard({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: AppDecorations.glossyCard(radius: 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: AppDecorations.glossyChipActive(),
+              child: Text(
+                'INFO TESTING',
+                style: _bodyStyle(
+                  fontSize: 9,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Tentang Versi Uji Coba (Skripsi)',
+              style: _bodyStyle(
+                fontSize: 15,
+                color: AppColors.homePrimaryText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Aplikasi ini sedang dalam tahap pengujian pengguna. Ketuk untuk membaca informasi selengkapnya.',
+              style: _bodyStyle(
+                fontSize: 12,
+                color: AppColors.homeSecondaryText,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _ReleaseNotificationCard extends StatelessWidget {
@@ -1388,12 +1522,14 @@ class _RadarHeroState extends State<_RadarHero> {
 class _ArtistSection extends StatelessWidget {
   const _ArtistSection({
     required this.artists,
+    required this.artworkUrls,
     required this.tracks,
     required this.loading,
     required this.onSeeAll,
   });
 
   final List<DemoArtistProfile> artists;
+  final Map<String, String> artworkUrls;
   final List<IndieCatalogTrack> tracks;
   final bool loading;
   final VoidCallback onSeeAll;
@@ -1452,20 +1588,9 @@ class _ArtistSection extends StatelessWidget {
                       catalogCover ??= track.artworkUrl!.trim();
                     }
                   }
-                  if (kDebugMode &&
-                      const {
-                        'pamungkas',
-                        'hmgnc',
-                        'mocca',
-                        'reality club',
-                      }.contains(artistKey)) {
-                    debugPrint(
-                      'MUSISI INDIE artwork ${artist.name}: '
-                      'imageUrl=${artist.imageUrl}, fallbackUrl=$catalogCover',
-                    );
-                  }
                   return _HomeArtistCard(
                     artist: artist,
+                    artworkUrl: artworkUrls[artistKey],
                     fallbackImageUrl: catalogCover,
                     onTap: () {
                       final query = Uri(
@@ -1489,10 +1614,12 @@ class _ArtistSection extends StatelessWidget {
 class _HomeArtistCard extends StatelessWidget {
   const _HomeArtistCard({
     required this.artist,
+    required this.artworkUrl,
     required this.fallbackImageUrl,
     required this.onTap,
   });
   final DemoArtistProfile artist;
+  final String? artworkUrl;
   final String? fallbackImageUrl;
   final VoidCallback onTap;
 
@@ -1523,7 +1650,7 @@ class _HomeArtistCard extends StatelessWidget {
                   child: SizedBox(
                     width: double.infinity,
                     child: CatalogArtwork(
-                      url: artist.imageUrl,
+                      url: artworkUrl ?? artist.imageUrl,
                       fallbackUrl: fallbackImageUrl,
                       label: artist.name,
                       textFreeFallback: true,

@@ -129,6 +129,7 @@ class IndieCatalogApiService {
   final String _userAgent;
   final Map<String, Future<IndieCatalogSnapshot>> _sessionCache = {};
   final Map<String, Future<IndieCatalogSnapshot>> _searchCache = {};
+  final Map<String, Future<String?>> _artworkLookupCache = {};
   Future<List<_MusicBrainzArtist>>? _musicBrainzCache;
   DateTime? _lastMusicBrainzRequest;
 
@@ -439,6 +440,62 @@ class IndieCatalogApiService {
       for (final entry in entries.whereType<MapEntry<String, String>>())
         entry.key: entry.value,
     });
+  }
+
+  Future<String?> lookupArtistArtwork(String artistName) {
+    final key = _key(artistName);
+    if (key.isEmpty) return Future.value(null);
+    return _artworkLookupCache.putIfAbsent(key, () async {
+      final tracks = await _safeSource(
+        () => _fetchItunesTracks(query: artistName, limit: 8),
+        const <IndieCatalogTrack>[],
+      );
+      final normalized = _key(artistName);
+      final match =
+          tracks
+              .where((track) => _key(track.artistName) == normalized)
+              .firstOrNull ??
+          tracks.firstOrNull;
+      return _validArtworkUrl(match?.artworkUrl);
+    });
+  }
+
+  Future<IndieCatalogTrack?> lookupIndonesianRepresentativeTrack(
+    String artistName, {
+    String genre = 'Indie',
+  }) async {
+    final tracks = await _safeSource(
+      () => _fetchItunesTracks(query: artistName, limit: 8),
+      const <IndieCatalogTrack>[],
+    );
+    final key = _key(artistName);
+    return tracks.where((track) => _key(track.artistName) == key).firstOrNull ??
+        tracks.firstOrNull;
+  }
+
+  Future<IndieCatalogSnapshot> searchIndonesianGenre(
+    String genre, {
+    int limit = 20,
+    Iterable<String> allowedArtists = const [],
+  }) async {
+    final snapshot = await searchCatalog(genre, limit: limit);
+    final allowed = allowedArtists.map(_key).toSet();
+    final artists = snapshot.artists
+        .where((artist) => allowed.contains(_key(artist.name)))
+        .toList(growable: false);
+    final names = artists.map((artist) => _key(artist.name)).toSet();
+    final tracks = snapshot.tracks
+        .where((track) => names.contains(_key(track.artistName)))
+        .toList(growable: false);
+    return IndieCatalogSnapshot(artists: artists, tracks: tracks);
+  }
+
+  static String? _validArtworkUrl(String? value) {
+    final raw = value?.trim() ?? '';
+    final uri = Uri.tryParse(raw);
+    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http')
+        ? raw
+        : null;
   }
 
   Future<List<_SearchArtist>> _fetchJamendoArtists({
