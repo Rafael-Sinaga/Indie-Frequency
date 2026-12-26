@@ -108,7 +108,15 @@ jobs:
           PY
 
       - name: Build signed universal APK
-        run: flutter build apk --release --android-skip-build-dependency-validation --dart-define-from-file=supabase_config.json
+        shell: bash
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+          flutter build apk --release \
+            --build-name="$TAG_VERSION" \
+            --build-number="$BUILD_NUMBER" \
+            --android-skip-build-dependency-validation \
+            --dart-define-from-file=supabase_config.json
 
       - name: Name APK and calculate checksum
         run: |

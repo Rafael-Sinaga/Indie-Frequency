@@ -48,8 +48,11 @@ class GithubReleaseService {
       if (response.statusCode != 200) return null;
       final json = jsonDecode(response.body) as Map<String, dynamic>;
       final tag = (json['tag_name'] as String? ?? '').trim();
-      final version = tag.replaceFirst(RegExp(r'^[vV]'), '');
-      if (version.isEmpty || !_isNewer(version, current.version)) return null;
+      if (tag.isEmpty || !_isNewer(tag, current.version)) {
+        latestUpdate = null;
+        hasUnreadUpdate = false;
+        return null;
+      }
       final assets = json['assets'] as List<dynamic>? ?? const [];
       Uri? apk;
       for (final item in assets.whereType<Map>()) {
@@ -104,19 +107,22 @@ class GithubReleaseService {
   }
 
   bool _isNewer(String latest, String current) {
-    List<int> parts(String value) => value
-        .split('+')
-        .first
-        .split('-')
-        .first
-        .split('.')
-        .map((part) => int.tryParse(part) ?? 0)
-        .toList();
-    final a = parts(latest);
-    final b = parts(current);
-    for (var i = 0; i < (a.length > b.length ? a.length : b.length); i++) {
-      final left = i < a.length ? a[i] : 0;
-      final right = i < b.length ? b[i] : 0;
+    List<int>? parts(String value) {
+      final normalized = value.trim().replaceFirst(RegExp(r'^[vV]'), '');
+      final core = normalized.split('+').first.split('-').first;
+      final segments = core.split('.');
+      if (segments.length < 3) return null;
+      final parsed = segments.take(3).map(int.tryParse).toList();
+      if (parsed.any((part) => part == null)) return null;
+      return parsed.cast<int>();
+    }
+
+    final latestParts = parts(latest);
+    final currentParts = parts(current);
+    if (latestParts == null || currentParts == null) return false;
+    for (var i = 0; i < 3; i++) {
+      final left = latestParts[i];
+      final right = currentParts[i];
       if (left != right) return left > right;
     }
     return false;
