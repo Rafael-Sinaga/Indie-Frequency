@@ -107,6 +107,13 @@ jobs:
           )
           PY
 
+      - name: Restore google-services.json
+        run: |
+          mkdir -p android/app
+          cat <<'EOF' > android/app/google-services.json
+          ${{ secrets.GOOGLE_SERVICES_JSON }}
+          EOF
+
       - name: Build signed universal APK
         shell: bash
         run: |

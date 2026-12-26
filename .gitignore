@@ -62,3 +62,4 @@ android/key.properties
 *.aab
 
 .vscode/
+android/app/google-services.json

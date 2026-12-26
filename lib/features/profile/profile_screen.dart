@@ -16,6 +16,7 @@ import '../../core/services/indie_catalog_api_service.dart';
 import '../../core/services/indie_community_service.dart';
 import '../../core/services/music_genres.dart';
 import '../../core/services/in_app_audio_player_service.dart';
+import '../../core/services/push_notification_service.dart';
 import '../../core/supabase/supabase_service.dart';
 import '../community/data/community_feed_data.dart';
 import '../onboarding/onboarding_preferences.dart';
@@ -354,6 +355,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               );
                               if (confirmed != true || !context.mounted) return;
+                              await PushNotificationService.instance
+                                  .unregisterCurrentDevice();
                               await SupabaseService.client!.auth.signOut();
                               await LocalAuthStore().signOut();
                               await _store.clearGuestMode();

@@ -2,8 +2,10 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'app/router/app_router.dart';
+import 'app/router/router_names.dart';
 import 'app/theme/app_colors.dart';
 import 'app/theme/app_theme.dart';
+import 'core/services/push_notification_service.dart';
 import 'core/supabase/supabase_service.dart';
 
 class _IndieFrequencyScrollBehavior extends MaterialScrollBehavior {
@@ -23,6 +25,18 @@ Future<void> main() async {
   await SupabaseService.initialize();
 
   runApp(const IndieFrequencyApp());
+  PushNotificationService.instance.setNotificationTapHandler((data) {
+    final conversationId = data['conversation_id']?.toString();
+    if (conversationId != null && conversationId.isNotEmpty) {
+      appRouter.go(RouteNames.chatRoomPath(conversationId));
+      return;
+    }
+    final route = data['route']?.toString();
+    appRouter.go(
+      route != null && route.startsWith('/app/') ? route : RouteNames.home,
+    );
+  });
+  await PushNotificationService.instance.initialize();
 }
 
 class IndieFrequencyApp extends StatelessWidget {

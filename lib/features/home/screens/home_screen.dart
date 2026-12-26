@@ -20,6 +20,7 @@ import '../../../core/services/in_app_audio_player_service.dart';
 import '../../../core/services/indie_concert_service.dart';
 import '../../../core/services/indie_story_service.dart';
 import '../../../core/services/github_release_service.dart';
+import '../../../core/services/push_notification_service.dart';
 import '../../../core/supabase/supabase_service.dart';
 import '../../../shared/widgets/app_feedback_popup.dart';
 import '../../../shared/widgets/app_skeleton.dart';
@@ -637,58 +638,17 @@ class _HomeHeader extends StatelessWidget {
                   onPressed: () async {
                     await GithubReleaseService.instance.markRead();
                     onRead();
+                    await PushNotificationService.instance
+                        .refreshUnreadNotifications();
                     if (!context.mounted) return;
                     await showModalBottomSheet<void>(
                       context: context,
                       showDragHandle: true,
+                      isScrollControlled: true,
                       backgroundColor: AppColors.homeSurface,
-                      builder: (sheetContext) => SafeArea(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'NOTIFIKASI',
-                                style: GoogleFonts.oswald(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.homePrimaryText,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              _ThesisNoticeCard(
-                                onTap: () =>
-                                    _showThesisNoticeDialog(sheetContext),
-                              ),
-                              const SizedBox(height: 12),
-                              if (update != null)
-                                _ReleaseNotificationCard(
-                                  update: update!,
-                                  onUpdate: () async {
-                                    await GithubReleaseService.instance
-                                        .openUpdate();
-                                    if (sheetContext.mounted) {
-                                      Navigator.pop(sheetContext);
-                                    }
-                                    onRead();
-                                  },
-                                )
-                              else
-                                const ListTile(
-                                  leading: Icon(
-                                    Icons.notifications_none_rounded,
-                                    color: AppColors.homeAccent,
-                                  ),
-                                  title: Text('Belum ada notifikasi'),
-                                  subtitle: Text(
-                                    'Aktivitas baru dari komunitas akan muncul di sini.',
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
+                      builder: (_) => _NotificationCenterSheet(
+                        update: update,
+                        onRead: onRead,
                       ),
                     );
                   },
@@ -709,6 +669,26 @@ class _HomeHeader extends StatelessWidget {
                             ),
                           ),
                         ),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: PushNotificationService
+                            .instance
+                            .hasUnreadSocialNotifications,
+                        builder: (context, hasUnreadSocial, _) =>
+                            hasUnreadSocial
+                            ? const Positioned(
+                                right: -1,
+                                top: 0,
+                                child: CircleAvatar(
+                                  radius: 5,
+                                  backgroundColor: Colors.white,
+                                  child: CircleAvatar(
+                                    radius: 3.5,
+                                    backgroundColor: AppColors.crimson,
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                     ],
                   ),
                 ),
@@ -913,6 +893,164 @@ class _ThesisNoticeCard extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+class _NotificationCenterSheet extends StatelessWidget {
+  const _NotificationCenterSheet({required this.update, required this.onRead});
+
+  final GithubReleaseUpdate? update;
+  final VoidCallback onRead;
+
+  @override
+  Widget build(BuildContext context) => DraggableScrollableSheet(
+    initialChildSize: .82,
+    minChildSize: .45,
+    maxChildSize: .95,
+    expand: false,
+    builder: (sheetContext, scrollController) => SafeArea(
+      child: ListView(
+        controller: scrollController,
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
+        children: [
+          Text(
+            'NOTIFIKASI',
+            style: GoogleFonts.oswald(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: AppColors.homePrimaryText,
+            ),
+          ),
+          const SizedBox(height: 16),
+          _ThesisNoticeCard(
+            onTap: () => _showThesisNoticeDialog(sheetContext),
+          ),
+          const SizedBox(height: 12),
+          if (update != null)
+            _ReleaseNotificationCard(
+              update: update!,
+              onUpdate: () async {
+                await GithubReleaseService.instance.openUpdate();
+                if (sheetContext.mounted) Navigator.pop(sheetContext);
+                onRead();
+              },
+            ),
+          const SizedBox(height: 18),
+          const _SocialActivitySection(),
+        ],
+      ),
+    ),
+  );
+}
+
+class _SocialActivitySection extends StatefulWidget {
+  const _SocialActivitySection();
+
+  @override
+  State<_SocialActivitySection> createState() => _SocialActivitySectionState();
+}
+
+class _SocialActivitySectionState extends State<_SocialActivitySection> {
+  late Future<List<InAppNotification>> _notifications;
+
+  @override
+  void initState() {
+    super.initState();
+    _notifications = PushNotificationService.instance.fetchNotifications();
+  }
+
+  Future<void> _openNotification(InAppNotification notification) async {
+    await PushNotificationService.instance.handleNotificationTap({
+      ...notification.data,
+      'notification_id': notification.id,
+    });
+    if (!mounted) return;
+    setState(() {
+      _notifications = PushNotificationService.instance.fetchNotifications();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        'AKTIVITAS SOSIAL',
+        style: GoogleFonts.oswald(
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          color: AppColors.homePrimaryText,
+        ),
+      ),
+      const SizedBox(height: 8),
+      FutureBuilder<List<InAppNotification>>(
+        future: _notifications,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          final notifications = snapshot.data ?? const <InAppNotification>[];
+          if (notifications.isEmpty) {
+            return const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                Icons.notifications_none_rounded,
+                color: AppColors.homeAccent,
+              ),
+              title: Text('Belum ada aktivitas sosial.'),
+              subtitle: Text('Notifikasi follow dan pesan akan muncul di sini.'),
+            );
+          }
+          return Column(
+            children: [
+              for (final notification in notifications)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  decoration: AppDecorations.glossyCard(radius: 16),
+                  child: ListTile(
+                    onTap: () => _openNotification(notification),
+                    leading: Icon(
+                      notification.isRead
+                          ? Icons.notifications_none_rounded
+                          : Icons.notifications_active_rounded,
+                      color: notification.isRead
+                          ? AppColors.homeSecondaryText
+                          : AppColors.crimson,
+                    ),
+                    title: Text(
+                      notification.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.homePrimaryText,
+                        fontWeight: notification.isRead
+                            ? FontWeight.w500
+                            : FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text(
+                      notification.body.isEmpty
+                          ? 'Ketuk untuk melihat aktivitas.'
+                          : notification.body,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: notification.isRead
+                        ? null
+                        : const CircleAvatar(
+                            radius: 4,
+                            backgroundColor: AppColors.crimson,
+                          ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ],
   );
 }
 
