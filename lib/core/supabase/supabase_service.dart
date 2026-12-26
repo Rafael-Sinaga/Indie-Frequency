@@ -12,14 +12,26 @@ class SupabaseService {
   );
   static const _anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
-  static bool _available = false;
-  static bool get isAvailable => _available;
-  static SupabaseClient? get client =>
-      _available ? Supabase.instance.client : null;
+  static bool get isAvailable => client != null;
+  static SupabaseClient? get client {
+    try {
+      final instance = Supabase.instance;
+      if (!instance.isInitialized) return null;
+      return instance.client;
+    } catch (_) {
+      return null;
+    }
+  }
   static User? get currentUser => client?.auth.currentUser;
 
   static Future<void> initialize() async {
-    if (_url.isEmpty) return;
+    if (client != null) return;
+    if (_url.isEmpty) {
+      debugPrint(
+        'Supabase tidak aktif: SUPABASE_URL tidak diberikan melalui dart-define.',
+      );
+      return;
+    }
     final key = _publishableKey.isNotEmpty ? _publishableKey : _anonKey;
     if (key.isEmpty) {
       debugPrint('Supabase tidak aktif: konfigurasi key belum tersedia.');
@@ -27,10 +39,8 @@ class SupabaseService {
     }
     try {
       await Supabase.initialize(url: _url, publishableKey: key);
-      _available = true;
     } catch (error) {
       debugPrint('Supabase tidak dapat diinisialisasi: $error');
-      _available = false;
     }
   }
 

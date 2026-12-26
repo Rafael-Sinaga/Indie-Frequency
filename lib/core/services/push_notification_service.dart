@@ -47,6 +47,8 @@ class PushNotificationService {
   bool _registeringToken = false;
   bool _pendingTokenSync = false;
   String? _pendingRefreshedToken;
+  bool _bindingSupabase = false;
+  Timer? _supabaseRetryTimer;
   void Function(Map<String, dynamic> data)? _notificationTapHandler;
 
   void setNotificationTapHandler(
@@ -133,35 +135,7 @@ class PushNotificationService {
             },
           );
 
-      final client = SupabaseService.client;
-      if (client != null) {
-        _authSubscription ??= client.auth.onAuthStateChange.listen(
-          (state) {
-            if (state.session?.user != null) {
-              debugPrint(
-                'FCM: auth event ${state.event.name}; syncing device token.',
-              );
-              unawaited(_syncDeviceToken());
-              unawaited(refreshUnreadNotifications());
-            } else {
-              hasUnreadSocialNotifications.value = false;
-            }
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            debugPrint('Push auth listener failed: $error');
-          },
-        );
-        if (client.auth.currentUser != null) {
-          debugPrint(
-            'FCM: active Supabase session found at startup; syncing device token.',
-          );
-          unawaited(_syncDeviceToken());
-        } else {
-          debugPrint('FCM: no active Supabase session at startup.');
-        }
-      } else {
-        debugPrint('FCM: Supabase client unavailable; token sync is deferred.');
-      }
+      await _attachSupabase();
       await refreshUnreadNotifications();
 
       final initialMessage = await messaging.getInitialMessage();
@@ -182,6 +156,72 @@ class PushNotificationService {
       debugPrintStack(stackTrace: stackTrace);
       _initialization = null;
     }
+  }
+
+  Future<void> _attachSupabase() async {
+    if (_authSubscription != null) return;
+    if (_bindingSupabase) {
+      _scheduleSupabaseRetry();
+      return;
+    }
+    _bindingSupabase = true;
+    try {
+      var client = SupabaseService.client;
+      if (client == null) {
+        await SupabaseService.initialize();
+        client = SupabaseService.client;
+      }
+      if (client == null) {
+        debugPrint(
+          'FCM: Supabase client is not ready; retrying initialization in 15 seconds.',
+        );
+        _scheduleSupabaseRetry();
+        return;
+      }
+
+      _supabaseRetryTimer?.cancel();
+      _supabaseRetryTimer = null;
+      _authSubscription = client.auth.onAuthStateChange.listen(
+        (state) {
+          if (state.session?.user != null) {
+            debugPrint(
+              'FCM: auth event ${state.event.name}; syncing device token.',
+            );
+            unawaited(_syncDeviceToken());
+            unawaited(refreshUnreadNotifications());
+          } else {
+            hasUnreadSocialNotifications.value = false;
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          debugPrint('Push auth listener failed: $error');
+          debugPrintStack(stackTrace: stackTrace);
+        },
+      );
+      if (client.auth.currentUser != null) {
+        debugPrint(
+          'FCM: active Supabase session found; syncing device token.',
+        );
+        unawaited(_syncDeviceToken());
+        unawaited(refreshUnreadNotifications());
+      } else {
+        debugPrint('FCM: Supabase is ready; waiting for an authenticated user.');
+      }
+    } catch (error, stackTrace) {
+      debugPrint('FCM: could not attach to Supabase auth: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _scheduleSupabaseRetry();
+    } finally {
+      _bindingSupabase = false;
+    }
+  }
+
+  void _scheduleSupabaseRetry() {
+    if (_supabaseRetryTimer?.isActive ?? false) return;
+    _supabaseRetryTimer = Timer(const Duration(seconds: 15), () {
+      _supabaseRetryTimer = null;
+      unawaited(_attachSupabase());
+    });
   }
 
   Future<void> _initializeLocalNotifications() async {
