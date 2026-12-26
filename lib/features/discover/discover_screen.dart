@@ -971,7 +971,9 @@ class _DiscoverPeopleFeedState extends State<_DiscoverPeopleFeed> {
           AppSpacing.md,
           AppSpacing.md,
           AppSpacing.md,
-          AppSpacing.lg + (widget.hasActiveTrack ? 88.0 : 0.0),
+          MediaQuery.paddingOf(context).bottom +
+              110 +
+              (widget.hasActiveTrack ? 88.0 : 0.0),
         ),
         children: [
           Row(
@@ -1378,11 +1380,11 @@ class _DiscoverCollectionsFeedState extends State<_DiscoverCollectionsFeed> {
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.md,
           AppSpacing.md,
           AppSpacing.md,
-          AppSpacing.lg,
+          MediaQuery.paddingOf(context).bottom + 110,
         ),
         children: [
           Text(

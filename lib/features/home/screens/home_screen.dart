@@ -567,8 +567,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 20,
                 24,
                 20,
-                MediaQuery.of(context).padding.bottom +
-                    96 +
+                MediaQuery.paddingOf(context).bottom +
+                    110 +
                     (activeTrack == null ? 0 : 96),
               ),
               children: homeContent,

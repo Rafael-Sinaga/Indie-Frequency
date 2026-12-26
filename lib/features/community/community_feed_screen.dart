@@ -300,8 +300,8 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
                     20,
                     12,
                     20,
-                    MediaQuery.of(context).padding.bottom +
-                        96 +
+                    MediaQuery.paddingOf(context).bottom +
+                        110 +
                         (activeTrack == null ? 0 : 96),
                   ),
                   children: _searching ? _searchChildren() : _feedChildren(),
