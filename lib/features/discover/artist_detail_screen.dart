@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router/router_names.dart';
 import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_decorations.dart';
 import '../../core/auth/auth_gate.dart';
 import '../../core/services/indie_catalog_api_service.dart';
 import '../../core/services/indie_concert_service.dart';
@@ -382,23 +383,28 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                       width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: _toggleFollow,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _followed
-                              ? const Color(0xFFFFFAF6)
-                              : AppColors.primary,
-                          foregroundColor: _followed
-                              ? AppColors.ink950
-                              : const Color(0xFFFFFAF6),
-                          minimumSize: const Size(0, 42),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
+                        style:
+                            FilledButton.styleFrom(
+                              backgroundColor: _followed
+                                  ? AppColors.lightSurface
+                                  : AppColors.primary,
+                              foregroundColor: _followed
+                                  ? AppColors.red900
+                                  : const Color(0xFFFFFAF6),
+                              minimumSize: const Size(0, 42),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ).copyWith(
+                              backgroundBuilder: _followed
+                                  ? AppDecorations.secondaryButtonBackground
+                                  : null,
+                            ),
                         icon: Icon(
                           _followed ? Icons.check : Icons.add,
                           size: 18,
                         ),
-                        label: Text(_followed ? 'Mengikuti' : '+ Ikuti'),
+                        label: Text(_followed ? 'Mengikuti' : 'Ikuti'),
                       ),
                     ),
                   ],
