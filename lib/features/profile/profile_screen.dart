@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -325,6 +325,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         if (SupabaseService.currentUser != null)
                           TextButton.icon(
                             onPressed: () async {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(22),
+                                  ),
+                                  title: const Text('Keluar dari Akun?'),
+                                  content: const Text(
+                                    'Apakah Anda yakin ingin keluar dari akun ini?',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.of(
+                                        dialogContext,
+                                      ).pop(false),
+                                      child: const Text('Batal'),
+                                    ),
+                                    FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: AppColors.crimson,
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.of(dialogContext).pop(true),
+                                      child: const Text('Keluar'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true || !context.mounted) return;
                               await SupabaseService.client!.auth.signOut();
                               await LocalAuthStore().signOut();
                               await _store.clearGuestMode();
@@ -2617,5 +2646,3 @@ String _artistInitials(String name) => name
 
 TextStyle _eyebrow() =>
     _body(10, AppColors.homeAccent, weight: FontWeight.w700);
-
-

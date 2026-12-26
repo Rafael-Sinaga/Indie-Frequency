@@ -69,6 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
   GithubReleaseUpdate? _releaseUpdate;
   bool _updateUnread = false;
   bool _releaseDialogShowing = false;
+  bool _releasePromptHandled = false;
 
   @override
   void initState() {
@@ -77,7 +78,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadConcerts();
     _loadCommunityHighlight();
     _loadStories();
-    _checkReleaseUpdate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkReleaseUpdate();
+    });
   }
 
   Future<void> _checkReleaseUpdate() async {
@@ -88,15 +91,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _updateUnread =
           update != null && GithubReleaseService.instance.hasUnreadUpdate;
     });
-    if (update == null || !_updateUnread) return;
-    if (!await GithubReleaseService.instance.shouldShowUpdatePrompt(
-      update.version,
-    )) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _showReleaseUpdateDialog(update);
-    });
+    if (update == null || _releasePromptHandled) return;
+    _releasePromptHandled = true;
+    await _showReleaseUpdateDialog(update);
   }
 
   Future<void> _showReleaseUpdateDialog(GithubReleaseUpdate update) async {
@@ -108,6 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final shouldUpdate = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
+      useRootNavigator: true,
       builder: (dialogContext) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -187,9 +185,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: double.infinity,
                 child: OutlinedButton(
                   onPressed: () async {
-                    await GithubReleaseService.instance.dismissUpdatePrompt(
-                      update.version,
-                    );
                     if (dialogContext.mounted) Navigator.pop(dialogContext);
                   },
                   style:

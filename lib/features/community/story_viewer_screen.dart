@@ -489,7 +489,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     final fallback = artwork?.trim().isNotEmpty == true
         ? Image.network(
             artwork!,
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             errorBuilder: (_, _, _) =>
                 const ColoredBox(color: Color(0xff342b31)),
           )
@@ -497,14 +497,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     if (story.imageBytes != null) {
       return Image.memory(
         story.imageBytes!,
-        fit: BoxFit.cover,
+        fit: BoxFit.contain,
         errorBuilder: (context, error, stackTrace) => fallback,
       );
     }
     if (path?.trim().isNotEmpty != true) return fallback;
     return Image.network(
       path!,
-      fit: BoxFit.cover,
+      fit: BoxFit.contain,
       errorBuilder: (context, error, stackTrace) => fallback,
     );
   }

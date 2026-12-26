@@ -1438,7 +1438,12 @@ class _CreateStorySheetState extends State<CreateStorySheet> {
           return;
         }
       }
-      final file = await ImagePicker().pickImage(source: source);
+      final file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1440,
+        maxHeight: 1440,
+        imageQuality: 88,
+      );
       if (file == null || !mounted) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
@@ -1619,14 +1624,17 @@ class _StoryCanvasPreviewState extends State<StoryCanvasPreview> {
                 if (widget.imageBytes != null)
                   GestureDetector(
                     onTap: _editText,
-                    child: Image.memory(widget.imageBytes!, fit: BoxFit.cover),
+                    child: Image.memory(
+                      widget.imageBytes!,
+                      fit: BoxFit.contain,
+                    ),
                   )
                 else if (_track?.artworkUrl?.isNotEmpty == true)
                   GestureDetector(
                     onTap: _editText,
                     child: Image.network(
                       _track!.artworkUrl!,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.contain,
                       errorBuilder: (_, _, _) => _gradient(),
                     ),
                   )
