@@ -36,7 +36,6 @@ Future<void> main() async {
       route != null && route.startsWith('/app/') ? route : RouteNames.home,
     );
   });
-  await PushNotificationService.instance.initialize();
 }
 
 class IndieFrequencyApp extends StatelessWidget {

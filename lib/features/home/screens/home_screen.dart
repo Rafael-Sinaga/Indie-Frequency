@@ -80,6 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadCommunityHighlight();
     _loadStories();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(PushNotificationService.instance.initialize());
       _checkReleaseUpdate();
     });
   }

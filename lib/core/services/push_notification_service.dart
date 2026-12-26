@@ -41,10 +41,12 @@ class PushNotificationService {
   StreamSubscription<RemoteMessage>? _openedSubscription;
   StreamSubscription<String>? _tokenRefreshSubscription;
   StreamSubscription<dynamic>? _authSubscription;
-  bool _initializing = false;
+  Future<void>? _initialization;
   bool _initialized = false;
   bool _localNotificationsInitialized = false;
   bool _registeringToken = false;
+  bool _pendingTokenSync = false;
+  String? _pendingRefreshedToken;
   void Function(Map<String, dynamic> data)? _notificationTapHandler;
 
   void setNotificationTapHandler(
@@ -54,16 +56,59 @@ class PushNotificationService {
   }
 
   Future<void> initialize() async {
-    if (_initialized || _initializing || kIsWeb) return;
-    if (defaultTargetPlatform != TargetPlatform.android) return;
-    _initializing = true;
+    if (_initialized ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    final inFlight = _initialization;
+    if (inFlight != null) return inFlight;
+    final operation = _initializeAndroid();
+    _initialization = operation;
+    await operation;
+  }
+
+  Future<void> _initializeAndroid() async {
     try {
       if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+      debugPrint('FCM: Firebase initialized (${Firebase.app().name}).');
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-      await _initializeLocalNotifications();
+      try {
+        await _initializeLocalNotifications();
+      } catch (error, stackTrace) {
+        debugPrint('FCM: local notification channel setup failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
 
       final messaging = FirebaseMessaging.instance;
-      await messaging.requestPermission(alert: true, badge: true, sound: true);
+      try {
+        final settings = await messaging.requestPermission(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+        debugPrint(
+          'FCM: Firebase notification authorization is '
+          '${settings.authorizationStatus.name}.',
+        );
+      } catch (error, stackTrace) {
+        debugPrint('FCM: Firebase permission request failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+      try {
+        final localPermission = await _localNotifications
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >()
+            ?.requestNotificationsPermission();
+        debugPrint(
+          'FCM: Android POST_NOTIFICATIONS permission is '
+          '${localPermission == null ? 'unavailable' : localPermission ? 'granted' : 'denied'}.',
+        );
+      } catch (error, stackTrace) {
+        debugPrint('FCM: Android notification permission request failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
 
       _foregroundSubscription ??= FirebaseMessaging.onMessage.listen(
         (message) {
@@ -93,6 +138,9 @@ class PushNotificationService {
         _authSubscription ??= client.auth.onAuthStateChange.listen(
           (state) {
             if (state.session?.user != null) {
+              debugPrint(
+                'FCM: auth event ${state.event.name}; syncing device token.',
+              );
               unawaited(_syncDeviceToken());
               unawaited(refreshUnreadNotifications());
             } else {
@@ -103,9 +151,16 @@ class PushNotificationService {
             debugPrint('Push auth listener failed: $error');
           },
         );
-        if (SupabaseService.currentUser != null) {
+        if (client.auth.currentUser != null) {
+          debugPrint(
+            'FCM: active Supabase session found at startup; syncing device token.',
+          );
           unawaited(_syncDeviceToken());
+        } else {
+          debugPrint('FCM: no active Supabase session at startup.');
         }
+      } else {
+        debugPrint('FCM: Supabase client unavailable; token sync is deferred.');
       }
       await refreshUnreadNotifications();
 
@@ -121,10 +176,11 @@ class PushNotificationService {
         _handlePayloadTap(launchPayload);
       }
       _initialized = true;
-    } catch (error) {
+      debugPrint('FCM: notification service initialized.');
+    } catch (error, stackTrace) {
       debugPrint('Push notifications could not be initialized: $error');
-    } finally {
-      _initializing = false;
+      debugPrintStack(stackTrace: stackTrace);
+      _initialization = null;
     }
   }
 
@@ -212,40 +268,65 @@ class PushNotificationService {
   }
 
   Future<void> _syncDeviceToken([String? refreshedToken]) async {
-    if (_registeringToken) return;
     final client = SupabaseService.client;
-    final user = SupabaseService.currentUser;
-    if (client == null || user == null) return;
+    final user = client?.auth.currentUser;
+    if (client == null) {
+      debugPrint('FCM: token sync skipped; Supabase client is unavailable.');
+      return;
+    }
+    if (user == null) {
+      debugPrint('FCM: token sync skipped; no authenticated Supabase user.');
+      return;
+    }
+    if (_registeringToken) {
+      _pendingTokenSync = true;
+      _pendingRefreshedToken = refreshedToken ?? _pendingRefreshedToken;
+      debugPrint('FCM: queued a token sync while another sync is running.');
+      return;
+    }
     _registeringToken = true;
     try {
       final token =
           refreshedToken ?? await FirebaseMessaging.instance.getToken();
-      if (token == null || token.isEmpty) return;
+      if (token == null || token.isEmpty) {
+        debugPrint('FCM: Firebase returned an empty device token.');
+        return;
+      }
+      debugPrint('FCM: device token fetched for user ${user.id}.');
       final preferences = await SharedPreferences.getInstance();
       final previousToken = preferences.getString(_storedTokenKey);
       final previousUserId = preferences.getString(_storedUserIdKey);
       if (previousToken != null &&
           (previousToken != token || previousUserId != user.id)) {
         final oldUserId = previousUserId ?? user.id;
-        await client
-            .from('user_devices')
-            .delete()
-            .eq('user_id', oldUserId)
-            .eq('fcm_token', previousToken);
+        try {
+          await client
+              .from('user_devices')
+              .delete()
+              .eq('user_id', oldUserId)
+              .eq('fcm_token', previousToken);
+        } catch (error, stackTrace) {
+          debugPrint('FCM: could not remove the previous device token: $error');
+          debugPrintStack(stackTrace: stackTrace);
+        }
       }
 
-      final existing = await client
-          .from('user_devices')
-          .select('fcm_token')
-          .eq('user_id', user.id)
-          .eq('fcm_token', token)
-          .limit(1);
+      if (client.auth.currentUser?.id != user.id) {
+        debugPrint('FCM: token sync cancelled because the active user changed.');
+        return;
+      }
       final device = {
         'user_id': user.id,
         'fcm_token': token,
         'platform': 'android',
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       };
+      final existing = await client
+          .from('user_devices')
+          .select('fcm_token')
+          .eq('user_id', user.id)
+          .eq('fcm_token', token)
+          .limit(1);
       if (existing.isEmpty) {
         await client.from('user_devices').insert(device);
       } else {
@@ -257,10 +338,18 @@ class PushNotificationService {
       }
       await preferences.setString(_storedTokenKey, token);
       await preferences.setString(_storedUserIdKey, user.id);
-    } catch (error) {
+      debugPrint('FCM: device token registered for user ${user.id}.');
+    } catch (error, stackTrace) {
       debugPrint('FCM token could not be registered with Supabase: $error');
+      debugPrintStack(stackTrace: stackTrace);
     } finally {
       _registeringToken = false;
+      if (_pendingTokenSync) {
+        final pendingToken = _pendingRefreshedToken;
+        _pendingTokenSync = false;
+        _pendingRefreshedToken = null;
+        unawaited(_syncDeviceToken(pendingToken));
+      }
     }
   }
 
